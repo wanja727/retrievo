@@ -20,7 +20,10 @@ public class QuestionCatalog {
         this.versions = versions;
     }
 
-    /** 채점할 수 있는 문제 버전. 이전 버전이어도 문제가 검수 완료 상태면 그 버전으로 채점한다 */
+    /**
+     * 채점할 수 있는 문제 버전. 이전 버전이어도 문제가 검수 완료 상태면 그 버전으로 채점한다.
+     * coreQuestionId: 이 문제가 나온 핵심 질문(없으면 null). lessonDay: 배운 날에 푸는 문제인지
+     */
     public record GradableQuestion(
             long versionId,
             long conceptId,
@@ -29,7 +32,9 @@ public class QuestionCatalog {
             List<String> choices,
             String answer,
             String explanation,
-            String sourceUrl) {
+            String sourceUrl,
+            Long coreQuestionId,
+            boolean lessonDay) {
     }
 
     public Optional<GradableQuestion> findGradable(long versionId) {
@@ -53,6 +58,8 @@ public class QuestionCatalog {
                         version.getChoices(),
                         version.getAnswer(),
                         version.getExplanation(),
-                        version.getSourceUrl())));
+                        version.getSourceUrl(),
+                        q.getCoreQuestionId(),
+                        q.isLessonDay())));
     }
 }

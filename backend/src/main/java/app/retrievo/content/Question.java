@@ -36,6 +36,9 @@ public class Question {
 
     private Long currentVersionId;
 
+    /** 이 문제가 나온 핵심 질문. 질문 전체를 아우르는 문제와 핵심 질문이 없는 파일의 문제는 null */
+    private Long coreQuestionId;
+
     protected Question() {
     }
 
@@ -58,6 +61,14 @@ public class Question {
         this.status = status;
         this.sortOrder = sortOrder;
         this.lessonDay = lessonDay;
+    }
+
+    public void linkCoreQuestion(Long coreQuestionId) {
+        this.coreQuestionId = coreQuestionId;
+    }
+
+    public Long getCoreQuestionId() {
+        return coreQuestionId;
     }
 
     public void hide() {

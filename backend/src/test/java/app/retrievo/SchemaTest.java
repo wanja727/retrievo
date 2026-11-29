@@ -19,9 +19,10 @@ class SchemaTest extends IntegrationTest {
                 """, String.class);
 
         assertThat(tables).containsExactly(
-                "answer_submission", "concept", "concept_progress", "content_import_state", "delayed_check", "lesson", "question",
-                "question_version", "spring_session", "spring_session_attributes", "subject", "unit", "user_identity",
-                "users");
+                "answer_submission", "concept", "concept_progress", "content_import_state", "core_question",
+                "core_question_progress", "delayed_check", "explanation_answer", "lesson", "question",
+                "question_version", "review_check", "spring_session", "spring_session_attributes", "subject", "unit",
+                "user_identity", "users");
     }
 
     @Test

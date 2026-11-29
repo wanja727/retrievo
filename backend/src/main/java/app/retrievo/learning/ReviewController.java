@@ -1,0 +1,101 @@
+package app.retrievo.learning;
+
+import app.retrievo.auth.CurrentUser;
+import app.retrievo.common.ServiceDates;
+import app.retrievo.content.LessonQueryService;
+import app.retrievo.content.LessonQueryService.ReviewProblem;
+import app.retrievo.content.QuestionView;
+import app.retrievo.learning.CoreQuestionProgresses.Due;
+import app.retrievo.learning.CoreQuestionSchedule.Kind;
+import app.retrievo.learning.ExplanationService.AnswerKey;
+import app.retrievo.learning.ExplanationService.ExplanationRequest;
+import jakarta.validation.Valid;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 핵심 질문 단위의 복습 (ADR-027). 개념 단위의 지연 확인({@link DelayedCheckController})을 대신한다.
+ * 화면이 옮겨 갈 때까지는 둘 다 열어 둔다.
+ */
+@RestController
+public class ReviewController {
+
+    private final CoreQuestionProgresses progresses;
+    private final LessonQueryService lessons;
+    private final ExplanationService explanations;
+    private final Clock clock;
+
+    ReviewController(CoreQuestionProgresses progresses, LessonQueryService lessons, ExplanationService explanations,
+            Clock clock) {
+        this.progresses = progresses;
+        this.lessons = lessons;
+        this.explanations = explanations;
+        this.clock = clock;
+    }
+
+    /**
+     * 오늘 복습할 핵심 질문 하나.
+     * kind: PROBLEM이면 problem의 문제를 풀어 mode=REVIEW로 제출하고, EXPLAIN이면 질문에 직접 답해 설명 답으로 제출한다.
+     * anchor: 레슨 페이지에서 이 질문의 구간 id (예: q2). 놓쳤을 때 다시 읽을 곳이다.
+     * last: 졸업 확인(마지막 복습)인지.
+     * relearn: 두 번 연속 놓친 질문이다. 묻기 전에 레슨의 그 구간을 다시 읽게 한다.
+     * 포인트와 모범 답은 여기서 주지 않는다. 답을 낸 뒤에 받는다
+     */
+    public record ReviewItem(long coreQuestionId, String lessonKey, String lessonTitle, String anchor, String text,
+            Kind kind, boolean last, boolean relearn, LocalDate dueDate, QuestionView problem) {
+    }
+
+    /**
+     * items: 오늘 복습할 질문. 하루 한도(오늘 이미 한 것을 뺀 만큼)까지만 준다.
+     * later: 복습할 때가 되었지만 한도를 넘어 다음 날로 넘긴 질문 수. doneToday: 오늘 이미 복습한 질문 수
+     */
+    public record TodayReviews(List<ReviewItem> items, int later, int doneToday) {
+    }
+
+    @GetMapping("/api/me/reviews/today")
+    public TodayReviews today(@CurrentUser long userId) {
+        LocalDate today = ServiceDates.today(clock);
+        int done = progresses.checkedToday(userId, today);
+        int room = Math.max(0, CoreQuestionSchedule.DAILY_LIMIT - done);
+        List<ReviewItem> items = new ArrayList<>();
+        for (Due due : progresses.due(userId, today, room)) {
+            toItem(userId, due).ifPresent(items::add);
+        }
+        return new TodayReviews(items, Math.max(0, progresses.dueCount(userId, today) - items.size()), done);
+    }
+
+    /** 질문에 직접 답한 것을 채점한다. 오늘 복습이 예정된 질문이면 일정에 반영하고, 아니면 연습으로 기록한다 */
+    @PostMapping("/api/me/reviews/explanations")
+    public ExplanationService.Result explain(@CurrentUser long userId, @Valid @RequestBody ExplanationRequest request) {
+        return explanations.submit(userId, request);
+    }
+
+    /** 머릿속으로 답한 뒤 스스로 체크할 때 보는 포인트와 모범 답. 배운 질문만 볼 수 있다 */
+    @GetMapping("/api/me/core-questions/{coreQuestionId}/answer-key")
+    public AnswerKey answerKey(@CurrentUser long userId, @PathVariable long coreQuestionId) {
+        return explanations.answerKey(userId, coreQuestionId);
+    }
+
+    /** 확인할 방법이 없는 질문(포인트도 문제도 없다)은 건너뛴다 */
+    private Optional<ReviewItem> toItem(long userId, Due due) {
+        Optional<ReviewProblem> problem = lessons.problemForCoreQuestion(userId, due.core().id());
+        boolean fresh = problem.map(ReviewProblem::fresh).orElse(false);
+        Kind kind = CoreQuestionSchedule.kind(due.stage(), due.core().index(), due.misses(),
+                due.core().hasPoints(), fresh);
+        if (kind == Kind.PROBLEM && problem.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new ReviewItem(due.core().id(), due.core().lessonKey(), due.core().lessonTitle(),
+                due.core().key(), due.core().text(), kind, due.stage() == CoreQuestionSchedule.LAST,
+                CoreQuestionSchedule.relearn(due.misses()), due.dueDate(),
+                kind == Kind.PROBLEM ? problem.get().question() : null));
+    }
+}

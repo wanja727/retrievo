@@ -159,6 +159,35 @@ public class LessonQueryService {
                 .optional();
     }
 
+    /** 복습에 낼 문제와, 사용자가 아직 안 푼 문제인지 */
+    public record ReviewProblem(QuestionView question, boolean fresh) {
+    }
+
+    /**
+     * 핵심 질문의 복습에 낼 문제 하나 (ADR-027). 사용자가 아직 안 푼 문제를 먼저, 다 풀었으면 가장 오래전에 푼 문제.
+     * 같은 문제를 다시 내면 답의 자리를 기억해서 맞히므로, 안 푼 문제가 없으면 부르는 쪽이 설명으로 확인한다
+     */
+    public Optional<ReviewProblem> problemForCoreQuestion(long userId, long coreQuestionId) {
+        return jdbc.sql("""
+                        select qv.id, q.concept_id, qv.type, qv.body, qv.code, qv.choices, seen.last_at
+                        from question q
+                        join question_version qv on qv.id = q.current_version_id
+                        left join (
+                            select v.question_id, max(s.submitted_at) as last_at
+                            from answer_submission s join question_version v on v.id = s.question_version_id
+                            where s.user_id = ?
+                            group by v.question_id
+                        ) seen on seen.question_id = q.id
+                        where q.core_question_id = ? and q.status = 'REVIEWED' and q.purpose = 'JUDGMENT'
+                        order by seen.last_at nulls first, q.sort_order, q.id
+                        limit 1
+                        """)
+                .param(userId)
+                .param(coreQuestionId)
+                .query((rs, n) -> new ReviewProblem(toView(rs), rs.getTimestamp("last_at") == null))
+                .optional();
+    }
+
     private QuestionView toView(ResultSet rs) throws SQLException {
         String choices = rs.getString("choices");
         try {

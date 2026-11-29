@@ -47,6 +47,14 @@ retrievo:
   public-url: ${RETRIEVO_PUBLIC_URL:http://localhost:3000}
   # 쿠키에 Secure를 붙인다 (https). 운영(prod)에서 켠다
   secure-cookies: false
+  grading:
+    # 핵심 질문에 사용자가 직접 답한 것을 채점하는 모델 (ADR-027). 키가 없으면 서버는 뜨고 채점만 안 된다
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: claude-haiku-5-5
+    # 사용자가 화면 앞에서 기다리는 호출이다. 넘으면 끊고 스스로 체크하게 한다
+    timeout: 8s
+    # 한 사용자가 하루에 채점받을 수 있는 답 수. 하루 복습 한도(질문 20개)에 연습을 더해도 넉넉한 값이다
+    daily-limit: 60
   auth:
     # 개발용 임시 로그인: X-Dev-User-Id 헤더로 사용자를 정한다. 로컬과 테스트에서만 켠다
     dev-header: false

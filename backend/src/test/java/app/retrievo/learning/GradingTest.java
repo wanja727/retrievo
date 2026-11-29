@@ -11,7 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 class GradingTest {
 
     private static final GradableQuestion LINES = new GradableQuestion(
-            1L, 1L, QuestionType.LINE_PICK, "a\nb\nc\nd\n", null, "2,3", "해설", null);
+            1L, 1L, QuestionType.LINE_PICK, "a\nb\nc\nd\n", null, "2,3", "해설", null, null, true);
 
     @Test
     void 줄_고르기는_고른_줄의_집합으로_채점한다() {

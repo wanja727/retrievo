@@ -1,0 +1,513 @@
+package app.retrievo.learning;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import app.retrievo.content.ContentImporter;
+import app.retrievo.support.IntegrationTest;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * 핵심 질문 단위의 복습 (ADR-027): 배운 날에 그 질문의 문제를 맞히면 다음 날 첫 복습이 잡히고,
+ * 1일, 3일, 7일, 18일 뒤에 다른 문제를 풀거나 직접 설명해서 확인한다. 네 번 통과하면 졸업한다.
+ * 시작 시각은 2026-11-17 10:00 KST (서비스 날짜 2026-11-17).
+ * 문제 파일(content/review.yaml)의 q1은 포인트 둘, q2는 포인트 하나, q3은 포인트가 없다. 모든 문제의 정답은 1번이다.
+ */
+class ReviewLoopTest extends IntegrationTest {
+
+    private static final LocalDate DAY0 = LocalDate.of(2026, 11, 17);
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    ObjectMapper json;
+
+    @Autowired
+    ContentImporter importer;
+
+    @Autowired
+    CoreQuestionBackfill backfill;
+
+    long userId;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        importer.importYaml("review.yaml",
+                new ClassPathResource("content/review.yaml").getContentAsString(StandardCharsets.UTF_8));
+        userId = createUser("tester");
+    }
+
+    @Test
+    void 배운_날_문제를_맞힌_질문만_다음_날_복습이_잡힌다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        answerProblem("b1", "2", "LESSON");
+
+        assertThat(today().get("items")).isEmpty();
+        assertThat(progress("q1")).containsEntry("stage", 1).containsEntry("due_date", date(DAY0.plusDays(1)));
+        assertThat(count("core_question_progress")).isEqualTo(1);
+
+        nextDays(1);
+        JsonNode items = today().get("items");
+        assertThat(items).hasSize(1);
+        JsonNode item = items.get(0);
+        assertThat(item.get("anchor").asText()).isEqualTo("q1");
+        assertThat(item.get("lessonKey").asText()).isEqualTo("review");
+        assertThat(item.get("text").asText()).isEqualTo("첫째 질문은 무엇인가요?");
+        // 포인트와 모범 답은 답을 내기 전에는 주지 않는다
+        assertThat(item.has("points")).isFalse();
+        assertThat(item.has("answer")).isFalse();
+    }
+
+    @Test
+    void 문제로_확인할_때는_전에_푼_것과_다른_문제가_나오고_통과하면_다음_간격으로_간다() throws Exception {
+        answerProblem("b1", "1", "LESSON");
+        nextDays(1);
+
+        JsonNode item = today().get("items").get(0);
+        assertThat(item.get("kind").asText()).isEqualTo("PROBLEM");
+        assertThat(item.get("problem").get("body").asText()).isEqualTo("둘째 질문의 둘째 문제");
+
+        JsonNode result = body(submitProblem(item.get("problem").get("questionVersionId").asLong(), "1", "REVIEW"));
+        assertThat(result.get("correct").asBoolean()).isTrue();
+        assertThat(result.get("delayedCheck").asBoolean()).isTrue();
+        assertThat(result.get("review").get("stage").asInt()).isEqualTo(2);
+        assertThat(result.get("review").get("dueDate").asText()).isEqualTo(DAY0.plusDays(3).toString());
+
+        JsonNode after = today();
+        assertThat(after.get("items")).isEmpty();
+        assertThat(after.get("doneToday").asInt()).isEqualTo(1);
+        assertThat(jdbc.queryForMap("select kind, passed, stage_before, stage_after from review_check"))
+                .containsEntry("kind", "PROBLEM").containsEntry("passed", true)
+                .containsEntry("stage_before", 1).containsEntry("stage_after", 2);
+    }
+
+    @Test
+    void 설명으로_확인하면_포인트마다_판정과_모범_답을_받는다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        nextDays(1);
+        assertThat(today().get("items").get(0).get("kind").asText()).isEqualTo("EXPLAIN");
+
+        JsonNode result = body(explain("q1", "포인트1을 말하고 포인트2도 말했어요"));
+
+        assertThat(result.get("passed").asBoolean()).isTrue();
+        assertThat(result.get("method").asText()).isEqualTo("AI");
+        assertThat(result.get("points")).hasSize(2);
+        assertThat(result.get("points").get(0).get("point").asText()).isEqualTo("첫째 질문의 첫 포인트예요");
+        assertThat(result.get("points").get(0).get("included").asBoolean()).isTrue();
+        assertThat(result.get("points").get(0).get("comment").asText()).isEqualTo("들어 있어요");
+        assertThat(result.get("modelAnswer").asText()).isEqualTo("첫째 질문의 모범 답이에요.");
+        assertThat(result.get("lessonKey").asText()).isEqualTo("review");
+        assertThat(result.get("anchor").asText()).isEqualTo("q1");
+        assertThat(result.get("review").get("stage").asInt()).isEqualTo(2);
+        assertThat(result.get("review").get("dueDate").asText()).isEqualTo(DAY0.plusDays(3).toString());
+
+        // 답의 원문과 채점 정보를 남긴다
+        assertThat(jdbc.queryForMap("select method, answer_text, model, input_tokens from explanation_answer"))
+                .containsEntry("method", "AI").containsEntry("answer_text", "포인트1을 말하고 포인트2도 말했어요")
+                .containsEntry("model", "claude-haiku-5-5").containsEntry("input_tokens", 100);
+        assertThat(jdbc.queryForObject("select kind from review_check", String.class)).isEqualTo("EXPLAIN");
+    }
+
+    @Test
+    void 포인트가_하나라도_빠지면_놓친_것이고_다음_날_다시_묻는다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        nextDays(1);
+
+        JsonNode missed = body(explain("q1", "포인트1만 말했어요"));
+        assertThat(missed.get("passed").asBoolean()).isFalse();
+        assertThat(missed.get("points").get(1).get("included").asBoolean()).isFalse();
+        assertThat(missed.get("review").get("stage").asInt()).isEqualTo(1);
+        assertThat(missed.get("review").get("dueDate").asText()).isEqualTo(DAY0.plusDays(2).toString());
+        assertThat(missed.get("review").get("relearn").asBoolean()).isFalse();
+
+        // 그날 다시 답한 것은 연습이다. 일정은 바뀌지 않는다
+        JsonNode retry = body(explain("q1", "전부 말했어요"));
+        assertThat(retry.get("passed").asBoolean()).isTrue();
+        assertThat(retry.get("review").isNull()).isTrue();
+        assertThat(progress("q1")).containsEntry("stage", 1).containsEntry("misses", 1);
+        assertThat(count("review_check")).isEqualTo(1);
+
+        // 놓친 질문은 다음 날 설명으로 다시 묻는다. 또 놓치면 그 구간을 다시 배우게 한다
+        nextDays(1);
+        JsonNode again = today().get("items").get(0);
+        assertThat(again.get("kind").asText()).isEqualTo("EXPLAIN");
+        assertThat(again.get("relearn").asBoolean()).isFalse();
+        assertThat(body(explain("q1", "모르겠어요")).get("review").get("relearn").asBoolean()).isTrue();
+
+        nextDays(1);
+        assertThat(today().get("items").get(0).get("relearn").asBoolean()).isTrue();
+        JsonNode passed = body(explain("q1", "전부 말했어요"));
+        assertThat(passed.get("review").get("stage").asInt()).isEqualTo(2);
+        assertThat(passed.get("review").get("relearn").asBoolean()).isFalse();
+        assertThat(progress("q1")).containsEntry("misses", 0);
+    }
+
+    @Test
+    void 놓치면_간격은_처음으로_돌아가지_않고_한_단계만_뒤로_간다() throws Exception {
+        answerProblem("b1", "1", "LESSON");
+        nextDays(1);
+        reviewProblem("q2", "1");
+        nextDays(2);
+        body(explain("q2", "전부"));
+        assertThat(progress("q2")).containsEntry("stage", 3).containsEntry("due_date", date(DAY0.plusDays(7)));
+
+        nextDays(4);
+        JsonNode missed = body(explain("q2", "모르겠어요"));
+        assertThat(missed.get("review").get("stage").asInt()).isEqualTo(2);
+        assertThat(missed.get("review").get("dueDate").asText()).isEqualTo(DAY0.plusDays(8).toString());
+
+        nextDays(1);
+        JsonNode passed = body(explain("q2", "전부"));
+        assertThat(passed.get("review").get("stage").asInt()).isEqualTo(3);
+        assertThat(passed.get("review").get("dueDate").asText()).isEqualTo(DAY0.plusDays(12).toString());
+        // 가장 높이 도달한 단계는 줄지 않는다
+        assertThat(progress("q2")).containsEntry("best_stage", 3);
+    }
+
+    @Test
+    void 일_삼_칠_십팔일_뒤_네_번_통과하면_졸업한다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+
+        nextDays(1);
+        assertThat(only().get("kind").asText()).isEqualTo("EXPLAIN");
+        body(explain("q1", "전부"));
+
+        // 둘째 복습은 아직 안 푼 문제로 확인한다
+        nextDays(2);
+        assertThat(only().get("kind").asText()).isEqualTo("PROBLEM");
+        assertThat(only().get("problem").get("body").asText()).isEqualTo("첫째 질문의 둘째 문제");
+        reviewProblem("q1", "1");
+
+        nextDays(4);
+        assertThat(only().get("kind").asText()).isEqualTo("EXPLAIN");
+        assertThat(only().get("last").asBoolean()).isFalse();
+        assertThat(body(explain("q1", "전부")).get("review").get("dueDate").asText())
+                .isEqualTo(DAY0.plusDays(18).toString());
+
+        // 졸업 확인은 늘 설명이다
+        nextDays(10);
+        assertThat(today().get("items")).isEmpty();
+        nextDays(1);
+        assertThat(only().get("kind").asText()).isEqualTo("EXPLAIN");
+        assertThat(only().get("last").asBoolean()).isTrue();
+        JsonNode graduated = body(explain("q1", "전부"));
+        assertThat(graduated.get("review").get("graduated").asBoolean()).isTrue();
+        assertThat(graduated.get("review").get("dueDate").isNull()).isTrue();
+
+        nextDays(30);
+        assertThat(today().get("items")).isEmpty();
+        Map<String, Object> progress = progress("q1");
+        assertThat(progress).containsEntry("stage", 5).containsEntry("best_stage", 5);
+        assertThat(progress.get("graduated_at")).isNotNull();
+        assertThat(count("review_check")).isEqualTo(4);
+    }
+
+    @Test
+    void 머릿속으로_답했으면_포인트를_스스로_체크한다() throws Exception {
+        long q1 = coreQuestionId("q1");
+        // 배우지 않은 질문의 포인트는 볼 수 없다
+        mvc.perform(get("/api/me/core-questions/" + q1 + "/answer-key").header("X-Dev-User-Id", userId))
+                .andExpect(status().isConflict());
+
+        answerProblem("a1", "1", "LESSON");
+        nextDays(1);
+        JsonNode key = getJson("/api/me/core-questions/" + q1 + "/answer-key");
+        assertThat(key.get("points")).hasSize(2);
+        assertThat(key.get("modelAnswer").asText()).isEqualTo("첫째 질문의 모범 답이에요.");
+
+        selfCheck("q1", "[true]").andExpect(status().isBadRequest());
+        JsonNode result = body(selfCheck("q1", "[true, true]"));
+
+        assertThat(result.get("passed").asBoolean()).isTrue();
+        assertThat(result.get("method").asText()).isEqualTo("SELF");
+        assertThat(result.get("review").get("stage").asInt()).isEqualTo(2);
+        assertThat(grader.calls()).isZero();
+        assertThat(jdbc.queryForMap("select method, answer_text, model from explanation_answer"))
+                .containsEntry("method", "SELF").containsEntry("answer_text", null).containsEntry("model", null);
+    }
+
+    @Test
+    void 채점할_수_없으면_503이고_아무것도_기록하지_않는다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        nextDays(1);
+        grader.fail();
+
+        explain("q1", "전부").andExpect(status().isServiceUnavailable());
+
+        assertThat(count("explanation_answer")).isZero();
+        assertThat(count("review_check")).isZero();
+        assertThat(today().get("items")).hasSize(1);
+        // 스스로 체크하기로는 계속할 수 있다
+        assertThat(body(selfCheck("q1", "[true, false]")).get("passed").asBoolean()).isFalse();
+    }
+
+    @Test
+    void 하루_채점_횟수를_넘으면_429이고_스스로_체크하기는_된다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        for (int i = 0; i < 60; i++) {
+            explain("q1", "전부").andExpect(status().isOk());
+        }
+
+        explain("q1", "전부").andExpect(status().isTooManyRequests());
+        selfCheck("q1", "[true, true]").andExpect(status().isOk());
+        assertThat(grader.calls()).isEqualTo(60);
+
+        // 한도는 날마다 새로 센다
+        nextDays(1);
+        explain("q1", "전부").andExpect(status().isOk());
+    }
+
+    @Test
+    void 같은_설명_답을_다시_보내면_처음_결과를_돌려주고_한번만_반영한다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        nextDays(1);
+        UUID clientId = UUID.randomUUID();
+
+        JsonNode first = body(explain(clientId, "q1", "전부"));
+        JsonNode second = body(explain(clientId, "q1", "모르겠어요"));
+
+        assertThat(second.get("id").asLong()).isEqualTo(first.get("id").asLong());
+        assertThat(second.get("passed").asBoolean()).isTrue();
+        assertThat(grader.calls()).isEqualTo(1);
+        assertThat(count("explanation_answer")).isEqualTo(1);
+        assertThat(count("review_check")).isEqualTo(1);
+        assertThat(progress("q1")).containsEntry("stage", 2);
+    }
+
+    @Test
+    void 포인트가_없는_질문은_문제로만_확인한다() throws Exception {
+        answerProblem("c1", "1", "LESSON");
+        nextDays(1);
+
+        // 문제가 하나뿐이라 이미 푼 문제가 다시 나온다
+        JsonNode item = only();
+        assertThat(item.get("kind").asText()).isEqualTo("PROBLEM");
+        assertThat(item.get("problem").get("body").asText()).isEqualTo("셋째 질문의 배운 날 문제");
+
+        explain("q3", "전부").andExpect(status().isConflict());
+        selfCheck("q3", "[true]").andExpect(status().isConflict());
+        assertThat(body(submitProblem(version("c1"), "1", "REVIEW")).get("review").get("stage").asInt())
+                .isEqualTo(2);
+    }
+
+    @Test
+    void 오늘_복습이_예정되지_않은_질문에_복습으로_답하면_거부한다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+
+        submitProblem(version("a2"), "1", "REVIEW").andExpect(status().isConflict());
+
+        // 거부된 답은 기록하지 않는다
+        assertThat(count("answer_submission")).isEqualTo(1);
+        assertThat(count("review_check")).isZero();
+    }
+
+    @Test
+    void 놓친_질문을_먼저_묻는다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        answerProblem("b1", "1", "LESSON");
+        nextDays(1);
+        body(explain("q1", "전부"));
+        reviewProblem("q2", "2");
+
+        // q1은 3일째, 놓친 q2는 2일째가 예정일이다. 3일째에 함께 보면 놓친 q2가 먼저 나온다
+        nextDays(2);
+        JsonNode items = today().get("items");
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0).get("anchor").asText()).isEqualTo("q2");
+        assertThat(items.get(0).get("kind").asText()).isEqualTo("EXPLAIN");
+        assertThat(items.get(1).get("anchor").asText()).isEqualTo("q1");
+    }
+
+    @Test
+    void 하루에_묻는_질문은_스무_개까지이고_나머지는_다음으로_넘긴다() throws Exception {
+        importer.importYaml("many.yaml", manyQuestions(23));
+        for (int i = 1; i <= 23; i++) {
+            body(submitProblem(version("dev/many/p" + i), "1", "LESSON"));
+        }
+        nextDays(1);
+
+        JsonNode first = today();
+        assertThat(first.get("items")).hasSize(20);
+        assertThat(first.get("later").asInt()).isEqualTo(3);
+
+        for (int i = 0; i < 2; i++) {
+            body(submitProblem(first.get("items").get(i).get("problem").get("questionVersionId").asLong(), "1",
+                    "REVIEW"));
+        }
+        JsonNode second = today();
+        assertThat(second.get("doneToday").asInt()).isEqualTo(2);
+        assertThat(second.get("items")).hasSize(18);
+        assertThat(second.get("later").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void 개념_단위로_쌓인_일정을_핵심_질문의_일정으로_옮긴다() throws Exception {
+        long conceptId = jdbc.queryForObject("select id from concept where external_key = 'dev/review/core'",
+                Long.class);
+        // 7일 확인을 기다리던 개념 (옛 2단계)
+        jdbc.update("""
+                insert into concept_progress (user_id, concept_id, stage, best_stage, learned_on, due_date, updated_at)
+                values (?, ?, 2, 2, ?, ?, now())
+                """, userId, conceptId, DAY0.minusDays(3), DAY0.plusDays(4));
+        // 이미 일정이 있는 질문은 건드리지 않는다
+        jdbc.update("""
+                insert into core_question_progress
+                    (user_id, core_question_id, stage, best_stage, learned_on, due_date, updated_at)
+                values (?, ?, 1, 1, ?, ?, now())
+                """, userId, coreQuestionId("q1"), DAY0, DAY0.plusDays(1));
+
+        backfill.afterContentImport();
+        backfill.afterContentImport();
+
+        assertThat(count("core_question_progress")).isEqualTo(3);
+        assertThat(progress("q1")).containsEntry("stage", 1).containsEntry("due_date", date(DAY0.plusDays(1)));
+        assertThat(progress("q2")).containsEntry("stage", 3).containsEntry("best_stage", 3)
+                .containsEntry("due_date", date(DAY0.plusDays(4)))
+                .containsEntry("learned_on", date(DAY0.minusDays(3)));
+        assertThat(progress("q3")).containsEntry("stage", 3);
+    }
+
+    /** 핵심 질문 count개와 질문마다 문제 하나가 든 문제 파일. 포인트가 없어서 문제로만 확인한다 */
+    private static String manyQuestions(int count) {
+        StringBuilder yaml = new StringBuilder("""
+                subject: {key: dev, name: 개발자 면접}
+                lesson: {key: many, title: 질문이 많은 레슨, unit: 시험, order: 2}
+                concepts:
+                  - {key: core, name: 질문이 많은 개념}
+                coreQuestions:
+                """);
+        for (int i = 1; i <= count; i++) {
+            yaml.append("  - {key: q").append(i).append(", text: ").append(i).append("번째 질문}\n");
+        }
+        yaml.append("questions:\n");
+        for (int i = 1; i <= count; i++) {
+            yaml.append("""
+                      - key: p%d
+                        concept: core
+                        coreQuestion: q%d
+                        type: multiple_choice
+                        status: reviewed
+                        difficulty: 1
+                        body: %d번째 질문의 문제
+                        choices: [맞는 답, 틀린 답]
+                        answer: 1
+                        explanation: 해설
+                    """.formatted(i, i, i));
+        }
+        return yaml.toString();
+    }
+
+    private void nextDays(int days) {
+        clock.advance(Duration.ofDays(days));
+    }
+
+    private JsonNode today() throws Exception {
+        return getJson("/api/me/reviews/today");
+    }
+
+    /** 오늘 복습할 질문이 하나일 때 그 질문 */
+    private JsonNode only() throws Exception {
+        JsonNode items = today().get("items");
+        assertThat(items).hasSize(1);
+        return items.get(0);
+    }
+
+    private void answerProblem(String questionKey, String selected, String mode) throws Exception {
+        body(submitProblem(version(questionKey), selected, mode));
+    }
+
+    /** 오늘 복습에 나온 그 질문의 문제에 답한다 */
+    private void reviewProblem(String coreKey, String selected) throws Exception {
+        for (JsonNode item : today().get("items")) {
+            if (item.get("anchor").asText().equals(coreKey)) {
+                assertThat(item.get("kind").asText()).isEqualTo("PROBLEM");
+                body(submitProblem(item.get("problem").get("questionVersionId").asLong(), selected, "REVIEW"));
+                return;
+            }
+        }
+        throw new AssertionError("오늘 복습에 없는 질문이다: " + coreKey);
+    }
+
+    private ResultActions submitProblem(long versionId, String selected, String mode) throws Exception {
+        String body = """
+                {"clientSubmissionId": "%s", "questionVersionId": %d, "selected": "%s", "mode": "%s"}
+                """.formatted(UUID.randomUUID(), versionId, selected, mode);
+        return mvc.perform(post("/api/submissions").header("X-Dev-User-Id", userId).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions explain(String coreKey, String answer) throws Exception {
+        return explain(UUID.randomUUID(), coreKey, answer);
+    }
+
+    private ResultActions explain(UUID clientId, String coreKey, String answer) throws Exception {
+        String body = json.writeValueAsString(Map.of(
+                "clientSubmissionId", clientId, "coreQuestionId", coreQuestionId(coreKey), "answer", answer));
+        return postExplanation(body);
+    }
+
+    private ResultActions selfCheck(String coreKey, String checks) throws Exception {
+        String body = """
+                {"clientSubmissionId": "%s", "coreQuestionId": %d, "selfChecks": %s}
+                """.formatted(UUID.randomUUID(), coreQuestionId(coreKey), checks);
+        return postExplanation(body);
+    }
+
+    private ResultActions postExplanation(String body) throws Exception {
+        return mvc.perform(post("/api/me/reviews/explanations").header("X-Dev-User-Id", userId).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private JsonNode body(ResultActions result) throws Exception {
+        String content = result.andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        return json.readTree(content);
+    }
+
+    private JsonNode getJson(String url) throws Exception {
+        return body(mvc.perform(get(url).header("X-Dev-User-Id", userId)));
+    }
+
+    /** 문제 키가 "주제/레슨/문제"가 아니면 이 테스트의 레슨(dev/review)의 문제로 본다 */
+    private long version(String questionKey) {
+        String key = questionKey.contains("/") ? questionKey : "dev/review/" + questionKey;
+        return jdbc.queryForObject("select current_version_id from question where external_key = ?", Long.class, key);
+    }
+
+    private long coreQuestionId(String coreKey) {
+        return jdbc.queryForObject("select id from core_question where external_key = ?", Long.class,
+                "dev/review/" + coreKey);
+    }
+
+    private Map<String, Object> progress(String coreKey) {
+        return jdbc.queryForMap("""
+                select stage, best_stage, misses, learned_on, due_date, graduated_at
+                from core_question_progress where user_id = ? and core_question_id = ?
+                """, userId, coreQuestionId(coreKey));
+    }
+
+    private static java.sql.Date date(LocalDate date) {
+        return java.sql.Date.valueOf(date);
+    }
+
+    private int count(String table) {
+        return jdbc.queryForObject("select count(*) from " + table, Integer.class);
+    }
+}
