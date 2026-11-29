@@ -21,28 +21,28 @@ const PRINCIPLES = [
     source: "Yang 외, 2021 (메타분석); Smith & Karpicke, 2014",
   },
   {
-    title: "배운 날 맞힐 때까지, 그 뒤 3번",
-    text: "배운 날 틀린 문제는 다른 문제를 푼 뒤 다시 물어 모두 맞힐 때까지 이어 가요. 그 뒤 넓은 간격으로 세 번 더 확인하고, 확인에서 틀리면 그날 다른 문제로 다시 배워요.",
+    title: "배운 날 맞힐 때까지, 그 뒤 4번",
+    text: "배운 날 틀린 문제는 다른 문제를 푼 뒤 다시 물어 모두 맞힐 때까지 이어 가요. 그 뒤 간격을 두고 네 번 더 확인하고, 놓친 질문은 그날 복습 끝에 한 번 더 물어요.",
     source: "Rawson & Dunlosky, 2011; 2022 (리뷰)",
   },
   {
     title: "간격은 넓게",
-    text: "간격을 점점 늘리든 일정하게 두든 차이가 없고, 총 간격이 중요해요. 3일, 7일, 21일 뒤에 물어요.",
+    text: "간격을 점점 늘리든 일정하게 두든 차이가 없고, 총 간격이 중요해요. 1일, 3일, 7일, 18일 뒤에 물어요.",
     source: "Latimier, Peyre & Ramus, 2021 (메타분석); Cepeda 외, 2008",
   },
   {
     title: "섞어서, 매번 다른 문제로",
-    text: "여러 개념을 섞어 내고, 재확인은 처음과 다른 문제로 해요. 같은 답을 외운 게 아니라 개념을 아는지 봐요.",
+    text: "여러 레슨의 질문을 섞어 내고, 문제로 확인할 때는 전에 푼 것과 다른 문제를 내요. 같은 답을 외운 게 아니라 개념을 아는지 봐요.",
     source: "Brunmair & Richter, 2019 (메타분석); Pan & Rickard, 2018 (메타분석)",
   },
   {
-    title: "마지막에는 가르치듯 설명",
-    text: "마지막 확인을 통과하면 동료에게 설명하듯 말로 풀어 보게 해요.",
+    title: "갈수록 직접 설명",
+    text: "처음에는 문제를 풀고, 복습이 거듭될수록 질문에 직접 답하게 해요. 마지막 복습은 모든 질문을 스스로 설명해요.",
     source: "Kobayashi, 2024 (메타분석); Koh, Lee & Lim, 2018",
   },
 ];
 
-const TIMELINE = ["배운 날", "3일", "7일", "21일", "장기 기억"];
+const TIMELINE = ["배운 날", "1일", "3일", "7일", "18일", "장기 기억"];
 
 export function MethodScreen() {
   return (
@@ -69,7 +69,7 @@ export function MethodScreen() {
 
       <div
         role="img"
-        aria-label="확인 간격: 배운 날, 3일, 7일, 21일 뒤, 그리고 장기 기억"
+        aria-label="복습 간격: 배운 날, 1일, 3일, 7일, 18일 뒤, 그리고 장기 기억"
         className="relative mx-6 mt-9 pb-7"
       >
         <div className="absolute top-[5px] right-[6px] left-[6px] h-px bg-line-strong" />
@@ -112,7 +112,7 @@ export function MethodScreen() {
       <p className="mx-6 mt-5 mb-10 text-[13px] leading-relaxed text-soft">
         근거는 2026년 11월에 메타분석과 리뷰 위주로 다시 확인했어요. 논문은 초록과 2차 요약으로 확인했고 원문 전체는 읽지
         않았어요. 실험 대부분은 단어·문장 같은 짧은 학습 자료라, 개발 개념처럼 복잡한 내용에서는 효과가 작을 수 있어요.
-        3일·7일·21일이라는 날짜는 Retrievo가 정한 값이고, 논문이 뒷받침하는 것은 재확인 횟수와 넓은 간격까지예요.
+        1일, 3일, 7일, 18일이라는 날짜는 Retrievo가 정한 값이고, 논문이 뒷받침하는 것은 재확인 횟수와 간격을 두는 것까지예요.
       </p>
     </main>
   );

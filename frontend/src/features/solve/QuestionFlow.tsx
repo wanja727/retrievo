@@ -13,7 +13,7 @@ type Step = "choose" | "result";
  * 문제 하나를 푸는 흐름: 보기 → 해설.
  * 보기를 열기 전에 답을 먼저 적게 하던 단계는 뺐다. 잘 만든 객관식만으로도 인출 효과가 거의 같고
  * (Smith & Karpicke 2014, Little 외 2012), 직접 써 보니 불편이 컸다 (ADR-022).
- * 정답과 해설은 제출한 뒤에만 받는다 (답 먼저). 레슨과 지연 확인이 같이 쓴다.
+ * 정답과 해설은 제출한 뒤에만 받는다 (답 먼저). 레슨과 복습이 같이 쓴다.
  * 다음 문제로 넘어갈 때는 key를 바꿔 새로 만든다 (상태를 문제마다 새로 시작).
  */
 export function QuestionFlow({
@@ -23,6 +23,7 @@ export function QuestionFlow({
   topBar,
   nextLabel,
   nextHint,
+  resultExtra,
   onAnswered,
   onNext,
 }: {
@@ -33,6 +34,8 @@ export function QuestionFlow({
   nextLabel: string;
   /** 해설 화면에서 다음 버튼 아래에 붙이는 안내 (예: 틀린 문제는 뒤에서 다시 나온다) */
   nextHint?: string;
+  /** 해설 화면에서 다음 버튼 아래에 두는 보조 동작 (예: 틀렸을 때 레슨의 그 부분 다시 읽기) */
+  resultExtra?: ReactNode;
   onAnswered: (result: SubmissionResult) => void;
   onNext: () => void;
 }) {
@@ -112,6 +115,7 @@ export function QuestionFlow({
         >
           {nextLabel}
         </PrimaryButton>
+        {resultExtra}
         {nextHint && <p className="pt-2 text-center text-[13px] text-soft">{nextHint}</p>}
       </BottomActions>
     </main>

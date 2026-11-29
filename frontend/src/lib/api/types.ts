@@ -1,7 +1,9 @@
 /*
  * 백엔드 API 응답·요청 형식. backend의 record와 같게 둔다.
  * - QuestionView: content/QuestionView.java
- * - TodayCheck, ConceptStatus: learning/DelayedCheckController
+ * - ConceptStatus: learning/DelayedCheckController
+ * - ReviewItem, TodayReviews: learning/ReviewController. 핵심 질문 단위의 복습 (ADR-027)
+ * - ExplanationRequest, ExplanationResult, AnswerKey: learning/ExplanationService
  * - LessonSummary, LessonDetail: content/LessonQueryService
  * - Report: learning/ReportController.Report
  * - Home: learning/HomeController.Home. 오늘 화면의 값이다. 계산은 lib/home.ts, 성장 값의 뜻은 lib/memory.ts (ADR-025)
@@ -12,8 +14,8 @@
 export type QuestionType = "MULTIPLE_CHOICE" | "OX" | "CODE_PREDICT" | "LINE_PICK" | "DESCRIPTIVE";
 
 
-/** LESSON: 레슨. DELAYED_CHECK: 오늘 예정된 지연 확인. PRACTICE: 연습(지연 확인 오답 뒤 다시 배우기). 일정은 바뀌지 않는다 */
-export type SubmissionMode = "LESSON" | "DELAYED_CHECK" | "PRACTICE";
+/** LESSON: 레슨. REVIEW: 오늘 예정된 핵심 질문의 복습에 문제로 답하기. PRACTICE: 연습. 일정은 바뀌지 않는다 */
+export type SubmissionMode = "LESSON" | "REVIEW" | "PRACTICE";
 
 /** 답을 내기 전에 보여주는 문제. 정답과 해설은 담지 않는다 (답 먼저) */
 export interface QuestionView {
@@ -25,25 +27,83 @@ export interface QuestionView {
   choices: string[] | null;
 }
 
-/** 오늘 확인할 개념과, 개념마다 처음과 다른 문제 하나 */
-export interface TodayCheck {
-  conceptId: number;
-  conceptName: string;
-  /** 이번 확인 전까지 통과한 확인 수(1~3). 1 = 3일, 2 = 7일, 3 = 21일 확인. 4가 되면 졸업 */
-  attemptNo: number;
+/** 확인 방식. PROBLEM: 전에 푼 것과 다른 문제를 푼다. EXPLAIN: 질문에 직접 답한다 */
+export type ReviewKind = "PROBLEM" | "EXPLAIN";
+
+/**
+ * 오늘 복습할 핵심 질문 하나 (ADR-027). 배운 날부터 1일, 3일, 7일, 18일 뒤에 묻는다.
+ * 포인트와 모범 답은 여기 없다. 답을 낸 뒤에 받는다
+ */
+export interface ReviewItem {
+  coreQuestionId: number;
+  lessonKey: string;
+  lessonTitle: string;
+  /** 레슨 페이지에서 이 질문의 구간 id (예: q2). 놓쳤을 때 다시 읽을 곳 */
+  anchor: string;
+  text: string;
+  kind: ReviewKind;
+  /** 졸업 확인(마지막 복습)인지 */
+  last: boolean;
+  /** 두 번 연속 놓친 질문. 묻기 전에 레슨의 그 구간을 다시 읽게 한다 */
+  relearn: boolean;
   dueDate: string;
-  /** 배운 날 기준(같은 날 판정 문제 모두 정답)을 통과한 날 */
-  learnedOn: string | null;
-  question: QuestionView;
-  /** 마지막(21일) 확인일 때만. 판정 문제를 맞혀 졸업한 뒤 동료에게 가르치듯 말해 볼 질문 (자기 채점, 판정에 쓰지 않음) */
-  teach: TeachPrompt | null;
+  /** kind가 PROBLEM일 때만 */
+  problem: QuestionView | null;
 }
 
-export interface TeachPrompt {
-  questionVersionId: number;
-  body: string;
-  /** 말했는지 바로 판단할 수 있는 항목 */
-  checklist: string[];
+export interface TodayReviews {
+  /** 오늘 복습할 질문. 하루 한도까지만 온다 */
+  items: ReviewItem[];
+  /** 복습할 때가 되었지만 한도를 넘어 다음 날로 넘긴 질문 수 */
+  later: number;
+  /** 오늘 이미 복습한 질문 수 */
+  doneToday: number;
+}
+
+/** 복습이 일정에 반영된 뒤의 상태. dueDate는 다음 복습 날이고 졸업했으면 null */
+export interface ReviewNext {
+  stage: number;
+  dueDate: string | null;
+  graduated: boolean;
+  /** 두 번 연속 놓쳤다. 다음에 묻기 전에 그 구간을 다시 읽게 한다 */
+  relearn: boolean;
+}
+
+/** 포인트 하나의 판정. comment는 채점한 모델의 한 문장이고, 스스로 체크했으면 빈 글이다 */
+export interface PointView {
+  point: string;
+  included: boolean;
+  comment: string;
+}
+
+/** 설명 답 제출. answer(글이나 말로 한 답)와 selfChecks(포인트마다 스스로 체크한 값) 가운데 하나만 보낸다 */
+export interface ExplanationRequest {
+  clientSubmissionId: string;
+  coreQuestionId: number;
+  answer?: string;
+  selfChecks?: boolean[];
+}
+
+/** 설명 답의 결과. 모든 포인트가 들어 있어야 통과다 */
+export interface ExplanationResult {
+  id: number;
+  passed: boolean;
+  method: "AI" | "SELF";
+  points: PointView[];
+  modelAnswer: string;
+  lessonKey: string;
+  lessonTitle: string;
+  anchor: string;
+  /** 이 답이 복습으로 일정에 반영되었으면 그 뒤의 일정. 연습이면 null */
+  review: ReviewNext | null;
+  /** 이 답으로 레슨의 기억 기록이 늘었으면 전과 후 */
+  record: { before: number; after: number } | null;
+}
+
+/** 머릿속으로 답한 뒤 스스로 체크할 때 보는 포인트와 모범 답 */
+export interface AnswerKey {
+  points: string[];
+  modelAnswer: string;
 }
 
 /** 풀어 본 개념의 진행 상태 */
@@ -91,8 +151,8 @@ export interface Rate {
 /** 기록 화면. 모두 실제 풀이·확인 기록에서 센 값이다 */
 export interface Report {
   today: string;
-  /** 배운 날(레슨에서 낸 답)과 3·7·21일 재확인의 정답률 */
-  curve: { learnedDay: Rate; day3: Rate; day7: Rate; day21: Rate };
+  /** 배운 날(레슨에서 처음 낸 답)의 정답률과 1일, 3일, 7일, 18일 복습의 통과율 */
+  curve: { learnedDay: Rate; day1: Rate; day3: Rate; day7: Rate; day18: Rate };
   /** 개념의 단계별 수 */
   stages: { learning: number; passed1: number; passed2: number; passed3: number; graduated: number };
   /** 지금까지 낸 답 수 */
@@ -101,7 +161,7 @@ export interface Report {
   activity: { date: string; count: number }[];
 }
 
-/** 오늘 화면. 오늘 확인의 진행, 쌓이는 값들, 이번 주에 푼 문제와 최근 기억률 */
+/** 오늘 화면. 오늘 복습의 진행, 쌓이는 값들, 이번 주에 낸 답과 최근 기억률. 확인은 핵심 질문 단위의 복습이다 */
 export interface Home {
   today: string;
   /** 오늘 끝낸 확인 수 */
@@ -114,13 +174,13 @@ export interface Home {
   activeDates: string[];
   /** 배움을 마친 개념 수 (bestStage 1 이상) */
   learned: number;
-  /** 21일 뒤에도 기억한 개념 수 */
+  /** 장기 기억이 된 개념 수 (모든 질문이 마지막 복습까지 통과) */
   longTerm: number;
   /** 지금까지 낸 답 수 */
   retrievals: number;
   /** 이번 주(월~일)에 답을 낸 날과 그날 낸 답 수. 답이 없는 날은 빠진다 */
   weekSolved: { date: string; count: number }[];
-  /** 최근 30일 동안 지연 확인에서 맞힌 수와 전체 수 */
+  /** 최근 30일 동안 복습에서 통과한 수와 전체 수 */
   recall: Rate;
 }
 
@@ -146,10 +206,17 @@ export interface SubmissionResult {
   record: { before: number; after: number } | null;
   /** 지금까지 낸 답 수. 이 답을 포함한다 */
   retrievals: number;
+  /** 이 답이 핵심 질문의 복습으로 일정에 반영되었으면 그 뒤의 일정 */
+  review: ReviewNext | null;
 }
 
 export interface RetrievoApi {
-  todayChecks(): Promise<TodayCheck[]>;
+  /** 오늘 복습할 핵심 질문 */
+  todayReviews(): Promise<TodayReviews>;
+  /** 핵심 질문에 직접 답한 것을 채점한다. 채점할 수 없으면 ApiError 503, 하루 한도를 넘으면 429 */
+  explain(request: ExplanationRequest): Promise<ExplanationResult>;
+  /** 스스로 체크할 때 보는 포인트와 모범 답 */
+  answerKey(coreQuestionId: number): Promise<AnswerKey>;
   lessons(): Promise<LessonSummary[]>;
   lesson(lessonId: number): Promise<LessonDetail>;
   /** 레슨의 판정 문제. 정답과 해설은 담지 않는다 */

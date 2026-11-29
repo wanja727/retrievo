@@ -1,0 +1,318 @@
+"use client";
+
+import { useRef, useState, type ReactNode } from "react";
+import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
+import { CheckIcon, CloseIcon } from "@/components/ui/icons";
+import { RecordUp } from "@/components/ui/Record";
+import { SpokenInput } from "@/components/ui/SpokenInput";
+import { api, ApiError, type AnswerKey, type ExplanationResult, type ReviewItem } from "@/lib/api";
+import { nextReviewLine, serviceDate } from "@/lib/schedule";
+import { LessonPeek } from "./LessonPeek";
+
+/** 모델이 채점하는 답의 길이. 백엔드 AnswerGrader.MAX_ANSWER_LENGTH와 같다 */
+const MAX_ANSWER_LENGTH = 1000;
+
+type Step = "answer" | "self" | "result";
+
+/**
+ * 핵심 질문에 직접 답하는 흐름 (ADR-027): 답하기 → 포인트별 결과.
+ * 글이나 말로 답하면 모델이 포인트마다 들어 있는지를 판정한다. 머릿속으로 답했으면 포인트를 스스로 체크한다.
+ * 모델이 채점할 수 없을 때도 스스로 체크하기로 넘어간다. 포인트와 모범 답은 답을 낸 뒤에만 보인다 (답 먼저).
+ * 다음 질문으로 넘어갈 때는 key를 바꿔 새로 만든다.
+ */
+export function ExplainFlow({
+  item,
+  context,
+  topBar,
+  nextLabel,
+  nextHint,
+  onAnswered,
+  onNext,
+}: {
+  item: Pick<ReviewItem, "coreQuestionId" | "text" | "lessonKey" | "lessonTitle" | "anchor">;
+  /** 질문 위에 작게 보이는 맥락. 예: "전략 패턴, 마지막 복습" */
+  context: string;
+  topBar: ReactNode;
+  nextLabel: string;
+  /** 결과 화면에서 버튼 아래에 붙이는 안내 */
+  nextHint?: string;
+  onAnswered: (result: ExplanationResult) => void;
+  onNext: () => void;
+}) {
+  const [step, setStepState] = useState<Step>("answer");
+  const [draft, setDraft] = useState("");
+  const [answerKey, setAnswerKey] = useState<AnswerKey | null>(null);
+  const [checks, setChecks] = useState<boolean[]>([]);
+  const [result, setResult] = useState<ExplanationResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** 모델이 채점하지 못해 스스로 체크하기로 넘어온 이유 */
+  const [fallback, setFallback] = useState<string | null>(null);
+  const [peeking, setPeeking] = useState(false);
+  /**
+   * 제출마다 한 번 만들고 다시 쓴다. 응답을 못 받아 다시 보내도 서버가 처음 결과를 돌려준다.
+   * 글로 낸 답과 스스로 체크한 답은 서로 다른 제출이다
+   */
+  const ids = useRef<{ answer?: string; self?: string }>({});
+
+  const setStep = (s: Step) => {
+    setStepState(s);
+    window.scrollTo(0, 0);
+  };
+
+  const finish = (answered: ExplanationResult) => {
+    setResult(answered);
+    onAnswered(answered);
+    setStep("result");
+  };
+
+  const openSelfCheck = async (reason: string | null) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const key = await api.answerKey(item.coreQuestionId);
+      setAnswerKey(key);
+      setChecks(key.points.map(() => false));
+      setFallback(reason);
+      setStep("self");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "불러오지 못했어요");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitAnswer = async () => {
+    const answer = draft.trim();
+    if (!answer) return;
+    ids.current.answer ??= crypto.randomUUID();
+    setBusy(true);
+    setError(null);
+    try {
+      finish(await api.explain({ clientSubmissionId: ids.current.answer, coreQuestionId: item.coreQuestionId, answer }));
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 503 || e.status === 429)) {
+        await openSelfCheck(
+          e.status === 429
+            ? "오늘 채점할 수 있는 횟수를 다 썼어요. 포인트를 직접 체크해 주세요."
+            : "지금은 답을 채점할 수 없어요. 포인트를 직접 체크해 주세요.",
+        );
+        return;
+      }
+      setError(e instanceof Error ? e.message : "제출하지 못했어요");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitSelfCheck = async () => {
+    ids.current.self ??= crypto.randomUUID();
+    setBusy(true);
+    setError(null);
+    try {
+      finish(
+        await api.explain({ clientSubmissionId: ids.current.self, coreQuestionId: item.coreQuestionId, selfChecks: checks }),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "제출하지 못했어요");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const peek = peeking && (
+    <LessonPeek
+      lessonKey={item.lessonKey}
+      lessonTitle={item.lessonTitle}
+      anchor={item.anchor}
+      onClose={() => setPeeking(false)}
+    />
+  );
+
+  if (step === "result" && result) {
+    return (
+      <main className="app-frame">
+        {topBar}
+        <ExplainResultView question={item.text} result={result} answer={result.method === "AI" ? draft.trim() : ""} />
+        <BottomActions>
+          {result.passed ? (
+            <PrimaryButton onClick={onNext}>{nextLabel}</PrimaryButton>
+          ) : (
+            <>
+              <PrimaryButton onClick={() => setPeeking(true)}>이 부분 다시 읽기</PrimaryButton>
+              <TextButton onClick={onNext}>{nextLabel}</TextButton>
+            </>
+          )}
+          {nextHint && <p className="pt-1 text-center text-[13px] text-soft">{nextHint}</p>}
+        </BottomActions>
+        {peek}
+      </main>
+    );
+  }
+
+  if (step === "self" && answerKey) {
+    return (
+      <main className="app-frame">
+        {topBar}
+        <div className="fade-up pb-4">
+          <div className="px-6 pt-8 text-[13px] text-muted">{context}</div>
+          <h1 className="mx-6 mt-2.5 text-[17px] leading-normal font-semibold tracking-[-0.4px]">{item.text}</h1>
+          {fallback && (
+            <p className="mx-6 mt-4 rounded-2xl bg-surface px-4 py-3 text-[13px] leading-relaxed text-sub" role="status">
+              {fallback}
+            </p>
+          )}
+          {fallback && draft.trim() && (
+            <section className="mx-6 mt-5" aria-labelledby="my-answer-title">
+              <h2 id="my-answer-title" className="text-[13px] font-medium text-soft">
+                내 답
+              </h2>
+              <p className="mt-2 text-[15px] leading-[1.7] whitespace-pre-wrap text-ink-2">{draft.trim()}</p>
+            </section>
+          )}
+          <section className="mx-6 mt-6" aria-labelledby="self-check-title">
+            <h2 id="self-check-title" className="border-b border-line pb-2.5 text-[13px] font-medium text-soft">
+              답에 들어 있던 것만 체크해요
+            </h2>
+            {answerKey.points.map((point, i) => (
+              <button
+                key={point}
+                type="button"
+                role="checkbox"
+                aria-checked={checks[i]}
+                onClick={() => setChecks((cs) => cs.map((c, j) => (j === i ? !c : c)))}
+                className="flex w-full items-start gap-3 border-b border-line py-3.5 text-left text-[15px] leading-relaxed"
+              >
+                <span
+                  className={`mt-1 flex size-[18px] shrink-0 items-center justify-center rounded-full border text-white ${
+                    checks[i] ? "border-accent bg-accent" : "border-line-strong"
+                  }`}
+                  aria-hidden="true"
+                >
+                  {checks[i] && <CheckIcon size={11} strokeWidth={3.4} className="pop" />}
+                </span>
+                <span className="flex-1">{point}</span>
+              </button>
+            ))}
+          </section>
+          <section className="mx-6 mt-6" aria-labelledby="self-model-title">
+            <h2 id="self-model-title" className="text-[13px] font-medium text-soft">
+              모범 답
+            </h2>
+            <p className="mt-2 text-[15px] leading-[1.7] text-ink-2">{answerKey.modelAnswer}</p>
+          </section>
+        </div>
+        <BottomActions>
+          {error && <p className="pb-2 text-center text-[13px] text-wrong-ink">{error}</p>}
+          <PrimaryButton onClick={submitSelfCheck} disabled={busy}>
+            {busy ? "기록하는 중" : "체크 마치기"}
+          </PrimaryButton>
+        </BottomActions>
+      </main>
+    );
+  }
+
+  const tooLong = draft.length > MAX_ANSWER_LENGTH;
+  return (
+    <main className="app-frame">
+      {topBar}
+      <div className="pb-4">
+        <div className="px-6 pt-8 text-[13px] text-muted">{context}</div>
+        <h1 className="mx-6 mt-2.5 text-[22px] leading-[1.42] font-semibold tracking-[-0.5px]">{item.text}</h1>
+        <div className="mx-6 mt-6">
+          <SpokenInput
+            id="explain-answer"
+            value={draft}
+            onChange={setDraft}
+            placeholder="말하거나 적어 보세요"
+            rows={7}
+            disabled={busy}
+          />
+        </div>
+        <p className="mx-6 mt-2.5 text-[13px] leading-relaxed text-soft">
+          {tooLong
+            ? `답이 길어요. 앞의 ${MAX_ANSWER_LENGTH.toLocaleString("ko-KR")}자까지만 확인해요.`
+            : "레슨을 보지 않고 아는 만큼 답해 보세요. 문장이 매끄럽지 않아도 돼요."}
+        </p>
+      </div>
+      <BottomActions>
+        {error && <p className="pb-2 text-center text-[13px] text-wrong-ink">{error}</p>}
+        <PrimaryButton onClick={submitAnswer} disabled={!draft.trim() || busy}>
+          {busy ? "답을 확인하는 중" : "답 확인하기"}
+        </PrimaryButton>
+        <TextButton onClick={() => openSelfCheck(null)} disabled={busy}>
+          머릿속으로 답했어요
+        </TextButton>
+      </BottomActions>
+    </main>
+  );
+}
+
+/**
+ * 포인트별 결과. 포인트를 모두 보여 주고, 들어 있는 것과 빠진 것을 가른다.
+ * 맞힌 포인트에도 어떤 말이 인정됐는지 한 줄을 달아서 채점을 믿을 수 있게 한다.
+ * 다음 일정은 언제 다시 묻는지만 말하고 단계 숫자는 보여 주지 않는다.
+ */
+function ExplainResultView({
+  question,
+  result,
+  answer,
+}: {
+  question: string;
+  result: ExplanationResult;
+  /** 글이나 말로 낸 답. 스스로 체크했으면 빈 글 */
+  answer: string;
+}) {
+  const total = result.points.length;
+  const hit = result.points.filter((p) => p.included).length;
+  return (
+    <div className="fade-up pb-4">
+      <div className="px-6 pt-8 text-[13px] text-muted">{question}</div>
+      <h1 className="mx-6 mt-2.5 text-[22px] leading-[1.42] font-semibold tracking-[-0.5px]">
+        {result.passed
+          ? total === 1
+            ? "포인트를 말했어요"
+            : `포인트 ${total}개를 모두 말했어요`
+          : `포인트 ${total}개 가운데 ${hit}개를 말했어요`}
+      </h1>
+      <p className="mx-6 mt-2 text-[15px] leading-relaxed text-muted">{nextReviewLine(result.review, serviceDate())}</p>
+
+      {result.record && (
+        <div className="mx-6 mt-6">
+          <RecordUp before={result.record.before} after={result.record.after} />
+        </div>
+      )}
+
+      <ul className="mx-6 mt-6 border-t border-line" aria-label="포인트별 결과">
+        {result.points.map((p) => (
+          <li key={p.point} className="flex items-start gap-3 border-b border-line py-3.5">
+            <span
+              className={`pop mt-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full ${
+                p.included ? "bg-ok-soft text-ok-ink" : "bg-wrong-soft text-wrong-ink"
+              }`}
+              aria-hidden="true"
+            >
+              {p.included ? <CheckIcon size={13} strokeWidth={3} /> : <CloseIcon size={12} strokeWidth={3} />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <span className="sr-only">{p.included ? "말한 포인트: " : "빠진 포인트: "}</span>
+              <p className="text-[15px] leading-relaxed text-ink">{p.point}</p>
+              {p.comment && <p className="mt-1 text-[13px] leading-relaxed text-muted">{p.comment}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <details className="mx-6 border-b border-line" open={!result.passed}>
+        <summary className="flex min-h-12 cursor-pointer items-center text-[15px] font-medium text-sub">모범 답</summary>
+        <p className="pb-4 text-[15px] leading-[1.7] text-ink-2">{result.modelAnswer}</p>
+      </details>
+      {answer && (
+        <details className="mx-6 border-b border-line">
+          <summary className="flex min-h-12 cursor-pointer items-center text-[15px] font-medium text-sub">내 답</summary>
+          <p className="pb-4 text-[15px] leading-[1.7] whitespace-pre-wrap text-ink-2">{answer}</p>
+        </details>
+      )}
+    </div>
+  );
+}

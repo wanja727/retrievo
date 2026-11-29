@@ -68,15 +68,15 @@ export function FirstRunSheet({
         </h2>
         <dl className="mt-[18px] flex flex-col gap-4">
           <Row term={<span className="text-[17px] leading-[1.3] font-semibold tracking-[-0.3px]">복습 3개</span>}>
-            <b className="text-ink">오늘 할 일의 복습</b>은 정해 둔 분량이 아니에요. 다시 확인할 때가 된 개념만 물어요.
+            <b className="text-ink">오늘 할 일의 복습</b>은 정해 둔 분량이 아니에요. 다시 물어볼 때가 된 질문만 물어요.
           </Row>
           <Row term={<RecordChip best={1} />}>
-            레슨 문제를 모두 맞히면 <b className="text-ink">학습 완료</b>예요. 그 뒤로는 3일, 7일, 21일 뒤에 다른 문제로
-            다시 물어요.
+            레슨 문제를 모두 맞히면 <b className="text-ink">학습 완료</b>예요. 그 뒤로는 1일, 3일, 7일, 18일 뒤에 다른
+            문제를 내거나 질문에 직접 답하게 해요.
           </Row>
           <Row term={<RecordChip best={3} />}>
-            다시 물었을 때 맞히면 <b className="text-ink">며칠 뒤에도 기억했는지</b>가 남아요. 틀려도 줄지 않아요. 21일
-            뒤에도 기억하면 장기 기억이 되고 복습에서 빼요.
+            다시 물었을 때 통과하면 <b className="text-ink">며칠 뒤에도 기억했는지</b>가 남아요. 놓쳐도 줄지 않아요.
+            마지막 복습까지 통과하면 장기 기억이 되고 복습에서 빼요.
           </Row>
         </dl>
         <PrimaryButton onClick={onClose} className="mt-6">

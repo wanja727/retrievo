@@ -5,10 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import { CloseIcon } from "@/components/ui/icons";
 import { api } from "@/lib/api";
 import { lessonProgress } from "@/lib/lessonProgress";
-import { TOTAL_CHECKS } from "@/lib/stages";
 import { useRemote } from "@/lib/useRemote";
 
-const STEP_LABELS = ["배운 날", "3일", "7일", "21일"];
+/** 배운 날과 네 번의 복습 (ADR-027) */
+const STEP_LABELS = ["배운 날", "1일", "3일", "7일", "18일"];
 
 /** 움직임이 시작되기까지. 화면이 자리 잡은 뒤 마지막 칸이 차오른다 */
 const MOTION_DELAY_MS = 700;
@@ -18,17 +18,18 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * 졸업 (보상 화면, ADR-023): 라벤더가 넓게 번지는 밝은 화면. 마지막 칸이 차오르고 졸업한 레슨 수가 하나 오른다.
+ * 졸업 (보상 화면, ADR-023): 레슨의 모든 핵심 질문이 마지막 복습까지 통과했을 때 보여 준다.
+ * 라벤더가 넓게 번지는 밝은 화면. 마지막 칸이 차오르고 졸업한 레슨 수가 하나 오른다.
  * 움직임을 줄이도록 설정한 사람에게는 끝난 상태를 바로 보여준다.
  */
 export function GraduateView({
-  conceptId,
-  conceptName,
+  lessonKey,
+  lessonTitle,
   nextLabel,
   onNext,
 }: {
-  conceptId: number;
-  conceptName: string;
+  lessonKey: string;
+  lessonTitle: string;
   nextLabel: string;
   onNext: () => void;
 }) {
@@ -38,14 +39,13 @@ export function GraduateView({
   const fetchLessons = useCallback(async () => {
     const [lessons, concepts] = await Promise.all([api.lessons(), api.concepts()]);
     const progress = lessonProgress(lessons, concepts);
-    const lessonId = concepts.find((c) => c.conceptId === conceptId)?.lessonId;
-    const lessonGraduated = progress.some((p) => p.lesson.id === lessonId && p.state === "graduated");
+    const lessonGraduated = progress.some((p) => p.lesson.key === lessonKey && p.state === "graduated");
     return {
       total: progress.length,
       graduated: progress.filter((p) => p.state === "graduated").length,
       lessonGraduated,
     };
-  }, [conceptId]);
+  }, [lessonKey]);
   const [load] = useRemote(fetchLessons);
 
   useEffect(() => {
@@ -54,9 +54,9 @@ export function GraduateView({
   }, []);
 
   const counts = load.status === "ready" ? load.data : null;
-  // 이 개념으로 레슨까지 졸업했으면 움직임 전에는 하나 적게 보여준다
+  // 움직임 전에는 이 레슨을 뺀 수를 보여 준다
   const shownGraduated = counts ? counts.graduated - (counts.lessonGraduated && !done ? 1 : 0) : null;
-  const filled = done ? TOTAL_CHECKS : TOTAL_CHECKS - 1;
+  const filled = done ? STEP_LABELS.length : STEP_LABELS.length - 1;
 
   return (
     <main className="app-frame celebrate">
@@ -72,18 +72,18 @@ export function GraduateView({
             className={`size-1.5 rounded-full transition-colors duration-500 ${done ? "bg-accent" : "bg-faint"}`}
             aria-hidden="true"
           />
-          {done ? "장기 기억" : "마지막 확인 통과"}
+          {done ? "장기 기억" : "마지막 복습 통과"}
         </div>
-        <h1 className="mt-3 text-[40px] leading-[1.15] font-semibold tracking-[-1.5px] break-keep">{conceptName}</h1>
+        <h1 className="mt-3 text-[40px] leading-[1.15] font-semibold tracking-[-1.5px] break-keep">{lessonTitle}</h1>
         <p className="mt-4 text-[15px] leading-relaxed text-muted">
-          {done ? "21일에 걸쳐 네 번 모두 꺼냈어요. 이제 복습에서 빼요." : "네 번째 확인을 맞혔어요."}
+          {done ? "18일에 걸쳐 모든 질문을 끝까지 기억했어요. 이제 복습에서 빼요." : "마지막 질문까지 통과했어요."}
         </p>
       </section>
 
       <div
         role="img"
-        aria-label={`확인 ${TOTAL_CHECKS}번 중 ${filled}번 통과`}
-        className="mx-6 mt-12 grid grid-cols-4 gap-1.5"
+        aria-label={`배운 날과 복습 네 번 가운데 ${filled}번 통과`}
+        className="mx-6 mt-12 grid grid-cols-5 gap-1.5"
       >
         {STEP_LABELS.map((label, i) => (
           <div key={label}>
@@ -122,7 +122,7 @@ export function GraduateView({
           </div>
           {!counts.lessonGraduated && (
             <p className="mt-3 text-[13px] leading-relaxed text-soft">
-              이 레슨에는 아직 장기 기억이 되지 않은 개념이 남아 있어요.
+              이 레슨에는 아직 복습이 남은 질문이 있어요.
             </p>
           )}
         </section>

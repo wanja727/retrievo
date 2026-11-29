@@ -94,20 +94,20 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-const CURVE_LABELS = ["배운 날", "3일", "7일", "21일"] as const;
+const CURVE_LABELS = ["배운 날", "1일", "3일", "7일", "18일"] as const;
 
 /**
- * 내 기억 곡선: 배운 날과 3·7·21일 재확인의 정답률.
+ * 내 기억 곡선: 배운 날의 정답률과 1일, 3일, 7일, 18일 복습의 통과율 (ADR-027).
  * 시안에 있던 "복습 없을 때 예상" 선은 측정한 값이 아니라서 넣지 않았다.
  */
 function CurveSection({ report }: { report: Report }) {
-  const { learnedDay, day3, day7, day21 } = report.curve;
-  const rates = [learnedDay, day3, day7, day21];
+  const { learnedDay, day1, day3, day7, day18 } = report.curve;
+  const rates = [learnedDay, day1, day3, day7, day18];
   const values = rates.map(percent);
   const known = values.map((v, i) => ({ v, i })).filter((p): p is { v: number; i: number } => p.v !== null);
   const W = 342;
   const H = 140;
-  const xs = [8, 117, 225, 334];
+  const xs = [8, 90, 171, 253, 334];
   const y = (v: number) => +(130 - v * 1.2).toFixed(1);
   const last = known.at(-1);
 
@@ -168,13 +168,17 @@ function CurveSection({ report }: { report: Report }) {
           ))}
         </svg>
       )}
-      <div className="mt-1.5 grid grid-cols-4 text-[11px] text-soft">
-        {CURVE_LABELS.map((label, i) => (
-          <div key={label} className={i === 0 ? "" : i === 3 ? "text-right" : "text-center"}>
-            <div className="font-medium text-muted">{label}</div>
-            <div>{rates[i].total > 0 ? `${rates[i].total}번` : "아직 없음"}</div>
-          </div>
-        ))}
+      {/* 라벨은 곡선의 점과 같은 가로 자리에 둔다. 양 끝은 안쪽으로 붙이고 가운데는 점에 맞춘다 */}
+      <div className="relative mt-1.5 h-8 text-[11px] text-soft">
+        {CURVE_LABELS.map((label, i) => {
+          const edge = i === 0 ? "" : i === CURVE_LABELS.length - 1 ? "-translate-x-full text-right" : "-translate-x-1/2 text-center";
+          return (
+            <div key={label} className={`absolute top-0 whitespace-nowrap ${edge}`} style={{ left: `${(xs[i] / W) * 100}%` }}>
+              <div className="font-medium text-muted">{label}</div>
+              <div>{rates[i].total > 0 ? `${rates[i].total}번` : "아직 없음"}</div>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

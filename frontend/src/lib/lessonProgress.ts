@@ -1,6 +1,6 @@
 import type { ConceptStatus, LessonSummary } from "./api/types";
 import { daysBetween } from "./schedule";
-import { TOTAL_CHECKS } from "./stages";
+import { LONG_TERM } from "./stages";
 
 /*
  * 레슨 화면의 진행 상태 (ADR-017).
@@ -34,7 +34,7 @@ export function lessonProgress(lessons: LessonSummary[], concepts: ConceptStatus
     const best = Math.min(...cs.map((c) => c.bestStage));
     const open = cs.filter((c) => !c.graduated);
     if (open.length === 0) {
-      return { lesson, state: "graduated", passed: TOTAL_CHECKS, dueDate: null, best };
+      return { lesson, state: "graduated", passed: LONG_TERM, dueDate: null, best };
     }
     const dues = open.map((c) => c.dueDate).filter((d): d is string => d !== null);
     return {

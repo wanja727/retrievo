@@ -1,16 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { checkReason, daysBetween } from "./schedule";
+import { daysBetween, nextReviewLine } from "./schedule";
 
-describe("checkReason", () => {
-  it("배운 날부터 지난 날 수와 몇 번째 재확인인지 보여준다", () => {
-    expect(checkReason({ attemptNo: 1, learnedOn: "2026-11-15", dueDate: "2026-11-18" })).toBe(
-      "배운 지 3일, 첫 번째 재확인",
-    );
-    expect(checkReason({ attemptNo: 3, learnedOn: "2026-10-28", dueDate: "2026-11-18" })).toBe(
-      "배운 지 21일, 세 번째 재확인",
-    );
+describe("nextReviewLine", () => {
+  const today = "2026-11-18";
+  const next = (dueDate: string | null, graduated = false) => ({ stage: 2, dueDate, graduated, relearn: false });
+
+  it("언제 다시 묻는지를 말하고 단계 숫자는 보여 주지 않는다", () => {
+    expect(nextReviewLine(next("2026-11-19"), today)).toBe("내일 다시 물어볼게요.");
+    expect(nextReviewLine(next("2026-11-22"), today)).toBe("4일 뒤에 다시 물어볼게요.");
   });
 
+  it("졸업했으면 더 묻지 않는다고 말한다", () => {
+    expect(nextReviewLine(next(null, true), today)).toBe("마지막 복습까지 통과했어요. 이 질문은 이제 묻지 않아요.");
+  });
+
+  it("일정에 반영되지 않은 답은 연습이라고 말한다", () => {
+    expect(nextReviewLine(null, today)).toBe("연습으로 남겼어요. 다음 복습 날은 그대로예요.");
+  });
 });
 
 describe("daysBetween", () => {

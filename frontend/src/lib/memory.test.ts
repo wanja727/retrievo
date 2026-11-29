@@ -9,7 +9,7 @@ describe("recordLabel", () => {
 
   it("기록이 늘면 무엇을 해냈는지 한 줄로 말한다", () => {
     expect(recordNote(1)).toContain("모두 맞혔어요");
-    expect(recordNote(3)).toBe("다음에는 21일 뒤에 다시 물어요.");
+    expect(recordNote(3)).toBe("모든 질문을 7일 뒤에도 기억했어요. 마지막 복습이 남았어요.");
     expect(recordNote(4)).toContain("복습에서 빼요");
   });
 });

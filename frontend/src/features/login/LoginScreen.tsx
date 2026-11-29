@@ -35,7 +35,7 @@ export function LoginScreen() {
           <span className="text-accent-ink">쌓이는 지식</span>
         </h1>
         <p className="mt-4 text-[15px] leading-relaxed text-muted">
-          답을 먼저 꺼내고, 3일·7일·21일 뒤에 다른 문제로 다시 확인해요.
+          답을 먼저 꺼내고, 며칠 간격으로 다시 물어서 오래 남게 해요.
         </p>
       </section>
 

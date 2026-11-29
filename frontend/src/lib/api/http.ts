@@ -10,7 +10,10 @@ import {
   type RetrievoApi,
   type SubmissionResult,
   type SubmitRequest,
-  type TodayCheck,
+  type AnswerKey,
+  type ExplanationRequest,
+  type ExplanationResult,
+  type TodayReviews,
 } from "./types";
 
 /*
@@ -58,7 +61,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const httpApi: RetrievoApi = {
-  todayChecks: () => request<TodayCheck[]>("/api/me/delayed-checks/today"),
+  todayReviews: () => request<TodayReviews>("/api/me/reviews/today"),
+  explain: (body: ExplanationRequest) =>
+    request<ExplanationResult>("/api/me/reviews/explanations", { method: "POST", body: JSON.stringify(body) }),
+  answerKey: (coreQuestionId: number) => request<AnswerKey>(`/api/me/core-questions/${coreQuestionId}/answer-key`),
   lessons: () => request<LessonSummary[]>("/api/lessons"),
   lesson: (lessonId: number) => request<LessonDetail>(`/api/lessons/${lessonId}`),
   lessonQuestions: (lessonId: number) => request<QuestionView[]>(`/api/lessons/${lessonId}/questions`),

@@ -1,15 +1,17 @@
 import { isCorrect } from "../grading";
 import { weekDates } from "../memory";
 import { serviceDate } from "../schedule";
-import type {
-  ConceptStatus,
-  Home,
-  LessonSummary,
-  QuestionView,
-  RetrievoApi,
-  SubmissionResult,
-  TeachPrompt,
-  TodayCheck,
+import {
+  ApiError,
+  type ConceptStatus,
+  type ExplanationResult,
+  type Home,
+  type LessonSummary,
+  type QuestionView,
+  type RetrievoApi,
+  type ReviewItem,
+  type ReviewNext,
+  type SubmissionResult,
 } from "./types";
 
 /*
@@ -195,34 +197,140 @@ const progress: Record<
   22: { stage: 1, best: 1, learnedDaysAgo: 1, dueInDays: 2 },
 };
 
-/** 마지막 확인에서 가르치듯 말해 볼 질문. 실제로는 개념의 서술형(연습) 문제에서 고른다 */
-const teachPrompts: Record<number, TeachPrompt> = {
-  13: {
-    questionVersionId: 901,
-    body: "트랜잭션 격리 수준 네 가지와 각각 막는 현상을 설명해 보세요.",
-    checklist: [
-      "네 단계를 말했다",
-      "더티 리드, 반복 불가능 읽기, 팬텀 리드를 구분했다",
-      "MVCC나 스냅샷을 말했다",
-      "높일수록 대기와 재시도가 늘어난다고 말했다",
-    ],
-  },
-};
-
-/** 지연 확인 결과로 단계를 옮긴다 (백엔드 ReviewSchedule과 같은 규칙: 맞히면 +1, 4면 졸업, 틀리면 -1(1 아래로는 안 감)) */
-function recordCheck(conceptId: number, correct: boolean) {
-  const p = progress[conceptId];
-  if (!p || p.stage < 1 || p.stage > 3) return;
-  const gaps = [0, 4, 14, 0];
-  if (correct) {
-    p.stage += 1;
-    p.best = Math.max(p.best, p.stage);
-    p.dueInDays = gaps[p.stage - 1] ?? 0;
-  } else {
-    p.stage = Math.max(1, p.stage - 1);
-    p.dueInDays = p.stage === 1 ? 3 : 4;
-  }
+/**
+ * 오늘 복습할 핵심 질문 (예시). 실제로는 백엔드가 질문마다의 일정에서 고른다 (ADR-027).
+ * keywords: 포인트마다 답에 이 말 가운데 하나가 있으면 들어 있다고 본다. 실제 채점은 모델이 뜻으로 판정한다.
+ * conceptId: 이 질문을 통과하면 기억 기록이 느는 개념 (예시로 마지막 복습인 질문 하나에만 둔다)
+ */
+interface MockReview {
+  item: ReviewItem;
+  points: string[];
+  keywords: string[][];
+  modelAnswer: string;
+  conceptId?: number;
+  /** 문제로 확인하는 질문이면 낼 문제 */
+  problemId?: number;
+  done: boolean;
 }
+
+const reviews: MockReview[] = [
+  {
+    item: {
+      coreQuestionId: 501,
+      lessonKey: "jpa-n-plus-1",
+      lessonTitle: "N+1 문제",
+      anchor: "q1",
+      text: "N+1 문제는 무엇이고 왜 생기나요?",
+      kind: "EXPLAIN",
+      last: false,
+      relearn: false,
+      dueDate: serviceDate(0),
+      problem: null,
+    },
+    points: [
+      "목록 조회 1번에 더해, 행마다 연관 데이터를 읽는 쿼리가 N번 더 나가요",
+      "지연 로딩은 연관 데이터를 처음 쓸 때 행마다 따로 조회해서 생겨요",
+    ],
+    keywords: [
+      ["N번", "추가", "더 나가", "한 번씩"],
+      ["지연", "LAZY", "레이지", "처음 쓸 때"],
+    ],
+    modelAnswer:
+      "목록을 1번 조회한 뒤 각 행의 연관 데이터를 읽느라 쿼리가 N번 더 나가는 문제예요. 지연 로딩은 연관 데이터를 처음 쓸 때 행마다 따로 조회하기 때문에 생겨요.",
+    done: false,
+  },
+  {
+    item: {
+      coreQuestionId: 502,
+      lessonKey: "transactional-proxy",
+      lessonTitle: "@Transactional 자기 호출",
+      anchor: "q2",
+      text: "같은 클래스 안에서 부르면 왜 트랜잭션이 걸리지 않나요?",
+      kind: "PROBLEM",
+      last: false,
+      relearn: false,
+      dueDate: serviceDate(0),
+      problem: null,
+    },
+    points: [],
+    keywords: [],
+    modelAnswer: "",
+    problemId: 102,
+    done: false,
+  },
+  {
+    item: {
+      coreQuestionId: 503,
+      lessonKey: "isolation-level",
+      lessonTitle: "격리 수준과 팬텀 리드",
+      anchor: "q1",
+      text: "REPEATABLE READ는 무엇을 막고 무엇을 막지 못하나요?",
+      kind: "EXPLAIN",
+      last: true,
+      relearn: false,
+      dueDate: serviceDate(0),
+      problem: null,
+    },
+    points: [
+      "같은 행을 다시 읽었을 때 값이 달라지는 것(반복 불가능 읽기)을 막아요",
+      "SQL 표준으로는 팬텀 리드를 막지 못해요",
+    ],
+    keywords: [
+      ["반복", "다시 읽", "같은 행", "값이 달라"],
+      ["팬텀", "새로 생긴 행", "유령"],
+    ],
+    modelAnswer:
+      "같은 행을 다시 읽어도 값이 달라지지 않게 막아요. 다만 SQL 표준으로는 조건에 맞는 새 행이 끼어드는 팬텀 리드까지는 막지 못해요.",
+    conceptId: 13,
+    done: false,
+  },
+  {
+    item: {
+      coreQuestionId: 504,
+      lessonKey: "optimistic-lock",
+      lessonTitle: "낙관적 락",
+      anchor: "q1",
+      text: "낙관적 락은 충돌을 어떻게 알아채나요?",
+      kind: "EXPLAIN",
+      last: false,
+      relearn: true,
+      dueDate: serviceDate(-1),
+      problem: null,
+    },
+    points: [
+      "행에 버전 값을 두고, 수정할 때 읽었던 버전과 같은지 조건으로 확인해요",
+      "수정된 행이 0건이면 그사이 다른 트랜잭션이 바꾼 것으로 보고 예외를 던져요",
+    ],
+    keywords: [
+      ["버전", "version"],
+      ["0건", "0개", "예외", "실패"],
+    ],
+    modelAnswer:
+      "행에 버전 값을 두고, 수정할 때 처음 읽은 버전과 같은지를 조건으로 넣어요. 수정된 행이 0건이면 그사이 다른 트랜잭션이 바꾼 것이라 예외를 던져요.",
+    done: false,
+  },
+];
+
+/** 복습 결과를 반영한다 (백엔드 CoreQuestionSchedule과 같은 방향: 통과하면 더 뒤에, 놓치면 내일 다시) */
+function recordReview(target: MockReview, passed: boolean): ReviewNext {
+  target.done = true;
+  checksDoneToday += 1;
+  if (passed) checksCorrectToday += 1;
+  const graduated = passed && target.item.last;
+  if (graduated && target.conceptId !== undefined && progress[target.conceptId]) {
+    progress[target.conceptId] = { ...progress[target.conceptId], stage: 4, best: 4 };
+  }
+  return {
+    stage: graduated ? 5 : passed ? 2 : 1,
+    dueDate: graduated ? null : daysFromToday(passed ? 2 : 1),
+    graduated,
+    relearn: !passed && target.item.relearn,
+  };
+}
+
+/** 같은 clientSubmissionId로 다시 보낸 설명 답은 처음 결과를 돌려준다 */
+const explained = new Map<string, ExplanationResult>();
+let nextExplanationId = 1;
 
 /** 오늘 레슨에서 맞힌 문제. 개념의 레슨 문제를 모두 맞히면 배운 날 기준을 통과한다 (백엔드와 같은 규칙, ADR-021) */
 const lessonCorrectToday: Record<number, Set<number>> = {};
@@ -257,7 +365,7 @@ function delay<T>(value: T): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), 150));
 }
 
-/** 처음 푼 개념은 배우는 중(0단계)으로 만들고, 레슨 문제를 오늘 모두 맞히면 1단계로 올려 3일 뒤 확인을 잡는다 */
+/** 처음 푼 개념은 배우는 중(0단계)으로 만들고, 레슨 문제를 오늘 모두 맞히면 1단계로 올려 다음 날 복습을 잡는다 */
 function recordLessonAnswer(q: MockQuestion, correct: boolean) {
   const { conceptId } = q;
   progress[conceptId] ??= { stage: 0, best: 0, learnedDaysAgo: 0, dueInDays: 0 };
@@ -266,32 +374,69 @@ function recordLessonAnswer(q: MockQuestion, correct: boolean) {
   solved.add(q.questionVersionId);
   const all = questions.filter((it) => it.conceptId === conceptId && it.lessonId === q.lessonId);
   if (all.every((it) => solved.has(it.questionVersionId))) {
-    progress[conceptId] = { stage: 1, best: 1, learnedDaysAgo: 0, dueInDays: 3 };
+    progress[conceptId] = { stage: 1, best: 1, learnedDaysAgo: 0, dueInDays: 1 };
   }
 }
 
 export const mockApi: RetrievoApi = {
-  todayChecks: () => {
-    const due = Object.entries(progress)
-      .map(([id, p]) => ({ conceptId: Number(id), ...p }))
-      .filter((p) => p.stage >= 1 && p.stage < 4 && p.dueInDays <= 0);
-    return delay<TodayCheck[]>(
-      due.flatMap((p) => {
-        const q = questions.find((it) => it.conceptId === p.conceptId);
-        if (!q) return [];
-        return [
-          {
-            conceptId: p.conceptId,
-            conceptName: conceptNames[p.conceptId],
-            attemptNo: p.stage,
-            dueDate: daysFromToday(0),
-            learnedOn: daysFromToday(-p.learnedDaysAgo),
-            question: view(q),
-            teach: p.stage === 3 ? (teachPrompts[p.conceptId] ?? null) : null,
-          },
-        ];
-      }),
-    );
+  todayReviews: () => {
+    return delay({
+      items: reviews
+        .filter((r) => !r.done)
+        .map((r) => {
+          const problem = questions.find((q) => q.questionVersionId === r.problemId);
+          return problem ? { ...r.item, problem: view(problem) } : r.item;
+        }),
+      later: 0,
+      doneToday: checksDoneToday,
+    });
+  },
+
+  answerKey: async (coreQuestionId) => {
+    const target = reviews.find((r) => r.item.coreQuestionId === coreQuestionId);
+    if (!target || target.points.length === 0) throw new ApiError(409, "아직 설명으로 확인할 수 없는 질문이다");
+    return delay({ points: target.points, modelAnswer: target.modelAnswer });
+  },
+
+  explain: async (request) => {
+    const existing = explained.get(request.clientSubmissionId);
+    if (existing) return delay(existing);
+    const target = reviews.find((r) => r.item.coreQuestionId === request.coreQuestionId);
+    if (!target || target.points.length === 0) throw new ApiError(409, "아직 설명으로 확인할 수 없는 질문이다");
+    // 화면에서 채점 실패를 확인할 때 쓴다: 답에 "채점 실패"를 넣으면 모델을 부를 수 없는 상황이 된다
+    if (request.answer?.includes("채점 실패")) {
+      await delay(null);
+      throw new ApiError(503, "지금은 채점할 수 없다");
+    }
+
+    const answer = request.answer ?? "";
+    const points = target.points.map((point, i) => {
+      const included = request.selfChecks ? request.selfChecks[i] === true : target.keywords[i].some((k) => answer.includes(k));
+      const comment = request.selfChecks ? "" : included ? "답에 이 내용이 들어 있어요." : "이 내용은 답에서 찾지 못했어요.";
+      return { point, included, comment };
+    });
+    const passed = points.every((p) => p.included);
+    answersToday += 1;
+    retrievals += 1;
+    const before = target.conceptId === undefined ? 0 : (progress[target.conceptId]?.best ?? 0);
+    const review = target.done ? null : recordReview(target, passed);
+    const after = target.conceptId === undefined ? 0 : (progress[target.conceptId]?.best ?? 0);
+
+    const result: ExplanationResult = {
+      id: nextExplanationId++,
+      passed,
+      method: request.selfChecks ? "SELF" : "AI",
+      points,
+      modelAnswer: target.modelAnswer,
+      lessonKey: target.item.lessonKey,
+      lessonTitle: target.item.lessonTitle,
+      anchor: target.item.anchor,
+      review,
+      record: after > before ? { before, after } : null,
+    };
+    explained.set(request.clientSubmissionId, result);
+    // 모델이 채점하는 데 걸리는 시간을 흉내 낸다
+    return new Promise((resolve) => setTimeout(() => resolve(result), request.selfChecks ? 150 : 1200));
   },
 
   lessons: () => delay(lessons),
@@ -345,7 +490,7 @@ export const mockApi: RetrievoApi = {
   home: () => {
     const today = daysFromToday(0);
     const all = Object.values(progress);
-    const due = all.filter((p) => p.stage >= 1 && p.stage < 4 && p.dueInDays <= 0).length;
+    const due = reviews.filter((r) => !r.done).length;
     return delay<Home>({
       today,
       checksDone: checksDoneToday,
@@ -374,9 +519,10 @@ export const mockApi: RetrievoApi = {
       today: daysFromToday(0),
       curve: {
         learnedDay: { correct: 118, total: 137 },
+        day1: { correct: 52, total: 61 },
         day3: { correct: 31, total: 43 },
         day7: { correct: 22, total: 36 },
-        day21: { correct: 13, total: 24 },
+        day18: { correct: 13, total: 24 },
       },
       stages: {
         learning: stageCount(0),
@@ -401,11 +547,14 @@ export const mockApi: RetrievoApi = {
     lastSeen.set(q.questionVersionId, seenClock++);
     answersToday += 1;
     retrievals += 1;
-    if (request.mode === "DELAYED_CHECK") checksDoneToday += 1;
-    if (request.mode === "DELAYED_CHECK" && correct) checksCorrectToday += 1;
     const before = progress[q.conceptId]?.best ?? 0;
+    let review: ReviewNext | null = null;
     if (request.mode === "LESSON") recordLessonAnswer(q, correct);
-    else if (request.mode === "DELAYED_CHECK") recordCheck(q.conceptId, correct);
+    else if (request.mode === "REVIEW") {
+      const target = reviews.find((r) => !r.done && r.problemId === q.questionVersionId);
+      if (!target) throw new ApiError(409, "이 질문은 오늘 복습이 예정되어 있지 않다");
+      review = recordReview(target, correct);
+    }
     // PRACTICE는 기록만 하고 일정을 바꾸지 않는다
 
     const result: SubmissionResult = {
@@ -415,9 +564,10 @@ export const mockApi: RetrievoApi = {
       answer: q.answer,
       explanation: q.explanation,
       sourceUrl: q.sourceUrl,
-      delayedCheck: request.mode === "DELAYED_CHECK",
+      delayedCheck: request.mode === "REVIEW",
       record: (progress[q.conceptId]?.best ?? 0) > before ? { before, after: progress[q.conceptId].best } : null,
       retrievals,
+      review,
     };
     submitted.set(request.clientSubmissionId, result);
     return delay(result);

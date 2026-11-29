@@ -27,14 +27,13 @@ import { FirstRunSheet } from "./FirstRunSheet";
 const FIRST_RUN_KEY = "retrievo.firstRunSeen";
 
 const fetchToday = async () => {
-  const [checks, home, lessons, concepts, me] = await Promise.all([
-    api.todayChecks(),
+  const [home, lessons, concepts, me] = await Promise.all([
     api.home(),
     api.lessons(),
     api.concepts(),
     api.me(),
   ]);
-  return { checks, home, concepts, me, lessons: lessonProgress(lessons, concepts) };
+  return { home, concepts, me, lessons: lessonProgress(lessons, concepts) };
 };
 
 type TodayData = Awaited<ReturnType<typeof fetchToday>>;
@@ -139,10 +138,10 @@ interface TodayTasks {
 }
 
 /** 오늘 할 일은 복습과 새 레슨 1개다. 어떤 레슨을 배울지는 사용자가 고른다 */
-function todayTasks({ checks, home, concepts, lessons }: TodayData): TodayTasks {
+function todayTasks({ home, concepts, lessons }: TodayData): TodayTasks {
   const lessonsToday = lessonsLearnedOn(concepts, new Set([home.today]));
   const hasNewLesson = lessons.some((p) => p.best === 0);
-  const reviewLeft = checks.length;
+  const reviewLeft = home.checksTotal - home.checksDone;
   return {
     reviewTotal: home.checksTotal,
     reviewLeft,
@@ -178,14 +177,14 @@ function Tasks({ tasks, onHelp }: { tasks: TodayTasks; onHelp: () => void }) {
             title={`복습 ${reviewTotal}개`}
             note={
               reviewLeft === 0
-                ? "오늘 꺼낼 개념을 다 꺼냈어요"
+                ? "오늘 복습할 질문에 다 답했어요"
                 : reviewDone > 0
-                  ? `${reviewDone}개 꺼냈어요. 남은 ${reviewLeft}개는 약 ${minutesFor(reviewLeft)}분`
-                  : `전에 배운 개념을 다시 꺼내요. 약 ${minutesFor(reviewLeft)}분`
+                  ? `${reviewDone}개 답했어요. 남은 ${reviewLeft}개는 약 ${minutesFor(reviewLeft)}분`
+                  : `전에 배운 질문을 다시 꺼내요. 약 ${minutesFor(reviewLeft)}분`
             }
           />
         ) : (
-          <Task done title="복습 없음" note="오늘은 다시 확인할 개념이 없어요" />
+          <Task done title="복습 없음" note="오늘은 다시 물어볼 질문이 없어요" />
         )}
         {(hasNewLesson || lessonDone) && (
           <Task
@@ -364,7 +363,7 @@ function Recall({ rate }: { rate: Rate }) {
           ) : rate.total > 0 ? (
             `지금까지 ${rate.total}번 다시 물었어요. 5번이 쌓이면 기억률을 보여 드려요.`
           ) : (
-            "배운 개념은 3일 뒤부터 다시 물어요. 그때부터 얼마나 기억하는지 보여 드려요."
+            "배운 것은 다음 날부터 다시 물어요. 그때부터 얼마나 기억하는지 보여 드려요."
           )}
         </p>
       </div>

@@ -3,7 +3,7 @@ import { api } from "@/lib/api";
 import { recordLabel } from "@/lib/memory";
 import { useRemote } from "@/lib/useRemote";
 
-/** 오늘 확인으로 늘어난 기억 기록 */
+/** 오늘 복습으로 늘어난 레슨의 기억 기록. conceptName에는 레슨 이름이 온다 */
 export interface RecordGain {
   conceptName: string;
   before: number;
@@ -12,16 +12,23 @@ export interface RecordGain {
 
 const fetchHome = () => api.home();
 
-/** 오늘 꺼낼 것을 다 꺼낸 뒤. 맞힌 수와 함께, 오늘 쌓인 것(연속 학습, 늘어난 기억 기록, 꺼낸 횟수)을 보여준다 */
+/**
+ * 오늘 복습을 다 마친 뒤. 통과한 수와 함께, 오늘 쌓인 것(연속 학습, 늘어난 기억 기록, 꺼낸 횟수)을 보여준다.
+ * total은 오늘 복습한 핵심 질문 수, correct는 처음 답에서 통과한 수다 (ADR-027)
+ */
 export function DoneView({
   total,
   correct,
   relearned = 0,
+  later = 0,
   gains = [],
 }: {
   total: number;
   correct: number;
+  /** 놓쳐서 끝에 한 번 더 답해 본 질문 수 */
   relearned?: number;
+  /** 하루 한도를 넘어 다음 날로 넘긴 질문 수 */
+  later?: number;
   gains?: RecordGain[];
 }) {
   // 제출할 때 서버가 값을 바꿨으니 다시 불러온다
@@ -32,8 +39,8 @@ export function DoneView({
     return (
       <main className="app-frame celebrate">
         <div className="px-6 pt-24">
-          <h1 className="text-[22px] leading-snug font-semibold tracking-[-0.6px]">오늘 꺼낼 개념이 없어요</h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-muted">새 레슨을 배우면 3일 뒤부터 다시 물어요.</p>
+          <h1 className="text-[22px] leading-snug font-semibold tracking-[-0.6px]">오늘 복습할 질문이 없어요</h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted">새 레슨을 배우면 다음 날부터 질문마다 다시 물어요.</p>
         </div>
         <BottomActions>
           <PrimaryButton href="/">오늘로 돌아가기</PrimaryButton>
@@ -45,10 +52,10 @@ export function DoneView({
   return (
     <main className="app-frame celebrate">
       <div className="fade-up px-6 pt-16 pb-6">
-        <div className="text-[13px] text-muted">오늘 꺼낸 개념</div>
+        <div className="text-[13px] text-muted">오늘 복습한 질문</div>
         <div className="mt-2 flex items-baseline gap-2">
           <span className="text-[88px] leading-[0.95] font-semibold tracking-[-5px]">{total}</span>
-          <span className="text-[17px] text-soft">개, {correct}개 맞힘</span>
+          <span className="text-[17px] text-soft">개, {correct}개 통과</span>
         </div>
         <div className="mt-6 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
           {Array.from({ length: total }, (_, i) => (
@@ -92,11 +99,12 @@ export function DoneView({
 
         {relearned > 0 && (
           <p className="mt-6 text-[15px] leading-relaxed text-ink">
-            틀린 개념 {relearned}개는 다른 문제로 다시 배웠어요.
+            놓친 질문 {relearned}개는 한 번 더 답해 봤어요.
           </p>
         )}
         <p className={`${relearned > 0 ? "mt-2" : "mt-6"} text-[15px] leading-relaxed text-muted`}>
-          맞힌 개념은 더 긴 간격 뒤에 다시 물어요. 틀린 개념은 조금 더 빨리 다시 물어요.
+          통과한 질문은 더 긴 간격 뒤에 다시 물어요. 놓친 질문은 내일 다시 물어요.
+          {later > 0 && ` 오늘 다 묻지 못한 ${later}개는 내일로 넘겼어요.`}
         </p>
       </div>
       <BottomActions>
