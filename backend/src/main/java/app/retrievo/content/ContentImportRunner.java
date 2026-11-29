@@ -49,9 +49,11 @@ public class ContentImportRunner implements SmartInitializingSingleton {
     private final JdbcTemplate jdbc;
     private final String build;
     private final Path dir;
+    private final List<AfterContentImport> afterImport;
 
     public ContentImportRunner(ContentImporter importer, JdbcTemplate jdbc, ObjectProvider<BuildProperties> build,
-            @Value("${retrievo.content.import-dir}") String dir) {
+            @Value("${retrievo.content.import-dir}") String dir, List<AfterContentImport> afterImport) {
+        this.afterImport = afterImport;
         this.importer = importer;
         this.jdbc = jdbc;
         BuildProperties props = build.getIfAvailable();
@@ -64,6 +66,7 @@ public class ContentImportRunner implements SmartInitializingSingleton {
         try {
             long started = System.currentTimeMillis();
             importAll();
+            afterImport.forEach(AfterContentImport::afterContentImport);
             log.info("문제 가져오기를 마쳤다: {}ms", System.currentTimeMillis() - started);
         } catch (IOException e) {
             throw new UncheckedIOException(e);

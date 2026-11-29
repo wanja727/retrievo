@@ -15,7 +15,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 답안 제출 (가장 중요한 쓰기 경로). 한 트랜잭션 안에서 채점 → 제출 기록 → 개념 진행 상태 갱신.
- * 레슨 답은 배운 날 기준(판정 문제 모두 정답)을 세고, 지연 확인 답은 단계를 올리거나 내린다. 연습 답은 기록만 한다
+ * 레슨 답은 배운 날 기준(판정 문제 모두 정답)을 세고, 지연 확인 답은 단계를 올리거나 내린다. 연습 답은 기록만 한다.
+ * 핵심 질문의 복습(REVIEW)은 그 질문의 일정을 바꾼다 (ADR-027, {@link CoreQuestionSchedule})
  * (ADR-017, ADR-021, {@link ReviewSchedule}).
  * 기억 기록(가장 높이 도달한 단계)이 늘었으면 결과에 함께 준다 (ADR-025). 연속 학습은 저장하지 않고 답을 낸 날에서 센다.
  */
@@ -25,10 +26,12 @@ class SubmissionService {
     private final AnswerSubmissionRepository submissions;
     private final QuestionCatalog catalog;
     private final ConceptProgresses progresses;
+    private final CoreQuestionProgresses coreProgresses;
     private final Clock clock;
 
     SubmissionService(AnswerSubmissionRepository submissions, QuestionCatalog catalog,
-            ConceptProgresses progresses, Clock clock) {
+            ConceptProgresses progresses, CoreQuestionProgresses coreProgresses, Clock clock) {
+        this.coreProgresses = coreProgresses;
         this.submissions = submissions;
         this.catalog = catalog;
         this.progresses = progresses;
@@ -51,10 +54,11 @@ class SubmissionService {
         Instant now = clock.instant();
         LocalDate today = ServiceDates.of(now);
         SubmissionMode mode = request.modeOrDefault();
-        boolean delayedCheck = mode == SubmissionMode.DELAYED_CHECK;
+        // 핵심 질문의 복습도 며칠 뒤에 다시 꺼내 본 답이라 지연 확인으로 기록한다 (최근 기억률이 이 표시로 센다)
+        boolean delayedCheck = mode == SubmissionMode.DELAYED_CHECK || mode == SubmissionMode.REVIEW;
         // 지연 확인 답은 그날의 측정이라 늘 첫 시도. 연습은 첫 시도가 아니다. 레슨은 이 문제를 처음 푼 답일 때만
         boolean firstAttempt = switch (mode) {
-            case DELAYED_CHECK -> true;
+            case DELAYED_CHECK, REVIEW -> true;
             case PRACTICE -> false;
             case LESSON -> !progresses.answeredBefore(userId, question.versionId());
         };
@@ -65,7 +69,18 @@ class SubmissionService {
                 correct, delayedCheck, firstAttempt, today, now));
 
         int bestBefore = progresses.bestStage(userId, question.conceptId());
-        if (mode == SubmissionMode.PRACTICE) {
+        ReviewNext review = null;
+        if (mode == SubmissionMode.REVIEW) {
+            if (question.coreQuestionId() == null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "핵심 질문에 묶이지 않은 문제는 복습에 쓸 수 없다");
+            }
+            CoreQuestionProgresses.Scheduled scheduled = coreProgresses
+                    .lockDue(userId, question.coreQuestionId(), today)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                            "이 질문은 오늘 복습이 예정되어 있지 않다"));
+            review = ReviewNext.of(coreProgresses.recordCheck(userId, question.coreQuestionId(), scheduled, correct,
+                    CoreQuestionSchedule.Kind.PROBLEM, submission.getId(), null, today, now));
+        } else if (mode == SubmissionMode.PRACTICE) {
             // 연습은 기록만 한다. 배운 적 없는 개념은 연습할 수 없다 (레슨에서 배운다)
             if (!progresses.learned(userId, question.conceptId())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "아직 배우는 중인 개념은 레슨에서 푼다");
@@ -78,12 +93,16 @@ class SubmissionService {
             progresses.recordCheck(userId, question.conceptId(), scheduled, next, correct, question.versionId(), now);
         } else {
             progresses.recordLessonAnswer(userId, question.conceptId(), correct, today, now);
+            // 핵심 질문의 일정은 질문마다 따로 시작한다. 그 질문의 배운 날 문제를 맞히면 다음 날 첫 복습을 잡는다
+            if (correct && question.lessonDay() && question.coreQuestionId() != null) {
+                coreProgresses.learn(userId, question.coreQuestionId(), today, now);
+            }
         }
 
         int bestAfter = progresses.bestStage(userId, question.conceptId());
         SubmissionResult.RecordUp record =
                 bestAfter > bestBefore ? new SubmissionResult.RecordUp(bestBefore, bestAfter) : null;
-        return toResult(submission, question, record, progresses.retrievals(userId));
+        return toResult(submission, question, record, progresses.retrievals(userId), review);
     }
 
     @Transactional(readOnly = true)
@@ -95,11 +114,11 @@ class SubmissionService {
     /** 이미 기록된 제출의 결과. 기억 기록이 는 것은 처음 한 번뿐이라 record는 null이다 */
     private SubmissionResult toResult(AnswerSubmission submission, long userId) {
         GradableQuestion question = catalog.findAnswered(submission.getQuestionVersionId()).orElseThrow();
-        return toResult(submission, question, null, progresses.retrievals(userId));
+        return toResult(submission, question, null, progresses.retrievals(userId), null);
     }
 
     private static SubmissionResult toResult(AnswerSubmission submission, GradableQuestion question,
-            SubmissionResult.RecordUp record, int retrievals) {
+            SubmissionResult.RecordUp record, int retrievals, ReviewNext review) {
         return new SubmissionResult(
                 submission.getId(),
                 submission.isCorrect(),
@@ -109,6 +128,7 @@ class SubmissionService {
                 question.sourceUrl(),
                 submission.isDelayedCheck(),
                 record,
-                retrievals);
+                retrievals,
+                review);
     }
 }

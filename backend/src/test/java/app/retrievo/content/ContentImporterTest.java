@@ -42,6 +42,51 @@ class ContentImporterTest extends IntegrationTest {
     }
 
     @Test
+    void 핵심_질문을_가져와_문제와_잇고_고친_포인트는_덮어쓰고_빠진_질문은_끈다() throws IOException {
+        String review = new ClassPathResource("content/review.yaml").getContentAsString(StandardCharsets.UTF_8);
+        importer.importYaml("review.yaml", review);
+
+        List<Map<String, Object>> cores = jdbc.queryForList(
+                "select external_key, sort_order, text, answer, points::text as points, active from core_question"
+                        + " order by sort_order");
+        assertThat(cores).extracting(r -> r.get("external_key"))
+                .containsExactly("dev/review/q1", "dev/review/q2", "dev/review/q3");
+        assertThat(cores.get(0)).containsEntry("text", "첫째 질문은 무엇인가요?")
+                .containsEntry("answer", "첫째 질문의 모범 답이에요.");
+        assertThat((String) cores.get(0).get("points")).contains("첫째 질문의 첫 포인트예요", "첫째 질문의 둘째 포인트예요");
+        // 포인트를 아직 적지 않은 질문
+        assertThat(cores.get(2)).containsEntry("answer", null).containsEntry("points", null);
+
+        // 문제는 자기 핵심 질문을 가리키고, 질문 전체를 아우르는 문제(all)는 가리키지 않는다
+        assertThat(coreKeyOf("dev/review/a2")).isEqualTo("dev/review/q1");
+        assertThat(coreKeyOf("dev/review/b1")).isEqualTo("dev/review/q2");
+        assertThat(coreKeyOf("dev/review/all1")).isNull();
+
+        // 포인트를 고치고 q3과 그 문제를 뺀 파일을 다시 가져온다
+        String edited = review
+                .replace("      - 둘째 질문의 포인트예요", "      - 고친 포인트예요")
+                .replace("  - key: q3\n    text: 셋째 질문은 무엇인가요?\n", "");
+        edited = edited.substring(0, edited.indexOf("  - key: c1")) + edited.substring(edited.indexOf("  - key: all1"));
+        importer.importYaml("review.yaml", edited);
+
+        assertThat(count("core_question")).isEqualTo(3);
+        assertThat(jdbc.queryForObject(
+                "select points::text from core_question where external_key = 'dev/review/q2'", String.class))
+                .contains("고친 포인트예요");
+        assertThat(jdbc.queryForObject(
+                "select active from core_question where external_key = 'dev/review/q3'", Boolean.class)).isFalse();
+        assertThat(jdbc.queryForObject(
+                "select active from core_question where external_key = 'dev/review/q1'", Boolean.class)).isTrue();
+    }
+
+    private String coreKeyOf(String questionKey) {
+        return jdbc.queryForObject("""
+                select c.external_key from question q left join core_question c on c.id = q.core_question_id
+                where q.external_key = ?
+                """, String.class, questionKey);
+    }
+
+    @Test
     void 같은_파일을_다시_가져오면_아무것도_바뀌지_않는다() throws IOException {
         importer.importYaml(SOURCE, fixture());
         ImportReport again = importer.importYaml(SOURCE, fixture());

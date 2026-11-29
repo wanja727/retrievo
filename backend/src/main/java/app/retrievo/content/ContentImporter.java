@@ -2,6 +2,7 @@ package app.retrievo.content;
 
 import app.retrievo.content.file.ContentFile;
 import app.retrievo.content.file.ContentFile.ConceptDef;
+import app.retrievo.content.file.ContentFile.CoreQuestionDef;
 import app.retrievo.content.file.ContentFile.QuestionDef;
 import app.retrievo.content.file.ContentFileParser;
 import app.retrievo.content.file.ContentValidationException;
@@ -44,9 +45,12 @@ public class ContentImporter {
     private final ConceptRepository concepts;
     private final QuestionRepository questions;
     private final QuestionVersionRepository versions;
+    private final CoreQuestionRepository coreQuestions;
 
     public ContentImporter(SubjectRepository subjects, UnitRepository units, LessonRepository lessons,
-            ConceptRepository concepts, QuestionRepository questions, QuestionVersionRepository versions) {
+            ConceptRepository concepts, QuestionRepository questions, QuestionVersionRepository versions,
+            CoreQuestionRepository coreQuestions) {
+        this.coreQuestions = coreQuestions;
         this.subjects = subjects;
         this.units = units;
         this.lessons = lessons;
@@ -87,6 +91,8 @@ public class ContentImporter {
             conceptByKey.put(def.key(), concept);
         }
 
+        Map<String, CoreQuestion> coreByKey = importCoreQuestions(file, lessonKey, lesson.getId());
+
         int created = 0;
         int newVersions = 0;
         int unchanged = 0;
@@ -111,6 +117,7 @@ public class ContentImporter {
                 Question question = questions.save(
                         new Question(key, lesson.getId(), concept.getId(), type.purpose(), status, order,
                                 lessonDay.contains(def.key())));
+                question.linkCoreQuestion(coreQuestionId(coreByKey, def));
                 question.pointTo(versions.save(new QuestionVersion(question.getId(), 1, content, hash)));
                 created++;
                 continue;
@@ -119,6 +126,7 @@ public class ContentImporter {
             Question question = existing.get();
             question.update(lesson.getId(), concept.getId(), type.purpose(), status, order,
                     lessonDay.contains(def.key()));
+            question.linkCoreQuestion(coreQuestionId(coreByKey, def));
             QuestionVersion current = versions.findById(question.getCurrentVersionId()).orElseThrow();
             if (current.getContentHash().equals(hash)) {
                 unchanged++;
@@ -138,6 +146,43 @@ public class ContentImporter {
         }
 
         return new ImportReport(source, created, newVersions, unchanged, hidden, result.warnings());
+    }
+
+    /**
+     * 핵심 질문을 가져온다. 키(주제/레슨/질문)로 기존 행을 찾아 글과 포인트를 고친다.
+     * 포인트는 채점 기준일 뿐이라 고쳐도 버전을 만들지 않는다. 답할 때의 포인트는 답 기록에 함께 남는다.
+     * 파일에서 빠진 질문은 지우지 않고 끈다.
+     */
+    private Map<String, CoreQuestion> importCoreQuestions(ContentFile file, String lessonKey, Long lessonId) {
+        Map<String, CoreQuestion> byKey = new HashMap<>();
+        Set<String> seen = new HashSet<>();
+        List<CoreQuestionDef> defs = file.coreQuestions() == null ? List.of() : file.coreQuestions();
+        for (int order = 0; order < defs.size(); order++) {
+            CoreQuestionDef def = defs.get(order);
+            String key = lessonKey + "/" + def.key();
+            seen.add(key);
+            CoreQuestion core = coreQuestions.findByExternalKey(key)
+                    .orElse(null);
+            if (core == null) {
+                core = coreQuestions.save(
+                        new CoreQuestion(key, lessonId, order, def.text(), def.answer(), def.points()));
+            } else {
+                core.update(lessonId, order, def.text(), def.answer(), def.points());
+            }
+            byKey.put(def.key(), core);
+        }
+        for (CoreQuestion core : coreQuestions.findByLessonId(lessonId)) {
+            if (!seen.contains(core.getExternalKey()) && core.isActive()) {
+                core.deactivate();
+            }
+        }
+        return byKey;
+    }
+
+    /** 문제가 나온 핵심 질문. 질문 전체를 아우르는 문제(all)와 핵심 질문이 없는 파일의 문제는 null */
+    private static Long coreQuestionId(Map<String, CoreQuestion> coreByKey, QuestionDef def) {
+        CoreQuestion core = def.coreQuestion() == null ? null : coreByKey.get(def.coreQuestion());
+        return core == null ? null : core.getId();
     }
 
     private static QuestionContent toContent(QuestionDef def, QuestionType type) {

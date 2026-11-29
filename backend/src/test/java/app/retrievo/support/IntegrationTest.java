@@ -14,7 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 /**
  * 통합 테스트 기반. 실제 PostgreSQL(Testcontainers)에 Flyway 마이그레이션을 적용한 상태에서 돈다.
- * 테스트마다 모든 테이블을 비우고, 시각은 2026-11-17 10:00 KST에서 시작한다.
+ * 테스트마다 모든 테이블을 비우고(사용자와 레슨을 가리키는 표는 cascade로 함께 비운다), 시각은 2026-11-17 10:00 KST에서 시작한다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -30,6 +30,9 @@ public abstract class IntegrationTest {
     @Autowired
     protected MutableClock clock;
 
+    @Autowired
+    protected FakeAnswerGrader grader;
+
     @BeforeEach
     void resetDatabaseAndClock() {
         jdbc.execute("""
@@ -38,6 +41,7 @@ public abstract class IntegrationTest {
                 restart identity cascade
                 """);
         clock.set(START);
+        grader.reset();
     }
 
     protected long createUser(String nickname) {
@@ -52,6 +56,13 @@ public abstract class IntegrationTest {
         @Primary
         MutableClock mutableClock() {
             return new MutableClock(START);
+        }
+
+        /** 핵심 질문의 답을 채점하는 모델 대신 쓴다. 테스트는 모델을 부르지 않는다 */
+        @Bean
+        @Primary
+        FakeAnswerGrader fakeAnswerGrader() {
+            return new FakeAnswerGrader();
         }
     }
 }
