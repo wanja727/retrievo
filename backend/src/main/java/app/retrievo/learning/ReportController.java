@@ -34,9 +34,12 @@ public class ReportController {
 
     /**
      * 기억 곡선의 점. learnedDay: 레슨에서 처음 낸 답의 정답률(배운 날). 다시 푼 답은 세지 않는다 (ADR-021).
-     * day3·day7·day21: 그 단계의 재확인에서 맞힌 비율 (delayed_check.attempt_no 1·2·3)
+     * day1, day3, day7, day18: 그 간격의 복습에서 통과한 비율. 핵심 질문의 복습(review_check.stage_before 1~4)에
+     * 그 전의 개념 단위 지연 확인(delayed_check.attempt_no 1~3 = 3일, 7일, 21일)을 더한다. 21일 확인은 day18에 넣는다.
+     * 놓친 뒤 다음 날 다시 물은 것도 그 단계의 복습으로 센다.
+     * day21: day18과 같은 값. 화면이 옮겨 갈 때까지만 둔다
      */
-    public record Curve(Rate learnedDay, Rate day3, Rate day7, Rate day21) {
+    public record Curve(Rate learnedDay, Rate day1, Rate day3, Rate day7, Rate day18, Rate day21) {
     }
 
     /** 개념의 단계별 수. learning = 배우는 중(0), passed1~3 = 통과한 확인 수, graduated = 졸업(4) */
@@ -68,18 +71,21 @@ public class ReportController {
                 .param(userId)
                 .query((rs, n) -> new Rate(rs.getInt("correct"), rs.getInt("total")))
                 .single();
-        Rate[] checks = {new Rate(0, 0), new Rate(0, 0), new Rate(0, 0)};
+        Rate[] checks = {new Rate(0, 0), new Rate(0, 0), new Rate(0, 0), new Rate(0, 0)};
         jdbc.sql("""
-                        select attempt_no, count(*) filter (where result = 'CORRECT') as correct, count(*) as total
-                        from delayed_check
-                        where user_id = ? and attempt_no between 1 and 3
-                        group by attempt_no
+                        select step, count(*) filter (where passed) as correct, count(*) as total
+                        from (select stage_before as step, passed from review_check
+                              where user_id = ? and stage_before between 1 and 4
+                              union all
+                              select attempt_no + 1, result = 'CORRECT' from delayed_check
+                              where user_id = ? and attempt_no between 1 and 3) c
+                        group by step
                         """)
-                .param(userId)
+                .params(userId, userId)
                 .query(rs -> {
-                    checks[rs.getInt("attempt_no") - 1] = new Rate(rs.getInt("correct"), rs.getInt("total"));
+                    checks[rs.getInt("step") - 1] = new Rate(rs.getInt("correct"), rs.getInt("total"));
                 });
-        return new Curve(learned, checks[0], checks[1], checks[2]);
+        return new Curve(learned, checks[0], checks[1], checks[2], checks[3], checks[3]);
     }
 
     private Stages stages(long userId) {
@@ -93,20 +99,23 @@ public class ReportController {
     }
 
     private int retrievals(long userId) {
-        return jdbc.sql("select count(*) from answer_submission where user_id = ?")
-                .param(userId).query(Integer.class).single();
+        return jdbc.sql("""
+                        select (select count(*) from answer_submission where user_id = ?)
+                             + (select count(*) from explanation_answer where user_id = ?)
+                        """)
+                .params(userId, userId).query(Integer.class).single();
     }
 
     private List<DayCount> activity(long userId, LocalDate today) {
         return jdbc.sql("""
                         select service_date, count(*) as n
-                        from answer_submission
-                        where user_id = ? and service_date > ?
+                        from (select service_date from answer_submission where user_id = ? and service_date > ?
+                              union all
+                              select service_date from explanation_answer where user_id = ? and service_date > ?) a
                         group by service_date
                         order by service_date
                         """)
-                .param(userId)
-                .param(today.minusDays(ACTIVITY_DAYS))
+                .params(userId, today.minusDays(ACTIVITY_DAYS), userId, today.minusDays(ACTIVITY_DAYS))
                 .query((rs, n) -> new DayCount(rs.getObject("service_date", LocalDate.class), rs.getInt("n")))
                 .list();
     }

@@ -33,7 +33,8 @@ public class HomeController {
      * activeDates: 이번 주(월~일) 가운데 답을 낸 날.
      * learned: 학습을 마친 개념 수. longTerm: 21일 뒤에도 기억한 개념 수. retrievals: 지금까지 낸 답 수.
      * weekSolved: 이번 주(월~일)에 답을 낸 날과 그날 낸 답 수. 답이 없는 날은 빠진다.
-     * recall: 최근 30일(오늘 포함) 동안 지연 확인에서 맞힌 수와 전체 수. 비율은 화면이 계산한다
+     * recall: 최근 30일(오늘 포함) 동안 복습에서 통과한 수와 전체 수. 비율은 화면이 계산한다.
+     * 확인(checks)은 핵심 질문 단위의 복습이고, 답을 낸 날과 낸 답에는 핵심 질문에 직접 답한 것도 센다 (ADR-027)
      */
     public record Home(LocalDate today, int checksDone, int checksTotal, int streak, List<LocalDate> activeDates,
             int learned, int longTerm, int retrievals, List<ReportController.DayCount> weekSolved,
@@ -46,18 +47,25 @@ public class HomeController {
     @GetMapping("/api/me/home")
     public Home home(@CurrentUser long userId) {
         LocalDate today = ServiceDates.today(clock);
-        int done = jdbc.sql("""
-                        select count(*) from answer_submission
-                        where user_id = ? and service_date = ? and is_delayed_check
+        // 오늘의 복습은 핵심 질문 단위다 (ADR-027). 하루 한도를 넘는 것은 다음 날로 넘기므로 오늘 할 일에 넣지 않는다
+        int done = jdbc.sql("select count(*) from review_check where user_id = ? and service_date = ?")
+                .params(userId, today).query(Integer.class).single();
+        int waiting = jdbc.sql("""
+                        select count(*)
+                        from core_question_progress p join core_question c on c.id = p.core_question_id
+                        where p.user_id = ? and p.due_date <= ? and c.active
                         """)
                 .params(userId, today).query(Integer.class).single();
-        int due = jdbc.sql("select count(*) from concept_progress where user_id = ? and due_date <= ?")
-                .params(userId, today).query(Integer.class).single();
+        int due = Math.min(waiting, Math.max(0, CoreQuestionSchedule.DAILY_LIMIT - done));
 
+        // 답을 낸 날: 문제를 풀었거나 핵심 질문에 직접 답한 날
         List<LocalDate> dates = jdbc.sql("""
-                        select distinct service_date from answer_submission where user_id = ? order by service_date
+                        select service_date from answer_submission where user_id = ?
+                        union
+                        select service_date from explanation_answer where user_id = ?
+                        order by service_date
                         """)
-                .param(userId).query(LocalDate.class).list();
+                .params(userId, userId).query(LocalDate.class).list();
         LocalDate weekStart = Streaks.weekStart(today);
         List<LocalDate> thisWeek = dates.stream().filter(d -> !d.isBefore(weekStart)).toList();
 
@@ -71,24 +79,33 @@ public class HomeController {
                 .param(userId)
                 .query((rs, n) -> new Counts(rs.getInt("learned"), rs.getInt("long_term")))
                 .single();
-        int retrievals = jdbc.sql("select count(*) from answer_submission where user_id = ?")
-                .param(userId).query(Integer.class).single();
+        int retrievals = jdbc.sql("""
+                        select (select count(*) from answer_submission where user_id = ?)
+                             + (select count(*) from explanation_answer where user_id = ?)
+                        """)
+                .params(userId, userId).query(Integer.class).single();
 
         List<ReportController.DayCount> weekSolved = jdbc.sql("""
-                        select service_date, count(*) as solved from answer_submission
-                        where user_id = ? and service_date >= ?
+                        select service_date, count(*) as solved
+                        from (select service_date from answer_submission where user_id = ? and service_date >= ?
+                              union all
+                              select service_date from explanation_answer where user_id = ? and service_date >= ?) a
                         group by service_date order by service_date
                         """)
-                .params(userId, weekStart)
+                .params(userId, weekStart, userId, weekStart)
                 .query((rs, n) -> new ReportController.DayCount(rs.getObject("service_date", LocalDate.class),
                         rs.getInt("solved")))
                 .list();
+        // 며칠 뒤에 다시 꺼내 본 결과: 핵심 질문의 복습(문제와 설명)과, 그 전의 개념 단위 지연 확인
         ReportController.Rate recall = jdbc.sql("""
-                        select count(*) filter (where correct) as correct, count(*) as total
-                        from answer_submission
-                        where user_id = ? and is_delayed_check and service_date > ?
+                        select count(*) filter (where passed) as correct, count(*) as total
+                        from (select passed from review_check where user_id = ? and service_date > ?
+                              union all
+                              select s.correct from answer_submission s
+                              where s.user_id = ? and s.is_delayed_check and s.service_date > ?
+                                and not exists (select 1 from review_check r where r.answer_submission_id = s.id)) c
                         """)
-                .params(userId, today.minusDays(RECALL_DAYS))
+                .params(userId, today.minusDays(RECALL_DAYS), userId, today.minusDays(RECALL_DAYS))
                 .query((rs, n) -> new ReportController.Rate(rs.getInt("correct"), rs.getInt("total")))
                 .single();
 

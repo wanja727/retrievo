@@ -70,6 +70,7 @@ class CoreQuestionProgresses {
                         """)
                 .params(userId, coreQuestionId, next.stage(), next.stage(), today, next.dueDate(), Timestamp.from(now))
                 .update();
+        syncLesson(userId, coreQuestionId, today, now);
     }
 
     boolean learned(long userId, long coreQuestionId) {
@@ -119,7 +120,63 @@ class CoreQuestionProgresses {
                 .params(userId, coreQuestionId, kind.name(), passed, before.stage(), next.stage(), before.dueDate(),
                         answerSubmissionId, explanationAnswerId, today, Timestamp.from(now))
                 .update();
+        syncLesson(userId, coreQuestionId, today, now);
         return new Applied(next, misses);
+    }
+
+    /**
+     * 레슨 단위의 진행 상태(concept_progress)를 핵심 질문의 일정에 맞춘다.
+     * 레슨 목록, 오늘 화면의 로드맵, 기록 화면은 레슨이 어디까지 왔는지를 이 표에서 읽는다.
+     * 레슨의 단계는 가장 덜 나아간 질문을 따른다: 3일 확인까지 모두 통과하면 "3일 뒤에도 기억"(2),
+     * 7일 확인까지면 3, 모든 질문이 졸업하면 장기 기억(4). 1일 확인은 레슨의 단계를 바꾸지 않는다.
+     * 아직 배우는 중인 레슨(0)은 모든 질문을 배웠을 때 학습 완료(1)가 된다.
+     * 가장 높이 도달한 단계(best_stage)는 줄지 않는다 (ADR-025)
+     */
+    private void syncLesson(long userId, long coreQuestionId, LocalDate today, Instant now) {
+        jdbc.sql("""
+                        with lesson_state as (
+                            select c.id as concept_id,
+                                   min(coalesce(p.stage, 1)) as lowest,
+                                   min(p.due_date) as due,
+                                   bool_and(p.user_id is not null) as all_learned
+                            from core_question me
+                            join concept c on c.lesson_id = me.lesson_id
+                            join core_question cq on cq.lesson_id = me.lesson_id and cq.active
+                            left join core_question_progress p
+                                   on p.core_question_id = cq.id and p.user_id = ?
+                            where me.id = ?
+                            group by c.id
+                        ), target as (
+                            select concept_id, due, all_learned,
+                                   case when lowest >= 5 then 4 when lowest = 4 then 3 when lowest = 3 then 2
+                                        else 1 end as stage
+                            from lesson_state
+                        )
+                        update concept_progress cp
+                        set stage = t.stage,
+                            best_stage = greatest(cp.best_stage, t.stage),
+                            learned_on = coalesce(cp.learned_on, ?),
+                            due_date = case when t.stage < 4 then coalesce(t.due, ?) end,
+                            graduated_at = case when t.stage = 4 then coalesce(cp.graduated_at, ?)
+                                                else cp.graduated_at end,
+                            updated_at = ?
+                        from target t
+                        where cp.user_id = ? and cp.concept_id = t.concept_id
+                          and (cp.stage >= 1 or t.all_learned)
+                        """)
+                .params(userId, coreQuestionId, today, today.plusDays(1), Timestamp.from(now), Timestamp.from(now),
+                        userId)
+                .update();
+    }
+
+    /** 레슨의 기억 기록: 레슨의 개념들이 도달한 가장 높은 단계 가운데 가장 낮은 값. 풀어 본 적이 없으면 0 */
+    int lessonBestStage(long userId, long lessonId) {
+        return jdbc.sql("""
+                        select coalesce(min(coalesce(p.best_stage, 0)), 0)
+                        from concept c left join concept_progress p on p.concept_id = c.id and p.user_id = ?
+                        where c.lesson_id = ?
+                        """)
+                .params(userId, lessonId).query(Integer.class).single();
     }
 
     /** 오늘 이미 복습한 질문 수. 하루 한도에서 뺀다 */

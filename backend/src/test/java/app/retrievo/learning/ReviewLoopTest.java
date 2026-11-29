@@ -358,6 +358,80 @@ class ReviewLoopTest extends IntegrationTest {
     }
 
     @Test
+    void 오늘_화면의_확인_수와_최근_기억률은_핵심_질문의_복습으로_센다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        answerProblem("b1", "1", "LESSON");
+        JsonNode learned = getJson("/api/me/home");
+        assertThat(learned.get("checksTotal").asInt()).isZero();
+        assertThat(learned.get("recall").get("total").asInt()).isZero();
+
+        nextDays(1);
+        JsonNode due = getJson("/api/me/home");
+        assertThat(due.get("checksDone").asInt()).isZero();
+        assertThat(due.get("checksTotal").asInt()).isEqualTo(2);
+
+        // 설명으로 답한 것도 답을 낸 날과 낸 답으로 센다. 그날 다시 답한 연습은 기억률에 넣지 않는다
+        body(explain("q1", "모르겠어요"));
+        body(explain("q1", "전부"));
+        reviewProblem("q2", "1");
+        JsonNode done = getJson("/api/me/home");
+        assertThat(done.get("checksDone").asInt()).isEqualTo(2);
+        assertThat(done.get("checksTotal").asInt()).isEqualTo(2);
+        assertThat(done.get("streak").asInt()).isEqualTo(2);
+        assertThat(done.get("retrievals").asInt()).isEqualTo(5);
+        assertThat(done.get("recall").get("correct").asInt()).isEqualTo(1);
+        assertThat(done.get("recall").get("total").asInt()).isEqualTo(2);
+        assertThat(done.get("weekSolved").get(1).get("count").asInt()).isEqualTo(3);
+
+        JsonNode curve = getJson("/api/me/report").get("curve");
+        assertThat(curve.get("day1").get("total").asInt()).isEqualTo(2);
+        assertThat(curve.get("day1").get("correct").asInt()).isEqualTo(1);
+        assertThat(curve.get("day3").get("total").asInt()).isZero();
+    }
+
+    @Test
+    void 레슨의_단계는_가장_덜_나아간_질문을_따른다() throws Exception {
+        // 세 질문을 모두 배우면 레슨은 학습 완료이고, 다음 확인은 내일이다
+        answerProblem("a1", "1", "LESSON");
+        answerProblem("b1", "1", "LESSON");
+        assertThat(lesson().get("stage").asInt()).isZero();
+        answerProblem("c1", "1", "LESSON");
+        assertThat(lesson().get("stage").asInt()).isEqualTo(1);
+        assertThat(lesson().get("dueDate").asText()).isEqualTo(DAY0.plusDays(1).toString());
+
+        // 1일 확인을 모두 통과해도 레슨은 학습 완료 그대로다
+        nextDays(1);
+        body(explain("q1", "전부"));
+        reviewProblem("q2", "1");
+        reviewProblem("q3", "1");
+        assertThat(lesson().get("stage").asInt()).isEqualTo(1);
+        assertThat(lesson().get("dueDate").asText()).isEqualTo(DAY0.plusDays(3).toString());
+
+        // 3일 확인을 둘만 통과하면 그대로이고, 셋 다 통과해야 "3일 뒤에도 기억"이다
+        nextDays(2);
+        reviewProblem("q1", "1");
+        body(explain("q2", "전부"));
+        assertThat(lesson().get("stage").asInt()).isEqualTo(1);
+        JsonNode last = body(submitProblem(version("c1"), "1", "REVIEW"));
+        assertThat(lesson().get("stage").asInt()).isEqualTo(2);
+        assertThat(lesson().get("bestStage").asInt()).isEqualTo(2);
+        // 레슨의 기억 기록이 늘어난 답에는 전과 후를 함께 준다
+        assertThat(last.get("record").get("before").asInt()).isEqualTo(1);
+        assertThat(last.get("record").get("after").asInt()).isEqualTo(2);
+
+        // 한 질문을 놓치면 레슨의 단계는 내려가지만 가장 높이 도달한 단계는 줄지 않는다
+        nextDays(4);
+        body(explain("q1", "모르겠어요"));
+        assertThat(lesson().get("stage").asInt()).isEqualTo(1);
+        assertThat(lesson().get("bestStage").asInt()).isEqualTo(2);
+        assertThat(lesson().get("dueDate").asText()).isEqualTo(DAY0.plusDays(7).toString());
+    }
+
+    private JsonNode lesson() throws Exception {
+        return getJson("/api/me/concepts").get(0);
+    }
+
+    @Test
     void 개념_단위로_쌓인_일정을_핵심_질문의_일정으로_옮긴다() throws Exception {
         long conceptId = jdbc.queryForObject("select id from concept where external_key = 'dev/review/core'",
                 Long.class);

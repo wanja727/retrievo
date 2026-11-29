@@ -197,8 +197,11 @@ class ConceptProgresses {
 
     /** 지금까지 낸 답 수 */
     int retrievals(long userId) {
-        return jdbc.sql("select count(*) from answer_submission where user_id = ?")
-                .param(userId).query(Integer.class).single();
+        return jdbc.sql("""
+                        select (select count(*) from answer_submission where user_id = ?)
+                             + (select count(*) from explanation_answer where user_id = ?)
+                        """)
+                .params(userId, userId).query(Integer.class).single();
     }
 
     private int lockStage(long userId, long conceptId) {

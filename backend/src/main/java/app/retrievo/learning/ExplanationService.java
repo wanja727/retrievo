@@ -66,10 +66,11 @@ class ExplanationService {
     /**
      * 설명 답의 결과. 포인트와 모범 답은 답을 낸 뒤에야 받는다.
      * lessonKey, anchor: 빠진 포인트가 있을 때 다시 읽을 레슨과 그 질문의 구간 id.
-     * review: 이 답이 복습으로 일정에 반영되었으면 그 뒤의 일정, 연습이면 null
+     * review: 이 답이 복습으로 일정에 반영되었으면 그 뒤의 일정, 연습이면 null.
+     * record: 이 답으로 레슨의 기억 기록(가장 높이 도달한 단계)이 늘었으면 전과 후, 아니면 null (ADR-025)
      */
     public record Result(long id, boolean passed, String method, List<PointView> points, String modelAnswer,
-            String lessonKey, String anchor, ReviewNext review) {
+            String lessonKey, String lessonTitle, String anchor, ReviewNext review, SubmissionResult.RecordUp record) {
     }
 
     /** 스스로 체크할 때 보는 포인트와 모범 답 */
@@ -84,7 +85,7 @@ class ExplanationService {
     Result submit(long userId, ExplanationRequest request) {
         Optional<Saved> existing = answers.find(userId, request.clientSubmissionId());
         if (existing.isPresent()) {
-            return toResult(existing.get(), null);
+            return toResult(existing.get(), null, null);
         }
         Core core = explainable(userId, request.coreQuestionId());
         Instant now = clock.instant();
@@ -98,14 +99,17 @@ class ExplanationService {
             return transaction.execute(status -> {
                 // 답 기록을 먼저 넣는다. 같은 제출이 동시에 오면 여기서 유니크 제약에 걸려 일정을 두 번 바꾸지 않는다
                 long id = answers.insert(answer);
+                int bestBefore = progresses.lessonBestStage(userId, core.lessonId());
                 ReviewNext review = progresses.lockDue(userId, core.id(), today)
                         .map(scheduled -> ReviewNext.of(progresses.recordCheck(userId, core.id(), scheduled,
                                 answer.passed(), CoreQuestionSchedule.Kind.EXPLAIN, null, id, today, now)))
                         .orElse(null);
-                return toResult(new Saved(id, core.id(), answer.method(), answer.points(), answer.passed()), review);
+                int bestAfter = progresses.lessonBestStage(userId, core.lessonId());
+                return toResult(new Saved(id, core.id(), answer.method(), answer.points(), answer.passed()), review,
+                        bestAfter > bestBefore ? new SubmissionResult.RecordUp(bestBefore, bestAfter) : null);
             });
         } catch (DataIntegrityViolationException e) {
-            return answers.find(userId, request.clientSubmissionId()).map(saved -> toResult(saved, null))
+            return answers.find(userId, request.clientSubmissionId()).map(saved -> toResult(saved, null, null))
                     .orElseThrow(() -> e);
         }
     }
@@ -165,11 +169,11 @@ class ExplanationService {
     }
 
     /** 이미 기록된 답을 다시 돌려줄 때는 review가 null이다 (일정이 바뀐 것은 처음 한 번뿐이다) */
-    private Result toResult(Saved saved, ReviewNext review) {
+    private Result toResult(Saved saved, ReviewNext review, SubmissionResult.RecordUp record) {
         Core core = progresses.find(saved.coreQuestionId()).orElse(null);
         return new Result(saved.id(), saved.passed(), saved.method().name(), saved.points(),
                 core == null ? null : core.answer(), core == null ? null : core.lessonKey(),
-                core == null ? null : core.key(), review);
+                core == null ? null : core.lessonTitle(), core == null ? null : core.key(), review, record);
     }
 
     /** 설명 답 제출. answer(글)와 selfChecks(스스로 체크) 가운데 하나만 보낸다 */

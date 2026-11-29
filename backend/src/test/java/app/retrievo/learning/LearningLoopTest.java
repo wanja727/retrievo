@@ -495,18 +495,16 @@ class LearningLoopTest extends IntegrationTest {
         clock.advance(Duration.ofDays(1));
         assertThat(getJson("/api/me/home").get("streak").asInt()).isEqualTo(1);
 
-        // 3일 뒤 (금요일): 하루 넘게 걸러 연속은 끊겼고, 오늘 확인이 하나 남았다
+        // 3일 뒤 (금요일): 하루 넘게 걸러 연속은 끊겼다.
+        // 오늘 확인 수는 핵심 질문의 복습만 센다 (ADR-027, ReviewLoopTest). 이 레슨은 핵심 질문이 없어서 0이다
         clock.advance(Duration.ofDays(2));
         JsonNode due = getJson("/api/me/home");
         assertThat(due.get("streak").asInt()).isZero();
-        assertThat(due.get("checksDone").asInt()).isZero();
-        assertThat(due.get("checksTotal").asInt()).isEqualTo(1);
+        assertThat(due.get("checksTotal").asInt()).isZero();
 
-        // 확인을 틀려도 오늘 끝낸 확인으로 세고, 배운 개념 수는 줄지 않는다
+        // 개념 단위의 지연 확인을 틀려도 배운 개념 수는 줄지 않고, 최근 기억률에는 들어간다
         checkToday("lazy-loop", false);
         JsonNode done = getJson("/api/me/home");
-        assertThat(done.get("checksDone").asInt()).isEqualTo(1);
-        assertThat(done.get("checksTotal").asInt()).isEqualTo(1);
         assertThat(done.get("streak").asInt()).isEqualTo(1);
         assertThat(done.get("activeDates")).hasSize(2);
         assertThat(done.get("learned").asInt()).isEqualTo(1);
