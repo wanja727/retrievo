@@ -213,7 +213,7 @@ Cloud Scheduler 작업은 Cloud Shell에서 만들었다.
 gcloud services enable cloudscheduler.googleapis.com
 gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 \n  --schedule="*/10 6-23 * * *" --time-zone="Asia/Seoul" \n  --uri="https://retrievo-tau.vercel.app/api/lessons" --http-method=GET --attempt-deadline=60s
 ```
-- **핵심 질문의 답 채점 (ADR-027):** 서버는 `ANTHROPIC_API_KEY`가 있으면 사용자가 핵심 질문에 직접 답한 것을 Claude Haiku로 채점한다. 없어도 서버는 뜨고, 채점 요청에 503을 주어 화면이 스스로 체크하기로 넘어간다. 아직 운영에는 키를 넣지 않았다. 넣을 때는 이 순서로 한다.
+- **핵심 질문의 답 채점 (ADR-027):** 서버는 `ANTHROPIC_API_KEY`가 있으면 사용자가 핵심 질문에 직접 답한 것을 Claude Haiku로 채점한다. 없어도 서버는 뜨고, 채점 요청에 503을 주어 화면이 스스로 체크하기로 넘어간다. 운영에는 2026-11-30에 키를 넣었다 (Anthropic 콘솔의 서비스 계정 `retrievo-server`, 키 이름 `retrievo-prod`). 키를 바꾸거나 새 환경에 넣을 때는 이 순서로 한다.
   - Anthropic 콘솔에서 서비스 계정을 만들어 운영용 키를 발급한다 (사람 계정에 묶지 않는다). 워크스페이스에 월 지출 한도를 건다
   - 비밀값을 넣고 서버 계정에 읽기 권한을 준다 (3단계와 같은 방식)
 
@@ -221,7 +221,8 @@ gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 
     read -rs -p "Anthropic API 키: " V && printf '%s' "$V" | gcloud secrets create retrievo-anthropic-key --data-file=- && unset V
     gcloud secrets add-iam-policy-binding retrievo-anthropic-key --member=serviceAccount:$RUN_SA --role=roles/secretmanager.secretAccessor
     ```
-  - `.github/workflows/backend.yml`의 `--set-secrets`에 `ANTHROPIC_API_KEY=retrievo-anthropic-key:latest`를 더한다. 비밀값을 만들기 전에 더하면 배포가 실패한다
+  - `.github/workflows/backend.yml`의 `--set-secrets`에 `ANTHROPIC_API_KEY=retrievo-anthropic-key:latest`가 있어야 한다. 비밀값을 만들기 전에 더하면 배포가 실패한다
+  - 키를 바꿀 때는 `gcloud secrets versions add retrievo-anthropic-key --data-file=-`로 새 버전을 넣고 다시 배포한다. 키에 만료일이 있으면 그 전에 바꾼다. 만료되면 오류 없이 채점만 꺼진다 (서버 기록에 "채점하지 못했다"가 남는다)
   - 모델, 응답 제한 시간, 하루 채점 한도는 `application.yml`의 `retrievo.grading`에 있다
 - **문제 파일이 바뀌었을 때:** dev-lessons main에 들어가면 자동으로 다시 배포한다(6단계). 토큰이 만료됐거나 급할 때는 Actions → Backend → Run workflow로 손으로 배포한다.
 - **DB 스키마:** 앱 테이블은 Supabase의 `retrievo` 스키마에 있다. Supabase 대시보드 Table Editor에서는 스키마 선택을 `retrievo`로 바꿔야 보인다.

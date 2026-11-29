@@ -86,5 +86,5 @@ jobs:
             --cpu 1 --memory 512Mi --cpu-boost \
             --min-instances 0 --max-instances 1 \
             --set-env-vars "RETRIEVO_PUBLIC_URL=${{ vars.RETRIEVO_PUBLIC_URL }},DATABASE_URL=${{ vars.DATABASE_URL }},DATABASE_USERNAME=${{ vars.DATABASE_USERNAME }},KAKAO_CLIENT_ID=${{ vars.KAKAO_CLIENT_ID }}" \
-            --set-secrets "DATABASE_PASSWORD=retrievo-db-password:latest,KAKAO_CLIENT_SECRET=retrievo-kakao-secret:latest" \
+            --set-secrets "DATABASE_PASSWORD=retrievo-db-password:latest,KAKAO_CLIENT_SECRET=retrievo-kakao-secret:latest,ANTHROPIC_API_KEY=retrievo-anthropic-key:latest" \
             --quiet
