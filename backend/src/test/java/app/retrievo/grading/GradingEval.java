@@ -82,24 +82,34 @@ public final class GradingEval {
         System.exit(0);
     }
 
-    /** 결과를 파일에도 남긴다. 콘솔이 한글을 깨뜨리는 환경이 있어서 파일은 UTF-8로 쓴다 */
+    /**
+     * 결과를 파일에도 남긴다. 콘솔에는 콘솔의 글자 인코딩으로, 파일에는 UTF-8로 쓴다.
+     * 한글 Windows의 콘솔은 UTF-8이 아니어서, 같은 바이트를 양쪽에 쓰면 콘솔의 한글이 깨진다.
+     */
     private static void tee(Path report) throws IOException {
         Files.createDirectories(report.getParent());
         PrintStream console = System.out;
-        OutputStream file = Files.newOutputStream(report);
-        System.setOut(new PrintStream(new OutputStream() {
+        PrintStream file = new PrintStream(Files.newOutputStream(report), true, StandardCharsets.UTF_8);
+        System.setOut(new PrintStream(OutputStream.nullOutputStream()) {
             @Override
-            public void write(int b) throws IOException {
-                console.write(b);
-                file.write(b);
+            public void println(String line) {
+                console.println(line);
+                file.println(line);
             }
 
             @Override
-            public void flush() throws IOException {
-                console.flush();
-                file.flush();
+            public void println() {
+                println("");
             }
-        }, true, StandardCharsets.UTF_8));
+
+            @Override
+            public PrintStream printf(String format, Object... values) {
+                String text = String.format(format, values);
+                console.print(text);
+                file.print(text);
+                return this;
+            }
+        });
     }
 
     /** 답 세트를 읽고 문제 파일의 포인트와 맞춘다. 개수가 다르면 멈춘다 */
