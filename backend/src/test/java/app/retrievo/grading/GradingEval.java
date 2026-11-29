@@ -30,6 +30,8 @@ import java.util.concurrent.Future;
  *
  * <pre>./gradlew gradeEval -PcontentDir=../../dev-lessons/content/questions -Pmodels=claude-haiku-5-5,claude-sonnet-5-5</pre>
  *
+ * 포인트 하나를 고친 뒤에는 그 질문만 다시 잰다: -Ponly=observer/q3 (답의 id가 이 글로 시작하는 것만)
+ *
  * 결과는 build/grading-eval/report.txt에도 남는다.
  * ANTHROPIC_API_KEY가 없으면 답 세트가 문제 파일과 맞는지만 확인하고 끝난다.
  * 모델을 부르면 돈이 든다. 답 100개쯤에 Haiku로 수십 원, Sonnet으로 몇백 원이다.
@@ -67,7 +69,8 @@ public final class GradingEval {
             System.exit(2);
         }
         tee(Path.of("build", "grading-eval", "report.txt"));
-        List<Item> items = load(Path.of(args[0]));
+        String only = args.length > 2 ? args[2] : "";
+        List<Item> items = load(Path.of(args[0])).stream().filter(i -> i.id().startsWith(only)).toList();
         long points = items.stream().mapToLong(i -> i.points().size()).sum();
         System.out.printf("답 %d개, 포인트 판정 %d개%n", items.size(), points);
 
