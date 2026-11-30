@@ -24,9 +24,10 @@
     - kind: partial
       answer: "new로 만든 객체가 올라가는 힙 메모리는 스레드들이 공유해요."
       expect: [true, false]
-    - kind: wrong
+    # "전부 따로"는 힙에 대해서는 틀렸지만 스택이 따로라는 말은 들어 있다. 포인트마다 따로 판정하므로 둘째는 true다 (2026-11-30 측정 뒤 고침)
+    - kind: partial
       answer: "코드만 같이 쓰고 메모리는 전부 스레드마다 따로 가져요. 그래서 스레드끼리는 서로 변수를 못 봐요."
-      expect: [false, false]
+      expect: [false, true]
 
 - lesson: process-and-thread
   question: q3

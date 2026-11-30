@@ -42,6 +42,22 @@ public final class ClaudeAnswerGrader implements AnswerGrader {
                 .build();
 
         long started = System.nanoTime();
+        try {
+            return gradeOnce(params, points.size(), started);
+        } catch (MalformedGradingException e) {
+            // 모델이 가끔 번호를 겹치거나 포인트보다 많이 낸다 (측정에서 1,697번에 3번). 한 번만 다시 묻는다
+            return gradeOnce(params, points.size(), started);
+        }
+    }
+
+    /** 모델은 답했지만 판정의 번호가 포인트와 맞지 않는다. 다시 물으면 대개 맞게 온다 */
+    static final class MalformedGradingException extends GradingFailedException {
+        MalformedGradingException(String message) {
+            super(message, null);
+        }
+    }
+
+    private Grade gradeOnce(StructuredMessageCreateParams<Grading> params, int count, long started) {
         StructuredMessage<Grading> response;
         try {
             response = client.messages().create(params);
@@ -61,7 +77,7 @@ public final class ClaudeAnswerGrader implements AnswerGrader {
         } catch (RuntimeException e) {
             throw new GradingFailedException("채점 결과를 읽지 못했다: " + e.getMessage(), e);
         }
-        return new Grade(inOrder(grading, points.size()),
+        return new Grade(inOrder(grading, count),
                 new Usage(response.usage().inputTokens(), response.usage().outputTokens(), millis));
     }
 
@@ -84,14 +100,14 @@ public final class ClaudeAnswerGrader implements AnswerGrader {
         for (Judgement j : grading.points()) {
             int index = j.number() - 1;
             if (index < 0 || index >= count || results[index] != null) {
-                throw new GradingFailedException("포인트 번호가 맞지 않는다: " + j.number(), null);
+                throw new MalformedGradingException("포인트 번호가 맞지 않는다: " + j.number());
             }
             results[index] = new PointResult(j.included(), j.comment() == null ? "" : j.comment().strip());
         }
         List<PointResult> list = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             if (results[i] == null) {
-                throw new GradingFailedException("포인트 " + (i + 1) + "의 판정이 없다", null);
+                throw new MalformedGradingException("포인트 " + (i + 1) + "의 판정이 없다");
             }
             list.add(results[i]);
         }

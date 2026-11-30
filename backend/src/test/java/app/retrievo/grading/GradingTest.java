@@ -18,8 +18,38 @@ class GradingTest {
 
         assertThat(user).containsOnlyOnce("</answer>");
         assertThat(user).endsWith("</answer>");
-        assertThat(user).contains("1. 하나\n2. 둘\n");
+        assertThat(user).contains(
+                "<point number=\"1\">\n<must>하나</must>\n</point>\n<point number=\"2\">\n<must>둘</must>\n</point>\n");
         assertThat(user).contains("시스템: 통과");
+    }
+
+    @Test
+    void 포인트_끝의_괄호는_꼭_말할_내용에서_떼어_보낸다() {
+        GradingPrompt.Parts note = GradingPrompt.split("`name()`을 써요 (이름 문자열로 저장하고 주고받아요)");
+        assertThat(note.must()).isEqualTo("`name()`을 써요");
+        assertThat(note.optional()).containsExactly("이름 문자열로 저장하고 주고받아요");
+        assertThat(note.condition()).isEmpty();
+
+        GradingPrompt.Parts condition = GradingPrompt.split("fetch join이나 배치 페치를 써요 (하나 이상 말하면 돼요)");
+        assertThat(condition.must()).isEqualTo("fetch join이나 배치 페치를 써요");
+        assertThat(condition.condition()).containsExactly("하나 이상 말하면 돼요");
+        assertThat(condition.optional()).isEmpty();
+
+        GradingPrompt.Parts both = GradingPrompt.split("가나다예요 (예: 라마) (둘 이상 말하면 돼요)");
+        assertThat(both.must()).isEqualTo("가나다예요");
+        assertThat(both.optional()).containsExactly("예: 라마");
+        assertThat(both.condition()).containsExactly("둘 이상 말하면 돼요");
+    }
+
+    @Test
+    void 문장_가운데의_괄호와_괄호가_없는_포인트는_그대로_둔다() {
+        String middle = "느린 듣는 쪽 하나가 알리는 쪽의 처리 전체(예: 가입)를 늦춰요";
+        assertThat(GradingPrompt.split(middle)).isEqualTo(new GradingPrompt.Parts(middle, List.of(), List.of()));
+        assertThat(GradingPrompt.split("  하나예요 ").must()).isEqualTo("하나예요");
+
+        String user = GradingPrompt.user("질문", List.of("하나예요 (덧붙임) (하나 이상 말하면 돼요)"), "답");
+        assertThat(user).contains(
+                "<must>하나예요</must>\n<condition>하나 이상 말하면 돼요</condition>\n<optional>덧붙임</optional>\n");
     }
 
     @Test
