@@ -59,7 +59,10 @@ export function speechErrorMessage(error: string): string | null {
   }
 }
 
-/** 안드로이드 Chrome은 이어 듣기에서 같은 말을 여러 번 돌려준다. 거기서는 한 번 말할 때마다 끊는다 */
+/**
+ * 안드로이드 Chrome은 이어 듣기(continuous)에서 같은 말을 여러 번 돌려준다.
+ * 거기서는 한 문장마다 인식기가 끝나게 두고, 사용자가 멈출 때까지 새 인식기로 다시 듣는다
+ */
 function canListenContinuously(): boolean {
   return typeof navigator !== "undefined" && !/Android/i.test(navigator.userAgent);
 }
@@ -149,10 +152,10 @@ export function useSpeechInput(onText: (text: string) => void) {
           finish(null);
           return;
         }
-        // 말이 없어서 브라우저가 끊은 것은 생각하는 중일 수 있다. 사용자가 멈출 때까지 다시 듣는다
+        // 한 문장이 끝났거나 말이 없어서 브라우저가 끊은 것은 생각하는 중일 수 있다. 사용자가 멈출 때까지 다시 듣는다
         const quiet = failure === null || failure === "no-speech";
         const idle = Date.now() - heardAt.current;
-        if (quiet && canListenContinuously() && idle < IDLE_LIMIT_MS) {
+        if (quiet && idle < IDLE_LIMIT_MS) {
           restart.current = setTimeout(begin, 250);
           return;
         }
