@@ -33,7 +33,12 @@ public final class GradingPrompt {
 
             포인트마다 number(포인트의 번호), included, comment를 냅니다. \
             comment는 학습자에게 그대로 보여 주는 한 문장이고 해요체로 씁니다. \
-            included가 false이면 무엇이 빠졌거나 틀렸는지를, true이면 답의 어느 말이 이 포인트에 해당하는지를 짧게 씁니다. \
+            included가 true이면 답의 어느 말이 이 포인트에 해당하는지를 짧게 씁니다. \
+            included가 false이면 답이 무엇을 더 말했어야 하는지를 한 가지만 씁니다. \
+            포인트 문장은 바로 위에 보이므로 되풀이하지 않습니다. \
+            답과 포인트에 나온 낱말로 쓰고, 새로운 추상어("출처", "기준", "관점" 등)를 만들어 쓰지 않습니다. \
+            "~라는 내용이 답에 없어요"처럼 없다는 말만 하지 말고, 답이 말한 것과 포인트 사이에 무엇이 모자랐는지를 짚습니다. \
+            예: "캐시에 넣는다고만 했고, 언제 지우는지는 말하지 않았어요." \
             모범 답은 화면에 따로 보여 주므로 comment에 길게 풀어 쓰지 않습니다.""";
 
     public static String user(String question, List<String> points, String answer) {
