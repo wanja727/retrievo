@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { asLessonSection, lessonPageUrl } from "@/lib/lessonProgress";
+import { useIframeResync } from "@/lib/useIframeResync";
 
 /**
  * 복습하다가 레슨의 한 구간을 다시 읽는다. 복습 화면 위에 덮어 띄워서, 닫으면 하던 자리로 돌아온다.
@@ -20,6 +21,8 @@ export function LessonPeek({
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  useIframeResync(frameRef);
   useEffect(() => {
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
@@ -37,6 +40,7 @@ export function LessonPeek({
       className="fade-up fixed inset-0 z-50 flex flex-col bg-white"
     >
       <iframe
+        ref={frameRef}
         src={lessonPageUrl(lessonKey, true, asLessonSection(anchor))}
         title={`${lessonTitle} 레슨 본문`}
         className="min-h-0 w-full flex-1 border-0 bg-white"

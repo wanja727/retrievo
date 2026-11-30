@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { appLessonHref, asLessonSection, lessonSiteOrigin, termsPageUrl } from "@/lib/lessonProgress";
+import { useIframeResync } from "@/lib/useIframeResync";
 import { useRemote } from "@/lib/useRemote";
 
 /**
@@ -25,6 +26,7 @@ export function TermsScreen() {
   const [load] = useRemote(fetchLessons);
   const lessons = load.status === "ready" ? load.data : null;
   const frameRef = useRef<HTMLIFrameElement>(null);
+  useIframeResync(frameRef);
   // 페이지가 terms-ready를 보낼 때마다 늘린다. iframe이 다시 뜨면(새로 고침) 다시 보내야 해서 횟수로 둔다
   const [readySignals, setReadySignals] = useState(0);
 

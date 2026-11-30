@@ -19,6 +19,7 @@ import {
   type LessonSection,
 } from "@/lib/lessonProgress";
 import { serviceDate } from "@/lib/schedule";
+import { useIframeResync } from "@/lib/useIframeResync";
 import { useRemote } from "@/lib/useRemote";
 import { RetrySolve, type RetrySummary } from "../solve/RetrySolve";
 
@@ -67,6 +68,7 @@ export function LessonSession({ lessonId, at }: { lessonId: number; at?: LessonS
   const [barHidden, setBarHidden] = useState(false);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const progressRef = useRef<HTMLSpanElement>(null);
+  useIframeResync(frameRef);
   useEffect(() => {
     const origin = lessonSiteOrigin();
     const onMessage = (e: MessageEvent) => {
