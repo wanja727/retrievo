@@ -64,6 +64,10 @@ function canListenContinuously(): boolean {
   return typeof navigator !== "undefined" && !/Android/i.test(navigator.userAgent);
 }
 
+/** 이만큼 아무 말이 없으면 듣기를 끈다. 켜 둔 채 자리를 떠도 마이크가 계속 열려 있지 않게 한다 */
+const IDLE_LIMIT_MS = 2 * 60 * 1000;
+const IDLE_MESSAGE = "2분 동안 말이 없어서 듣기를 멈췄어요. 이어서 말하려면 마이크를 다시 눌러 주세요.";
+
 export function useSpeechInput(onText: (text: string) => void) {
   // 지원 여부는 브라우저에서만 알 수 있다
   const supported = useClientValue(() => recognitionCtor() !== null, false);
@@ -77,45 +81,97 @@ export function useSpeechInput(onText: (text: string) => void) {
     onTextRef.current = onText;
   }, [onText]);
 
-  useEffect(() => () => recognition.current?.stop(), []);
+  /** 사용자가 듣기를 켜 둔 상태인가. 브라우저가 스스로 끊어도 이것이 참이면 다시 듣는다 */
+  const wanted = useRef(false);
+  /** 마지막으로 말이 들린 때 */
+  const heardAt = useRef(0);
+  const restart = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      wanted.current = false;
+      if (restart.current) clearTimeout(restart.current);
+      recognition.current?.stop();
+    },
+    [],
+  );
 
   const toggle = useCallback(() => {
     if (listening) {
-      recognition.current?.stop();
+      wanted.current = false;
+      if (restart.current) {
+        // 다시 듣기를 기다리는 사이에 멈췄다. 끝났다고 알려 줄 인식기가 없으니 여기서 끈다
+        clearTimeout(restart.current);
+        restart.current = null;
+        setListening(false);
+        setInterim("");
+      } else {
+        recognition.current?.stop();
+      }
       return;
     }
     const Ctor = recognitionCtor();
     if (!Ctor) return;
-    const r = new Ctor();
-    r.lang = "ko-KR";
-    r.interimResults = true;
-    r.continuous = canListenContinuously();
-    r.onresult = (event) => {
-      let final = "";
-      let pending = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const text = event.results[i][0].transcript;
-        if (event.results[i].isFinal) final += text;
-        else pending += text;
-      }
-      if (final.trim()) onTextRef.current(final.trim());
-      setInterim(pending.trim());
-    };
-    r.onend = () => {
+
+    const finish = (message: string | null) => {
+      wanted.current = false;
       setListening(false);
       setInterim("");
+      if (message) setError(message);
     };
-    r.onerror = (event) => setError(speechErrorMessage(event.error));
-    recognition.current = r;
+    /** 인식기는 한 번 끝나면 다시 쓰지 못한다. 이어 들을 때마다 새로 만든다 */
+    const begin = () => {
+      restart.current = null;
+      const r = new Ctor();
+      let failure: string | null = null;
+      r.lang = "ko-KR";
+      r.interimResults = true;
+      r.continuous = canListenContinuously();
+      r.onresult = (event) => {
+        heardAt.current = Date.now();
+        let final = "";
+        let pending = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const text = event.results[i][0].transcript;
+          if (event.results[i].isFinal) final += text;
+          else pending += text;
+        }
+        if (final.trim()) onTextRef.current(final.trim());
+        setInterim(pending.trim());
+      };
+      r.onerror = (event) => {
+        failure = event.error;
+      };
+      r.onend = () => {
+        if (recognition.current !== r) return;
+        setInterim("");
+        if (!wanted.current) {
+          finish(null);
+          return;
+        }
+        // 말이 없어서 브라우저가 끊은 것은 생각하는 중일 수 있다. 사용자가 멈출 때까지 다시 듣는다
+        const quiet = failure === null || failure === "no-speech";
+        const idle = Date.now() - heardAt.current;
+        if (quiet && canListenContinuously() && idle < IDLE_LIMIT_MS) {
+          restart.current = setTimeout(begin, 250);
+          return;
+        }
+        finish(quiet ? (idle >= IDLE_LIMIT_MS ? IDLE_MESSAGE : speechErrorMessage(failure ?? "aborted")) : speechErrorMessage(failure!));
+      };
+      recognition.current = r;
+      try {
+        r.start();
+      } catch {
+        finish(speechErrorMessage("unknown"));
+      }
+    };
+
+    wanted.current = true;
+    heardAt.current = Date.now();
     setError(null);
     setInterim("");
     setListening(true);
-    try {
-      r.start();
-    } catch {
-      setListening(false);
-      setError(speechErrorMessage("unknown"));
-    }
+    begin();
   }, [listening]);
 
   return { supported, listening, interim, error, toggle };
