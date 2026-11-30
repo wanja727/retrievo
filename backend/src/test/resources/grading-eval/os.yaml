@@ -33,13 +33,13 @@
   question: q3
   cases:
     - kind: good
-      answer: "실행할 작업을 러너블로 구현해서 스레드 생성자에 넣어 주고, 그 스레드에 스타트를 호출해야 별도 스레드로 돌아요."
+      answer: "Thread 클래스를 상속해서 run 메서드에 돌릴 코드를 오버라이드하고요, 그걸 new 한 다음에 스타트를 호출해야 별도 스레드가 떠서 돌아요."
       expect: [true, true]
     - kind: partial
-      answer: "스레드 객체에 start 메서드를 호출해야 진짜 새 스레드가 떠서 실행됩니다. run을 부르면 안 되고요."
-      expect: [false, true]
+      answer: "실행할 코드를 러너블로 구현해서 new Thread 할 때 생성자에 넣어 주면 됩니다. 람다로 넘겨도 되고요."
+      expect: [true, false]
     - kind: wrong
-      answer: "스레드 객체를 new 하면 그 순간 바로 새 스레드가 돌기 시작해요. 따로 뭘 호출할 필요는 없어요."
+      answer: "자바에서는 메서드에 async 키워드를 붙이면 그 메서드가 알아서 별도 스레드로 돌아요. 직접 뭘 만들 필요는 없어요."
       expect: [false, false]
 
 - lesson: process-and-thread
@@ -98,7 +98,7 @@
   question: q4
   cases:
     - kind: good
-      answer: "아뇨. CPU만 쓰는 연산 작업은 스레드를 코어 개수 넘게 만들어 봤자 더 안 빨라져요. 반대로 DB나 네트워크 응답 대기가 대부분인 작업은 스레드를 늘리는 대로 처리량이 올라갑니다."
+      answer: "아뇨. CPU만 쓰는 연산 작업은 스레드를 코어 개수 넘게 만들어 봤자 더 안 빨라져요. 반대로 DB나 네트워크 응답 대기가 대부분인 작업은 코어보다 훨씬 많은 스레드를 돌려도 처리량이 더 올라갑니다. 물론 그것도 어느 선까지지만요."
       expect: [true, true]
     - kind: partial
       answer: "아니요, CPU 바운드 작업이면 코어 개수 이상으로 스레드를 만들어도 성능이 안 올라요."
@@ -137,11 +137,14 @@
   question: q3
   cases:
     - kind: good
-      answer: "모니터 락을 획득한 스레드 딱 한 개만 그 블록을 실행하고 나머지는 락이 반납될 때까지 블로킹돼요. 그러니까 블록 안에서 읽고 계산하고 저장하는 중간에 딴 스레드가 못 들어와서 그게 통째로 한 번에 실행되는 셈이죠."
-      expect: [true, true]
+      answer: "모니터 락을 획득한 스레드 딱 한 개만 그 구간을 실행할 수 있고요, 나머지는 그 락이 반납될 때까지 입구에서 블로킹돼요."
+      expect: [true]
     - kind: wrong
       answer: "synchronized를 붙이면 그 변수를 스레드마다 복사본으로 따로 갖게 돼서 서로 안 부딪혀요."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "동기화를 해 주니까요. 스레드 세이프하게 만들어 주는 키워드잖아요."
+      expect: [false]
 
 - lesson: synchronization
   question: q4
@@ -160,7 +163,7 @@
   question: q1
   cases:
     - kind: good
-      answer: "임계 구역에 스레드가 동시에 하나만 진입하도록 막는 잠금 장치예요. 자바에선 synchronized 키워드나 리엔트런트락이 그 역할을 합니다."
+      answer: "임계 구역에 스레드가 동시에 하나만 진입하도록 막는 잠금 장치예요. 자바에선 synchronized 키워드가 그 역할을 합니다."
       expect: [true, true]
     - kind: partial
       answer: "크리티컬 섹션에 한 순간에 스레드 하나만 들어갈 수 있게 해 주는 락입니다."
@@ -225,10 +228,10 @@
   question: q2
   cases:
     - kind: good
-      answer: "네 가지인데요. 자원을 동시에 한 스레드만 쓸 수 있어야 하고, 이미 하나를 쥔 상태로 또 다른 걸 요청하면서 대기해야 하고, 남이 쥔 걸 강제로 뺏어 올 수 없어야 하고, 마지막으로 대기 관계가 원형으로 물려 있어야 해요."
+      answer: "네 가지죠. 상호 배제, 점유 대기, 비선점, 환형 대기요. 이 넷이 동시에 성립해야 데드락이 됩니다."
       expect: [true, true, true, true]
     - kind: partial
-      answer: "락을 한 번에 한 스레드만 가질 수 있어야 되고, 그리고 A는 B를 B는 A를 기다리는 식으로 대기가 사이클을 이뤄야 합니다."
+      answer: "락을 동시에 한 스레드만 쥘 수 있어야 되고, 그리고 A는 B를 B는 A를 기다리는 식으로 대기가 사이클을 이뤄야 합니다."
       expect: [true, false, false, true]
     - kind: wrong
       answer: "스레드가 세 개 이상이어야 하고, 우선순위가 서로 달라야 하고, CPU 코어가 하나여야 생겨요."
@@ -238,7 +241,7 @@
   question: q3
   cases:
     - kind: good
-      answer: "락 획득 순서를 전체 코드에서 통일하는 거요. 어디서든 A 다음에 B 이렇게만 얻으면 서로 엇갈릴 일이 없어요."
+      answer: "그냥 lock 으로 무한정 기다리지 말고 트라이락에 타임아웃을 걸어요. 정해진 시간 안에 두 번째 락을 못 얻으면 쥐고 있던 걸 일단 반납하고 조금 있다가 재시도하는 식으로요."
       expect: [true]
     - kind: wrong
       answer: "공유 변수에 volatile을 붙이면 돼요. 그러면 값이 바로 보여서 기다릴 일이 없어져요."
@@ -264,11 +267,14 @@
   question: q1
   cases:
     - kind: good
-      answer: "한번 생성하면 상태를 수정할 방법이 없잖아요. 그러니까 어느 스레드가 어느 타이밍에 조회해도 똑같은 걸 보게 되고, 동시에 쓰다 꼬이는 레이스 컨디션 자체가 일어날 수가 없어요."
-      expect: [true, true]
+      answer: "한번 생성하면 상태를 수정할 방법이 없잖아요. 아무도 못 고치니까 여러 스레드가 동시에 접근해도 꼬일 게 없는 거죠."
+      expect: [true]
     - kind: wrong
       answer: "불변 객체는 내부적으로 모든 메서드에 락이 걸려 있어서 한 번에 한 스레드만 접근할 수 있거든요."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "스레드마다 그 객체의 복사본을 따로 받아서 쓰기 때문이에요. 각자 자기 걸 고치니까 남한테 영향이 없습니다."
+      expect: [false]
 
 - lesson: thread-safe-objects
   question: q2
@@ -352,7 +358,7 @@
   question: q4
   cases:
     - kind: good
-      answer: "셧다운 메서드를 호출해서 종료시켜요. 그러면 신규 제출은 막히는데 큐에 들어와 있던 것들은 다 처리하고 나서 내려가요. 예외는 execute로 던진 작업이면 워커 스레드에서 그대로 터져서 콘솔에 스택 트레이스가 남고요, submit이면 Future가 삼키고 있어서 get 호출을 해야 그때 드러나요."
+      answer: "셧다운 메서드를 호출해서 종료시켜요. 그러면 신규 제출은 막히는데 큐에 들어와 있던 것들은 다 처리하고 나서 내려가요. 예외는 execute로 던진 작업이면 워커 스레드에서 그대로 터져서 콘솔에 바로 에러가 남고요, submit이면 Future가 삼키고 있어서 get 호출을 해야 그때 드러나요."
       expect: [true, true, true]
     - kind: partial
       answer: "shutdown 부르면 새로 들어오는 건 안 받고 하던 것까지만 마저 처리하고 종료합니다. 그리고 submit으로 넣은 작업은 예외가 나도 조용해요. 리턴받은 Future에 get을 해 봐야 예외가 나옵니다."
@@ -508,14 +514,14 @@
   question: q1
   cases:
     - kind: good
-      answer: "보호 때문이에요. 일반 앱이 하드웨어나 남의 프로세스 메모리 영역에 마음대로 손대지 못하게 하려는 거고, 그런 민감한 작업은 CPU가 커널 모드일 때만 실행되게 제한을 걸어 둔 거죠."
-      expect: [true, true]
-    - kind: partial
-      answer: "애플리케이션이 디스크 같은 하드웨어나 다른 프로세스가 쓰는 메모리를 제멋대로 접근하면 안 되잖아요. 그걸 차단하려는 겁니다."
-      expect: [true, false]
+      answer: "애플리케이션이 디스크 같은 하드웨어나 남의 프로세스가 쓰는 메모리를 제멋대로 접근하면 안 되잖아요. 그걸 차단하려는 겁니다."
+      expect: [true]
     - kind: wrong
       answer: "커널 모드가 훨씬 빨라서요. 성능이 중요한 작업은 커널 모드로 돌리고 일반 프로그램은 느려도 되니까 사용자 모드로 돌리는 식으로 나눈 거예요."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "그건 특권 레벨 때문이죠. 링 0이랑 링 3으로 나뉘어 있잖아요."
+      expect: [false]
 
 - lesson: user-kernel-mode
   question: q2
@@ -547,14 +553,14 @@
   question: q1
   cases:
     - kind: good
-      answer: "기존 스레드는 OS 스레드랑 일대일로 매핑돼요. 가상 스레드는 OS가 아니라 JVM이 스케줄링하는 거고, 몇 개 안 되는 실제 스레드에 여러 가상 스레드가 돌아가면서 마운트돼서 돌아요. 자기 전용 OS 스레드가 없으니까 생성 비용이 거의 없고 엄청나게 많이 띄울 수 있습니다."
-      expect: [true, true, true]
+      answer: "가상 스레드는 OS가 아니라 JVM이 직접 스케줄링하는 경량 스레드예요. 몇 개 안 되는 실제 스레드에 교대로 얹혀서 돌고, 자기 몫의 OS 스레드를 안 들고 있어서 만드는 데 비용이 거의 안 들고 백만 개도 띄울 수 있어요."
+      expect: [true, true]
     - kind: partial
-      answer: "가상 스레드는 JVM이 직접 스케줄링하는 경량 스레드예요. 소수의 캐리어 스레드 위에 교대로 얹혀서 돌고, 자기 몫의 OS 스레드를 안 들고 있어서 만드는 데 돈이 거의 안 들고 백만 개도 띄울 수 있어요."
-      expect: [false, true, true]
+      answer: "기존 스레드는 하나 만드는 게 무겁잖아요. 가상 스레드는 전용 OS 스레드를 하나씩 잡고 있는 게 아니라서 생성이 엄청 가볍고, 그래서 수십만 개씩 띄워도 괜찮습니다."
+      expect: [false, true]
     - kind: wrong
       answer: "가상 스레드는 운영체제가 새로 지원하는 가벼운 스레드예요. 코어를 더 효율적으로 나눠 써서 같은 계산도 플랫폼 스레드보다 빨리 끝나요."
-      expect: [false, false, false]
+      expect: [false, false]
 
 - lesson: virtual-thread
   question: q2

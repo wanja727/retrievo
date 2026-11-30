@@ -32,10 +32,10 @@
   question: q3
   cases:
     - kind: good
-      answer: "한꺼번에 다 올리는 게 아니고요, 코드가 돌다가 어떤 클래스가 진짜 필요해지는 그 시점에 올려요. 그때 클래스 로더라는 애가 클래스패스에 잡혀 있는 폴더나 jar를 뒤져서 해당 클래스 파일을 찾아서 메모리에 올립니다."
+      answer: "한꺼번에 다 올리는 게 아니고요, 코드가 돌다가 어떤 클래스가 진짜 필요해지는 그 시점에 올려요. 그때 클래스 로더라는 애가 해당 클래스 파일을 찾아서 메모리에 올립니다."
       expect: [true, true]
     - kind: partial
-      answer: "레이지하게 읽어요. 그러니까 애플리케이션 뜰 때 다 로딩해 두는 게 아니라 new를 하거나 해서 그 클래스가 최초로 필요해질 때 그때 가서 읽습니다."
+      answer: "레이지하게 읽어요. 그러니까 애플리케이션 뜰 때 다 올려 두는 게 아니라 new를 하거나 해서 그 클래스가 최초로 필요해질 때 그때 가서 읽습니다."
       expect: [true, false]
     - kind: wrong
       answer: "main이 시작되기 전에 프로젝트에 있는 클래스를 전부 한 번에 메모리에 올려놓고 시작해요. 그래서 클래스가 많으면 기동이 느린 거예요."
@@ -123,14 +123,14 @@
   question: q2
   cases:
     - kind: good
-      answer: "int가 필요한 곳에 Integer를 주거나 그 반대일 때 javac가 변환 코드를 알아서 끼워 넣어 줘요. int에서 Integer로 감싸지는 쪽을 오토박싱이라 하고 Integer에서 int 값을 빼내는 쪽을 언박싱이라고 합니다."
-      expect: [true, true]
-    - kind: partial
-      answer: "int 변수에 Integer를 대입한다든가 해서 양쪽 타입이 안 맞을 때요. 그럴 때 개발자가 따로 안 써도 컴파일러가 알아서 변환해 줍니다."
-      expect: [true, false]
+      answer: "int 변수에 Integer를 대입한다든가 반대로 Integer 받는 데다 int를 넘긴다든가 해서 양쪽 타입이 안 맞을 때요. 그럴 때 개발자가 따로 안 써도 알아서 변환됩니다."
+      expect: [true]
     - kind: wrong
       answer: "자동으로는 안 바뀌어요. 항상 괄호로 캐스팅을 직접 해 줘야 하고 안 하면 컴파일 에러가 납니다."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "값이 int 범위를 넘어가면 그때 JVM이 Integer로 바꿔서 담아 줘요. 작은 값은 그냥 int로 남고요."
+      expect: [false]
 
 - lesson: wrapper-autoboxing
   question: q3
@@ -227,7 +227,7 @@
   question: q2
   cases:
     - kind: good
-      answer: "그 클래스를 최초로 사용하게 되는 시점에 딱 한 번 돌아요. 예를 들면 처음으로 new를 하거나 그 클래스의 스태틱 메서드를 처음 호출할 때요. 그 뒤로는 다시 안 돕니다."
+      answer: "클래스가 JVM에 로딩될 때 딱 한 번 돌아요. 객체를 몇 개를 만들든 다시 안 돕니다."
       expect: [true]
     - kind: wrong
       answer: "객체를 new로 만들 때마다 생성자보다 먼저 매번 실행돼요."
@@ -318,16 +318,13 @@
   question: q1
   cases:
     - kind: good
-      answer: "그 변수로는 상위 클래스에 정의돼 있는 기능까지만 호출이 돼요. 실제로는 하위 클래스 인스턴스여도 하위 클래스에서 추가한 건 안 보여서, 쓰려면 다운캐스팅을 해야 합니다."
+      answer: "상위 클래스에 정의돼 있는 것까지만 호출이 돼요. 실제로는 하위 클래스 인스턴스여도 하위 클래스에서 새로 추가한 건 그 변수로는 안 보여서, 쓰려면 다운캐스팅을 해야 합니다."
       expect: [true]
-    - kind: wrong
-      answer: "여러 하위 타입을 상위 타입 하나로 묶어서 다룰 수 있어요. 예를 들어 Animal 리스트에 Dog랑 Cat을 다 담아 놓고 반복문에서 한 번에 처리할 수 있죠."
-      expect: [false]
     - kind: wrong
       answer: "실제 객체가 자식이니까 자식 클래스에 있는 메서드도 전부 그대로 호출할 수 있어요."
       expect: [false]
     - kind: wrong
-      answer: "업캐스팅이라고 하고요, 다형성을 쓸 수 있게 됩니다."
+      answer: "여러 하위 타입을 상위 타입 하나로 묶어서 다룰 수 있어요. 예를 들어 Animal 리스트에 Dog랑 Cat을 다 담아 놓고 반복문에서 한 번에 처리할 수 있죠."
       expect: [false]
 
 - lesson: inheritance-polymorphism
@@ -438,14 +435,14 @@
   question: q2
   cases:
     - kind: good
-      answer: "안 돼요. final이 해 주는 건 그 변수에 딴 걸 새로 못 넣게 하는 거 그게 전부예요. 그 변수가 참조하는 인스턴스 안쪽 값이 수정되는 건 못 막아요."
-      expect: [true, true]
+      answer: "안 돼요. final 붙여도 그 변수가 참조하는 인스턴스 안쪽 값이 수정되는 건 못 막거든요. 그래서 그것만으로는 불변이라고 할 수 없어요."
+      expect: [true]
     - kind: wrong
       answer: "네 final을 붙이면 그 객체는 더 이상 수정할 수 없으니까 불변이 됩니다."
-      expect: [false, false]
+      expect: [false]
     - kind: wrong
       answer: "final은 상속을 못 하게 막는 키워드라서 불변이랑은 아무 상관이 없어요."
-      expect: [false, false]
+      expect: [false]
 
 - lesson: immutable-object
   question: q3
@@ -464,10 +461,10 @@
   question: q4
   cases:
     - kind: good
-      answer: "생성자랑 값 읽는 접근자 메서드, 그리고 toString을 자동으로 만들어 줘요. 근데 컴포넌트가 List처럼 수정 가능한 타입이면 그걸 카피해서 보관해 주지는 않아서 그건 개발자가 직접 써 줘야 돼요."
+      answer: "생성자랑 equals, hashCode를 자동으로 만들어 줘요. 근데 컴포넌트가 List처럼 수정 가능한 타입이면 그걸 카피해서 보관해 주지는 않아서 그건 개발자가 직접 써 줘야 돼요."
       expect: [true, true]
     - kind: partial
-      answer: "보일러플레이트를 없애 주죠. 생성자, 접근자 메서드, toString 이런 걸 한 줄 선언으로 다 생성해 줍니다."
+      answer: "보일러플레이트를 없애 주죠. 생성자, 게터 같은 접근자 메서드, toString 이런 걸 한 줄 선언으로 다 생성해 줍니다."
       expect: [true, false]
     - kind: wrong
       answer: "record는 DB 테이블의 행 하나를 자동으로 매핑해 주는 거예요. 대신 쿼리는 직접 써야 합니다."
@@ -490,14 +487,14 @@
   question: q2
   cases:
     - kind: good
-      answer: "throw 된 데서 바로 중단되고요, 콜스택을 타고 위로 올라가면서 그 타입을 처리해 주는 catch 블록이 나올 때까지 찾아요. 찾으면 거기서부터 다시 진행되고, throw 아래에 있던 코드들은 그냥 건너뛰어져요."
-      expect: [true, true]
+      answer: "콜스택을 타고 위로 올라가면서 그 타입을 처리해 주는 캐치 블록이 나올 때까지 찾아요. 찾으면 그 캐치 블록으로 넘어가서 거기서부터 다시 진행됩니다."
+      expect: [true]
     - kind: wrong
       answer: "예외가 나면 로그를 찍고 그다음 줄부터 계속 실행돼요. 메서드는 끝까지 다 돕니다."
-      expect: [false, false]
+      expect: [false]
     - kind: wrong
       answer: "스프링이면 ControllerAdvice로 가요."
-      expect: [false, false]
+      expect: [false]
 
 - lesson: exception
   question: q3
@@ -581,7 +578,7 @@
   question: q1
   cases:
     - kind: good
-      answer: "람다는 함수형 인터페이스 구현체를 간단하게 적는 방법이에요. 익명 클래스처럼 길게 안 쓰고 파라미터 화살표 바디만 적으면 되죠. 그리고 함수형 인터페이스는 구현해야 할 메서드가 딱 한 개만 있는 인터페이스고요."
+      answer: "람다는 함수형 인터페이스 구현체를 간단하게 적는 방법이에요. 클래스를 따로 안 만들어도 되죠. 그리고 함수형 인터페이스는 구현해야 할 메서드가 딱 한 개만 있는 인터페이스고요."
       expect: [true, true]
     - kind: partial
       answer: "람다는 이름 없는 함수고요, 함수형 인터페이스는 abstract 메서드가 한 개만 있는 인터페이스입니다."
@@ -633,14 +630,14 @@
   question: q1
   cases:
     - kind: good
-      answer: "세 단계예요. 맨 앞에 컬렉션 같은 데이터 소스가 있고, 가운데에 중간 연산들이 붙어서 요소를 필터링하거나 다른 걸로 변환하고, 맨 끝에 최종 연산이 붙어서 리스트든 숫자든 결과물을 뽑아내요."
-      expect: [true, true, true]
+      answer: "컬렉션 같은 데서 스트림을 열고요, 가운데에 연산들을 체이닝해서 요소를 필터링하거나 다른 걸로 변환하고, 맨 끝에 붙는 연산이 리스트든 숫자든 결과물을 뽑아내요."
+      expect: [true, true]
     - kind: partial
-      answer: "소스, 중간 연산, 최종 연산 이렇게 세 단계로 구성됩니다."
-      expect: [true, false, false]
+      answer: "리스트에서 stream을 열어서 조건에 맞는 것만 필터링하고 다른 값으로 변환하고, 그런 연산들을 점 찍어서 계속 이어 붙이는 식입니다."
+      expect: [true, false]
     - kind: wrong
       answer: "스트림은 InputStream이랑 OutputStream으로 이루어져요. 파일이나 네트워크에서 바이트를 읽고 쓰는 통로입니다."
-      expect: [false, false, false]
+      expect: [false, false]
 
 - lesson: stream-optional
   question: q2
@@ -737,10 +734,10 @@
   question: q4
   cases:
     - kind: good
-      answer: "OOM은 어딘가에서 계속 참조를 잡고 있어서 GC가 못 치우는 인스턴스들이 힙을 꽉 채워서 더 이상 new 할 공간이 없을 때 나요. 스택오버플로는 힙 문제가 아니고 메서드 콜이 너무 깊어져서 스레드 하나의 스택이 넘친 거고요."
+      answer: "OOM은 힙 메모리가 꽉 차 가지고 new 해도 더 할당할 공간이 없을 때 터져요. 스택오버플로는 힙 쪽이 아니고요, 메서드 콜이 너무 깊게 쌓여서 스레드 하나의 스택 영역이 넘친 겁니다."
       expect: [true, true]
     - kind: partial
-      answer: "스택오버플로는 종료 조건 없는 재귀처럼 메서드 콜이 끝없이 쌓여서 해당 스레드의 스택 공간이 넘친 겁니다. 힙하고는 상관없어요. OOM 쪽은 음 잘 모르겠습니다."
+      answer: "스택오버플로는 메서드 콜이 끝없이 쌓여서 해당 스레드의 스택 공간이 넘친 겁니다. 힙하고는 상관없어요. OOM 쪽은 음 잘 모르겠습니다."
       expect: [false, true]
     - kind: wrong
       answer: "둘 다 서버 컴퓨터의 램이 부족할 때 나는 같은 에러인데 자바 버전에 따라 이름만 다르게 나와요."
@@ -789,14 +786,14 @@
   question: q4
   cases:
     - kind: good
-      answer: "GC는 이 객체를 앞으로 실제로 사용할 건지는 몰라요. 그냥 참조로 도달이 되냐 안 되냐만 따지거든요. 그래서 다 쓴 객체라도 어디선가 레퍼런스를 계속 들고 있으면 수거를 못 해서 계속 쌓이는 거죠."
-      expect: [true, true]
+      answer: "다 쓴 객체라도 어디선가 레퍼런스를 계속 들고 있으면 GC가 수거를 못 하거든요. 스태틱 맵에 넣어 놓고 안 빼는 경우처럼요. 그러면 계속 쌓이는 거죠."
+      expect: [true]
     - kind: wrong
       answer: "GC가 도는 주기보다 객체를 더 빨리 만들면 미처 못 치워서 누수가 생겨요. GC 스레드를 늘려 주면 해결됩니다."
-      expect: [false, false]
+      expect: [false]
     - kind: wrong
       answer: "그건 메모리 릭이라서 그래요. 힙 덤프 떠서 보면 나옵니다."
-      expect: [false, false]
+      expect: [false]
 
 - lesson: nested-class
   question: q1
@@ -828,7 +825,7 @@
   question: q3
   cases:
     - kind: good
-      answer: "이너 클래스 인스턴스가 어딘가에 남아 있으면 그게 물고 있는 아우터 인스턴스까지 계속 도달 가능한 상태라서 GC 대상이 안 돼요. 리스너 하나 등록해 놨는데 덩치 큰 바깥 객체가 통째로 안 지워지는 식이죠."
+      answer: "이너 클래스 인스턴스가 어딘가에 남아 있으면 그게 물고 있는 아우터 인스턴스까지 GC 대상이 안 돼요. 그래서 바깥 쪽이 다 쓰였는데도 메모리에서 안 내려갑니다."
       expect: [true]
     - kind: wrong
       answer: "바깥 클래스의 private 필드를 내부 클래스가 마음대로 건드릴 수 있어서 캡슐화가 깨지는 게 문제입니다."
@@ -893,7 +890,7 @@
   question: q4
   cases:
     - kind: good
-      answer: "앱이 뜰 때 패키지 밑을 쭉 뒤져서 컴포넌트나 서비스 달린 클래스를 골라내요. 그다음에 그 클래스들을 리플렉션으로 인스턴스화하고, 오토와이어드 달린 생성자 파라미터나 멤버 변수에 필요한 빈을 꽂아 줍니다."
+      answer: "앱이 뜰 때 패키지 밑을 쭉 뒤져서 컴포넌트나 서비스 달린 클래스를 골라내요. 그다음에 스프링이 그 클래스들 인스턴스를 대신 생성하고, 오토와이어드 달린 생성자 파라미터나 멤버 변수에 필요한 다른 인스턴스를 꽂아 줍니다."
       expect: [true, true, true]
     - kind: partial
       answer: "기동할 때 클래스패스를 스캔해서 컴포넌트 같은 어노테이션이 달려 있는 클래스들을 찾아냅니다."
@@ -984,7 +981,7 @@
   question: q3
   cases:
     - kind: good
-      answer: "빅데시멀 써요. 만들 때는 더블 말고 문자열로 넘겨서 만들어야 하고요."
+      answer: "저희는 원이나 센트처럼 제일 작은 단위로 맞춰서 long 정수로 들고 계산해요. 그러면 소수점이 아예 안 나오니까 오차가 없습니다."
       expect: [true]
     - kind: wrong
       answer: "소수점이 있으니까 double로 계산하고 마지막에 Math.round로 반올림해 주면 됩니다."

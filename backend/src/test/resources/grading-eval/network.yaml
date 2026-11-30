@@ -19,23 +19,23 @@
   question: q2
   cases:
     - kind: good
-      answer: "DNS 서버에 질의해서 그 도메인에 매핑된 IP를 받아 와요. 실제 소켓 접속은 도메인 문자열로 하는 게 아니고 받아 온 그 IP로 하는 거라서요."
-      expect: [true, true]
-    - kind: partial
       answer: "DNS 조회를 합니다. 도메인 네임을 DNS 서버에 물어보면 거기에 해당하는 아이피 주소를 알려 줘요. 한 번 조회한 건 캐시해 두고요."
-      expect: [true, false]
+      expect: [true]
     - kind: wrong
       answer: "호스트 이름이 서버 주소 그 자체라서요, 중간에 있는 라우터들이 그 이름을 보고 해당 서버 방향으로 패킷을 넘겨줘요."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "음 그건 DNS로 찾죠. DNS라는 게 있어서 그걸 씁니다."
+      expect: [false]
 
 - lesson: url-to-response
   question: q3
   cases:
     - kind: good
-      answer: "알아낸 아이피랑 포트 번호로 먼저 TCP 커넥션을 열어요. 그 커넥션에다 HTTP 리퀘스트를 텍스트로 써서 보내면 리스폰스도 같은 커넥션을 타고 돌아옵니다. HTTPS인 경우엔 TCP 맺은 다음에 그 위에서 TLS 핸드셰이크를 추가로 해서 암호화 채널을 만들고요."
+      answer: "알아낸 아이피랑 포트 번호로 먼저 TCP 커넥션을 열어요. 그 커넥션 위로 HTTP 리퀘스트를 날리고 리스폰스를 받습니다. HTTPS인 경우엔 TCP 맺은 다음에 그 위에서 TLS 핸드셰이크를 추가로 해서 암호화 채널을 만들고요."
       expect: [true, true, true]
     - kind: partial
-      answer: "서버 IP랑 80번 같은 포트로 TCP 연결부터 합니다. 연결되면 거기로 GET 어쩌고 하는 HTTP 요청 메시지를 문자열로 전송하고, 서버가 그 연결로 응답을 내려줘요."
+      answer: "서버 IP랑 80번 같은 포트로 TCP 연결부터 합니다. 연결되면 거기로 GET 어쩌고 하는 HTTP 요청 메시지를 전송하고, 서버가 응답을 내려줘요."
       expect: [true, true, false]
     - kind: wrong
       answer: "HTTP 패킷을 서버 쪽으로 그냥 바로 쏴요. HTTP는 무상태 비연결 프로토콜이라 연결 같은 건 안 맺거든요."
@@ -142,14 +142,14 @@
       answer: "종료하려는 쪽에서 이제 보낼 데이터 없다는 뜻으로 FIN 플래그를 보내고, 받은 쪽이 확인했다고 ACK를 돌려줍니다."
       expect: [true, false]
     - kind: wrong
-      answer: "한쪽이 소켓을 close 하면 RST 패킷이 가면서 양쪽 연결이 그 즉시 같이 끊어져요. 맺을 때는 세 번인데 끊는 건 한 번이면 돼요."
+      answer: "그건 포웨이 핸드셰이크로 끊습니다. 맺을 때 쓰는 거랑 짝이 되는 절차예요."
       expect: [false, false]
 
 - lesson: tcp-udp
   question: q4
   cases:
     - kind: good
-      answer: "UDP는 핸드셰이크 같은 연결 과정 없이 그냥 바로 쏴요. 패킷이 도착한다는 보장도 없고 순서가 뒤바뀌어 와도 그대로예요. 그래서 일부 유실돼도 괜찮은데 지연되면 의미가 없어지는 실시간 통신이나, 질의 한 번 응답 한 번으로 끝나는 짧은 조회 같은 데 씁니다."
+      answer: "UDP는 핸드셰이크 같은 연결 과정 없이 그냥 바로 쏴요. 패킷이 도착한다는 보장도 없고 순서가 뒤바뀌어 와도 그대로예요. 그래서 온라인 게임이나 영상통화처럼 좀 끊기더라도 지연 없이 바로바로 가야 하는 데 씁니다."
       expect: [true, true, true]
     - kind: partial
       answer: "커넥션을 안 맺고 데이터그램을 곧장 던지는 프로토콜이에요. 전달 보장이 없고 순서 보장도 없습니다. 대신 헤더가 작고 가벼워요."
@@ -189,13 +189,13 @@
   cases:
     - kind: good
       answer: "바디 말고 그 요청이나 응답에 대한 메타데이터를 실어 보내는 곳이에요. 예를 들면 컨텐트 타입 헤더로 바디가 JSON인지 HTML인지 형식을 알려 줘요."
-      expect: [true, true]
-    - kind: partial
-      answer: "메시지 본문 자체는 아니고 그 요청이나 응답에 딸려 가는 메타 정보를 키 밸류 형태로 전달하는 역할입니다."
-      expect: [true, false]
+      expect: [true]
     - kind: wrong
       answer: "HTML 문서 맨 위에 있는 head 태그 부분이요. 페이지 제목이나 메타 태그 같은 걸 넣어서 브라우저 탭에 보이게 해요."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "헤더는 그냥 헤더죠. 리퀘스트 헤더, 리스폰스 헤더 이렇게 있습니다."
+      expect: [false]
 
 - lesson: http-basics
   question: q4
@@ -240,9 +240,11 @@
   question: q3
   cases:
     - kind: good
-      answer: "처리 결과가 뭐냐에 따라 거기 맞는 코드를 골라서 줘야 해요. 검증에 걸리면 400, 권한이 없으면 403 이런 식으로요. 그리고 에러가 났는데 200으로 응답하고 바디에만 에러라고 적는 건 하면 안 됩니다."
+      answer: "처리 결과가 뭐냐에 따라 거기 맞는 코드를 골라서 줘야 해요. 예를 들어 리소스가 새로 생성됐으면 201을 주는 식으로요. 그리고 에러가 났는데 200으로 응답하고 바디에만 에러라고 적는 건 하면 안 됩니다."
       expect: [true, true]
-    # partial은 뺐다. "잘못된 값이면 400, 충돌이면 409"라고 한 답이 "실패를 200에 담지 않는다"를 말한 것인지 판정이 갈렸다 (2026-11-30 측정)
+    - kind: partial
+      answer: "새로 만들어졌으면 201 Created를 주고, 삭제처럼 돌려줄 바디가 없는 성공이면 204 No Content를 줍니다. 성공도 종류별로 나눠서 주는 거죠."
+      expect: [true, false]
     - kind: wrong
       answer: "HTTP 상태는 항상 200으로 주고요, 바디에 success랑 code 필드를 넣어서 성공인지 실패인지 구분해요. 그래야 클라이언트가 한 군데서 처리하기 편해요."
       expect: [false, false]
@@ -251,10 +253,10 @@
   question: q4
   cases:
     - kind: good
-      answer: "엔드포인트마다 제각각이면 안 되고 서비스 전체가 통일된 포맷으로 내려 줘야 해요. 직접 포맷을 만들기보다는 프라블럼 디테일즈라는 표준 스펙이 있어서 그 형식을 따릅니다."
+      answer: "어떤 API에서 에러가 나든 똑같은 구조로 내려 줘야 해요. 에러 코드랑 메시지 필드 같은 걸 정해 놓고 전부 그 틀로 응답하면 프론트에서 공통 처리하기 편하니까요."
       expect: [true, true]
     - kind: partial
-      answer: "어떤 API에서 에러가 나든 똑같은 구조로 내려 줘야 해요. 에러 코드랑 메시지 필드 같은 걸 정해 놓고 전부 그 틀로 응답하면 프론트에서 공통 처리하기 편하니까요."
+      answer: "엔드포인트마다 제각각이면 안 되고 서비스 전체가 통일된 포맷으로 내려 줘야 합니다. 그래야 받는 쪽이 한 가지 방식으로 처리하죠."
       expect: [true, false]
     - kind: wrong
       answer: "에러 메시지를 문자열로 그냥 주면 돼요. 컨트롤러마다 상황에 맞게 편한 대로 주고, 디버깅하기 쉽게 스택 트레이스도 같이 넣어 주면 좋아요."
@@ -264,11 +266,11 @@
   question: q1
   cases:
     - kind: good
-      answer: "HTTP는 평문으로 날아가니까 중간에 패킷을 가로채면 내용이 다 보이고 조작해서 넘길 수도 있어요. HTTPS는 데이터를 암호화해서 못 읽게 하고, 누가 중간에 손을 대면 그걸 탐지해요. 그리고 지금 붙은 서버가 그 도메인의 실제 주인이 맞는지도 검증합니다."
+      answer: "HTTP는 평문으로 날아가니까 중간에 패킷을 가로채면 내용이 다 보여요. HTTPS는 데이터를 암호화해서 가로채도 못 읽게 하고요, 그리고 지금 붙은 서버가 그 도메인의 실제 주인이 맞는지도 검증합니다."
       expect: [true, true, true]
     - kind: partial
-      answer: "HTTP는 암호화가 안 된 평문이라 공용 와이파이 같은 데서 스니핑하면 비밀번호까지 다 보이고요, 중간에 응답 내용을 바꿔치기해도 모릅니다."
-      expect: [true, false, false]
+      answer: "HTTP는 평문이라 공용 와이파이 같은 데서 스니핑하면 비밀번호까지 다 보이거든요. HTTPS는 그걸 암호화해서 지켜요."
+      expect: [true, true, false]
     - kind: wrong
       answer: "HTTP는 서버가 해킹당하기 쉬워요. HTTPS를 쓰면 방화벽처럼 서버로 들어오는 공격을 막아 주고 DB에 저장된 데이터도 지켜 줘요."
       expect: [false, false, false]
@@ -420,14 +422,14 @@
   question: q1
   cases:
     - kind: good
-      answer: "브라우저는 요청이 어느 사이트에서 출발했든 대상 사이트 쿠키가 있으면 그냥 붙여서 보내거든요. 그러면 내가 은행에 로그인해 둔 상태에서 이상한 사이트에 들어가면 그 사이트 스크립트가 은행 API를 불러서 결과를 받아볼 수 있게 되니까, 내 개인 데이터가 털리지 않게 결과를 못 보게 하는 거예요."
-      expect: [true, true]
-    - kind: partial
       answer: "악성 사이트에 있는 스크립트가 다른 사이트의 응답 내용을 읽어서 사용자 개인정보를 빼갈 수 있기 때문에 브라우저가 차단합니다."
-      expect: [false, true]
+      expect: [true]
     - kind: wrong
       answer: "서버에 트래픽이 몰리는 걸 막으려고요. 다른 도메인에서 요청이 마구 들어오면 서버가 과부하되니까 브라우저가 디도스를 막아주는 거예요."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "SOP 때문이에요. 동일 출처 정책이라는 브라우저 정책이 있어서 그렇습니다."
+      expect: [false]
 
 - lesson: cors
   question: q2
@@ -511,10 +513,10 @@
   question: q4
   cases:
     - kind: good
-      answer: "세션 쿠키는 HttpOnly를 걸어서 스크립트에서 document.cookie로 못 꺼내게 하고, Secure도 걸어서 암호화된 연결에서만 전송되게 해요. 토큰 같은 경우는 로컬스토리지에 넣어 두면 스크립트로 바로 꺼낼 수 있어서 XSS가 한 번만 뚫려도 털립니다."
+      answer: "쿠키에 HttpOnly 걸어서 자바스크립트로 접근 못 하게 하고 SameSite도 걸어서 다른 사이트발 요청에는 안 붙게 합니다. 토큰도 스크립트가 못 꺼내 가게 그런 HttpOnly 쿠키에 넣어서 보관하면 돼요."
       expect: [true, true, true]
     - kind: partial
-      answer: "쿠키에 HttpOnly 걸어서 자바스크립트로 접근 못 하게 하고 SameSite도 걸어서 다른 사이트발 요청에는 안 붙게 합니다. 토큰도 그런 쿠키에 넣어서 보관하면 돼요."
+      answer: "세션 쿠키는 HttpOnly를 걸어서 스크립트에서 document.cookie로 못 꺼내게 하고요, Secure도 걸어서 암호화된 연결에서만 전송되게 해요."
       expect: [true, true, false]
     - kind: wrong
       answer: "쿠키랑 토큰을 서버에서 base64로 인코딩해서 내려주면 못 읽으니까 안전해요."
@@ -524,7 +526,7 @@
   question: q1
   cases:
     - kind: good
-      answer: "한 번 내려받은 응답을 브라우저나 중간에 있는 CDN이 보관해 뒀다가 똑같은 주소로 또 요청이 생기면 그걸 재사용하는 거예요. 얼마 동안 쓸지는 캐시 컨트롤 헤더의 맥스 에이지로 정하는데, 그 초가 지나기 전까지는 서버로 요청 자체를 안 보내고 갖고 있는 걸 바로 써요."
+      answer: "한 번 내려받은 응답을 브라우저가 보관해 뒀다가 똑같은 주소로 또 요청이 생기면 그걸 재사용하는 거예요. 얼마 동안 쓸지는 캐시 컨트롤 헤더의 맥스 에이지로 정하는데, 그 초가 지나기 전까지는 서버로 요청 자체를 안 보내고 갖고 있는 걸 바로 써요."
       expect: [true, true]
     - kind: partial
       answer: "브라우저가 한 번 받은 리소스를 로컬에 저장해 두고 같은 URL을 또 요청하면 그걸 꺼내 쓰는 겁니다."

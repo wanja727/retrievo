@@ -58,7 +58,7 @@
   question: q5
   cases:
     - kind: good
-      answer: "요새 웹 서비스 하는 팀들은 보통 메인 브랜치 하나만 기준으로 놓고 거기서 피처 브랜치를 따서 하루 이틀 안에 금방금방 머지해요. 피처 브랜치를 오래 끌면 그 사이에 메인이 많이 바뀌어서 격차가 벌어지고 나중에 컨플릭트가 엄청 크게 터지거든요."
+      answer: "보통 메인 브랜치 하나만 기준으로 놓고 거기서 피처 브랜치를 따서 하루 이틀 안에 금방금방 머지해요. 피처 브랜치를 오래 끌면 그 사이에 메인이 많이 바뀌어서 격차가 벌어지고 나중에 컨플릭트가 엄청 크게 터지거든요."
       expect: [true, true]
     - kind: partial
       answer: "메인 하나 두고 수명이 짧은 작업 브랜치를 만들어서 PR 올리고 자주 머지하는 식으로 합니다. 깃허브 플로우라고 하죠."
@@ -84,14 +84,14 @@
   question: q2
   cases:
     - kind: good
-      answer: "실제 구현 말고 테스트 전용으로 만든 대역 객체를 대신 주입해요. 이게 되려면 의존성을 컨스트럭터 파라미터로 받는 구조여야 하고요."
-      expect: [true, true]
-    - kind: partial
-      answer: "진짜 디비나 메일 서버를 쓰지 않고 흉내만 내는 가짜 객체로 대체해서 테스트합니다."
-      expect: [true, false]
+      answer: "실제 디비나 메일 서버에 붙지 않고요, 그걸 흉내만 내는 대역 객체를 만들어서 실물 자리에 대신 넣고 돌립니다."
+      expect: [true]
     - kind: wrong
       answer: "테스트용 디비 서버랑 메일 서버를 개발 환경에 따로 한 대씩 띄워 놓고 거기에 실제로 연결해서 테스트해요."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "그건 모키토 쓰면 돼요."
+      expect: [false]
 
 - lesson: unit-test-double
   question: q3
@@ -201,14 +201,14 @@
   question: q3
   cases:
     - kind: good
-      answer: "어디에 선언하느냐에 달렸어요. 컨테이너 애노테이션을 그냥 멤버 변수에 달면 테스트 메서드 하나 실행할 때마다 컨테이너가 재시작되고, 스태틱으로 선언하면 그 테스트 클래스 전체에서 딱 한 번만 올라와요."
-      expect: [true, true]
-    - kind: partial
-      answer: "스태틱 필드로 선언하면 테스트 클래스당 한 번만 뜹니다. 보통 그렇게 써요."
-      expect: [false, true]
+      answer: "스태틱으로 선언해 두면 그 테스트 클래스 돌 때 처음에 딱 한 번만 올라오고 안에 있는 테스트들이 그걸 같이 씁니다. 보통 그렇게 써요, 뜨는 데 몇 초씩 걸리니까."
+      expect: [true]
     - kind: wrong
       answer: "테스트컨테이너는 그래들 빌드 시작할 때 무조건 한 번만 뜨고 빌드 끝날 때 내려가요. 어디에 선언하든 똑같습니다."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "컨테이너 애노테이션 붙여 두면 필요할 때 알아서 떠요. 몇 번인지는 테스트컨테이너가 관리해 줍니다."
+      expect: [false]
 
 - lesson: testcontainers
   question: q4
@@ -266,13 +266,13 @@
   question: q4
   cases:
     - kind: good
-      answer: "옵션을 안 주면 JVM이 컨테이너에 걸린 메모리 리밋을 읽어서 그거의 25퍼센트를 맥스 힙으로 설정해요. 그래서 보통 퍼센티지 옵션으로 올려 줍니다."
+      answer: "JVM이 컨테이너에 걸린 메모리 리밋을 읽어서 그걸 베이스로 힙 상한을 계산해요. 리밋의 몇 퍼센트 이런 식으로 잡히는 거라서, 모자라면 퍼센티지 옵션으로 조정합니다."
       expect: [true]
     - kind: wrong
       answer: "JVM은 컨테이너 제한을 모르고 호스트 서버 전체 메모리를 보고 그 절반을 힙으로 잡아요."
       expect: [false]
     - kind: wrong
-      answer: "그건 맥스 램 퍼센티지 옵션으로 정해집니다."
+      answer: "그건 Xmx 옵션으로 정해집니다. 자바 실행할 때 주면 돼요."
       expect: [false]
 
 - lesson: ci-cd-deploy
@@ -292,14 +292,14 @@
   question: q2
   cases:
     - kind: good
-      answer: "CI 통과한 걸 사람 손 안 타고 릴리스까지 가져가는 거요. 근데 CD가 두 가지 뜻이 있어서, 프로덕션 나가기 직전에 누가 승인 버튼을 눌러 줘야 하면 컨티뉴어스 딜리버리고 그 승인도 없이 프로덕션까지 쭉 나가면 컨티뉴어스 디플로이먼트예요."
-      expect: [true, true]
-    - kind: partial
-      answer: "빌드랑 테스트가 통과한 코드를 서버에 자동으로 배포해 줍니다. 사람이 서버 들어가서 jar 올리고 재시작하고 그런 걸 안 해도 돼요."
-      expect: [true, false]
+      answer: "빌드랑 테스트가 통과한 걸로 jar나 이미지를 말아서 서버에 릴리스하는 것까지 파이프라인이 알아서 해 줍니다. 사람이 서버 들어가서 파일 올리고 재시작하고 그런 걸 안 해도 돼요."
+      expect: [true]
     - kind: wrong
       answer: "코드 리뷰를 자동으로 해 주는 거요. 코드 스타일이나 버그를 찾아서 PR에 코멘트를 달아 줍니다."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "컨티뉴어스 딜리버리의 약자예요. 깃허브 액션이나 젠킨스 같은 걸로 합니다."
+      expect: [false]
 
 - lesson: ci-cd-deploy
   question: q3
@@ -357,10 +357,10 @@
   question: q2
   cases:
     - kind: good
-      answer: "리퀘스트가 들어오는 맨 앞 필터에서 트레이스 아이디를 하나 발급해서 엠디씨에 심어 둬요. 그러면 그 리퀘스트 처리하면서 남는 로그 전부에 그 아이디가 똑같이 찍혀 나오니까 나중에 그 값으로 검색하면 그 요청 것만 쫙 나와요."
+      answer: "리퀘스트가 들어오는 맨 앞 필터에서 고유한 값을 하나 발급해서 로깅 컨텍스트에 심어 둬요. 그러면 그 리퀘스트 처리하면서 남는 로그 전부에 그 값이 똑같이 찍혀 나오니까 나중에 그걸로 검색하면 그 요청 것만 쫙 나와요."
       expect: [true, true]
     - kind: partial
-      answer: "요청 들어올 때 필터에서 UUID로 요청 아이디를 하나 생성해서 MDC에 넣어 줍니다."
+      answer: "요청 들어올 때 필터에서 UUID로 요청 아이디를 하나 생성해 줍니다."
       expect: [true, false]
     - kind: wrong
       answer: "요청이 들어온 시간을 알아낸 다음에 그 시간대 로그를 위에서부터 쭉 읽어 보면 돼요. 한 요청의 로그는 붙어서 찍히니까요."
@@ -396,7 +396,7 @@
   question: q1
   cases:
     - kind: good
-      answer: "피그렙에 마이너스 에프 옵션 주고 앱 이름 넣으면 떠 있는 경우에 피아이디가 나와요. 안 나오면 죽은 거고요."
+      answer: "서비스로 등록해 놨으면 systemctl status에 서비스 이름 줘서 액티브 러닝인지 봅니다. 거기에 메인 피아이디도 같이 나와요."
       expect: [true]
     - kind: wrong
       answer: "ls로 배포 폴더에 jar 파일이 있는지 보면 돼요. 파일이 있으면 떠 있는 거예요."
@@ -422,7 +422,7 @@
   question: q3
   cases:
     - kind: good
-      answer: "netstat에 tnlp 옵션 줘서 보면 리슨 상태인 포트들이랑 각 포트를 점유한 프로세스 아이디가 같이 나와요. 거기서 8080 줄을 찾으면 됩니다."
+      answer: "lsof에 마이너스 i 콜론 8080 이렇게 주면 그 포트 물고 있는 프로세스가 피아이디랑 같이 나와요. 그걸 보고 죽이든지 하죠."
       expect: [true]
     - kind: wrong
       answer: "ping을 그 포트 번호로 날려 보면 누가 쓰고 있는지 응답에 나와요."
@@ -435,14 +435,14 @@
   question: q4
   cases:
     - kind: good
-      answer: "테일 마이너스 에프로 로그 파일 뒤쪽에 실시간으로 추가되는 내용을 띄워 놓고 보거나, 그렙으로 에러나 익셉션이라는 문자열이 포함된 라인만 필터링해서 봅니다."
-      expect: [true, true]
-    - kind: partial
-      answer: "grep ERROR 하고 로그 파일명 주면 에러 들어간 줄만 뽑아져요. 그걸 wc -l로 넘기면 몇 건인지도 셀 수 있고요."
-      expect: [false, true]
+      answer: "grep ERROR 하고 로그 파일명 주면 에러 들어간 라인만 뽑아져요. 그걸 wc -l로 넘기면 몇 건인지도 셀 수 있고요."
+      expect: [true]
     - kind: wrong
-      answer: "cat으로 로그 파일 전체를 화면에 출력해서 처음부터 눈으로 읽어 내려가요."
-      expect: [false, false]
+      answer: "df랑 du로 로그 폴더를 봐요. 용량이 갑자기 커진 파일이 있으면 거기서 오류가 난 거예요."
+      expect: [false]
+    - kind: wrong
+      answer: "리눅스 명령어로 로그 파일을 확인하면 됩니다. 에러가 있으면 보여요."
+      expect: [false]
 
 - lesson: load-testing
   question: q1

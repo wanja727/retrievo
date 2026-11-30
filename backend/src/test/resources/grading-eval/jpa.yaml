@@ -72,13 +72,13 @@
   cases:
     - kind: good
       answer: "처음 찾아온 엔티티를 영속성 컨텍스트가 아이디를 키로 해서 들고 있거든요. 그래서 같은 아이디로 또 찾으면 쿼리를 안 날리고 들고 있던 그 인스턴스를 그대로 줘요."
-      expect: [true, true]
+      expect: [true]
     - kind: wrong
       answer: "디비가 같은 쿼리 결과를 쿼리 캐시에 넣어둬서 그래요. 하이버네이트는 두 번 다 셀렉트를 보내는데 로그에는 중복이라 한 번만 찍히는 거예요."
-      expect: [false, false]
+      expect: [false]
     - kind: wrong
       answer: "1차 캐시 때문입니다."
-      expect: [false, false]
+      expect: [false]
 
 - lesson: jpa-persistence-context
   question: q3
@@ -214,27 +214,27 @@
   question: q4
   cases:
     - kind: good
-      answer: "세션이 아직 살아 있는 동안에, 그러니까 서비스 메서드 리턴하기 전에 바깥에서 필요한 연관 데이터를 다 로딩해놔야 해요. 저는 보통 서비스에서 응답용 DTO로 변환해서 그걸 컨트롤러에 넘겨요."
-      expect: [true, true]
-    - kind: partial
-      answer: "트랜잭션 범위 안에서 필요한 연관 엔티티를 미리 초기화해 둬야 합니다. 트랜잭션 끝난 다음에 건드리면 늦습니다."
-      expect: [true, false]
+      answer: "컨트롤러에서 쓸 연관이면 리포지토리에서 조회할 때 페치 조인을 걸어서 처음부터 한 쿼리로 같이 읽어와요. 그러면 프록시가 아니라 진짜 객체가 들어 있으니까 나중에 읽어도 안 터지죠."
+      expect: [true]
     - kind: wrong
       answer: "연관관계를 전부 EAGER로 바꾸면 돼요. 그러면 항상 같이 가져오니까 예외가 날 일이 없고 그게 제일 깔끔한 해결책이에요."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "그건 프록시 초기화 문제라서요, 하이버네이트 쪽 설정을 잘 잡아주면 해결됩니다."
+      expect: [false]
 
 - lesson: jpa-n-plus-1
   question: q1
   cases:
     - kind: good
-      answer: "리스트 한 번 조회했는데 결과가 백 건이면 그 백 건 각각에 대해서 연관 엔티티 셀렉트가 백 번 추가로 나가는 거예요. 원인은 연관 데이터를 조인이나 인 절로 한 방에 안 가져오고 로우 하나마다 개별 쿼리로 로딩해서 그래요."
-      expect: [true, true]
+      answer: "리스트 한 번 조회했는데 결과가 백 건이면 그 백 건 각각에 대해서 연관 엔티티 셀렉트가 백 번 추가로 나가는 거예요. 지연 로딩이라 루프 돌면서 연관을 건드릴 때마다 로우 하나당 개별 쿼리로 로딩해서 그래요."
+      expect: [true]
     - kind: wrong
       answer: "조인을 너무 많이 걸어서 쿼리 하나가 N배로 느려지는 문제예요. 테이블이 N개 조인되면 생겨요."
-      expect: [false, false]
+      expect: [false]
     - kind: wrong
       answer: "지연 로딩 쓰면 생기는 JPA의 유명한 성능 문제입니다."
-      expect: [false, false]
+      expect: [false]
 
 - lesson: jpa-n-plus-1
   question: q2
@@ -279,14 +279,14 @@
   question: q1
   cases:
     - kind: good
-      answer: "하이버네이트 세션이요. 리퀘스트가 들어오는 시점에 세션을 만들어서 뷰 렌더링이든 제이슨 응답이든 다 나갈 때까지 유지해요. 근데 트랜잭션까지 길어지는 건 아니고 그건 원래대로 트랜잭셔널 붙은 서비스 메서드 구간만이에요."
-      expect: [true, true]
-    - kind: partial
-      answer: "영속성 컨텍스트요. 요청 시작할 때 만들어서 응답이 완전히 나갈 때까지 안 닫고 유지합니다."
-      expect: [true, false]
+      answer: "영속성 컨텍스트요. 원래는 트랜잭션 끝나면 같이 닫히는데 이걸 켜면 응답이 완전히 나갈 때까지 안 닫고 유지합니다."
+      expect: [true]
     - kind: wrong
       answer: "트랜잭션을 요청 끝까지 열어둬요. 그래서 컨트롤러에서 엔티티를 고쳐도 응답 나갈 때 한꺼번에 커밋돼요."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "음 HTTP 세션이요. 로그인 정보 같은 게 담긴 세션을 요청이 끝날 때까지 열어 두는 설정이라서 이름도 오픈 세션이죠."
+      expect: [false]
 
 - lesson: osiv
   question: q2
@@ -591,11 +591,12 @@
   question: q4
   cases:
     - kind: good
-      answer: "조건이 항상 똑같은 조회면 굳이 도구 안 쓰고 쿼리 메서드나 쿼리 어노테이션에 JPQL 적는 걸로 끝내요. 검색 필터처럼 있을 수도 없을 수도 있는 조건이 여러 개 엮이면 그때 쿼리디에스엘이나 스펙을 꺼내요."
-      expect: [true, true]
-    - kind: partial
-      answer: "검색 조건이 선택적으로 여러 개 조합되는 경우에는 Querydsl을 씁니다. 라이브러리 추가가 부담되면 스프링 데이터에 있는 Specification으로 합니다."
-      expect: [false, true]
+      answer: "검색 필터처럼 조건이 있을 수도 없을 수도 있는 조회는 쿼리디에스엘로 만듭니다. 불리언 표현식 돌려주는 메서드를 조건마다 만들어서 where에 나열하는 식으로요."
+      expect: [true]
     - kind: wrong
       answer: "스트링 빌더로 JPQL을 조건마다 이어 붙여서 만드는 게 제일 단순하고 좋아요. 다른 도구는 배우는 비용만 들어요."
-      expect: [false, false]
+      expect: [false]
+    - kind: wrong
+      answer: "스프링 데이터 쿼리 메서드로 만들어요. 조건 조합마다 파인드바이 뭐뭐 앤드 뭐뭐 이렇게 메서드를 하나씩 다 선언해 두고 서비스에서 if로 골라 부르면 됩니다."
+      expect: [false]
+
