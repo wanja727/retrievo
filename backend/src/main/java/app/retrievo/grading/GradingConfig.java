@@ -22,6 +22,7 @@ class GradingConfig {
             @Value("${retrievo.grading.api-key}") String apiKey,
             @Value("${retrievo.grading.model}") String model,
             @Value("${retrievo.grading.timeout}") Duration timeout) {
+        // 비밀값을 붙여 넣을 때 끝에 줄바꿈이 따라오면 요청 머리말을 만들지 못해 모든 채점이 실패한다. 앞뒤 공백은 떼고 쓴다
         if (apiKey.isBlank()) {
             log.warn("ANTHROPIC_API_KEY가 없다. 핵심 질문의 답을 채점하지 못하고 스스로 체크하기만 된다");
             return (question, points, answer) -> {
@@ -29,6 +30,6 @@ class GradingConfig {
             };
         }
         return new ClaudeAnswerGrader(
-                AnthropicOkHttpClient.builder().apiKey(apiKey).timeout(timeout).maxRetries(0).build(), model);
+                AnthropicOkHttpClient.builder().apiKey(apiKey.strip()).timeout(timeout).maxRetries(0).build(), model);
     }
 }
