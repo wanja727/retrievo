@@ -46,7 +46,7 @@ public final class ClaudeAnswerGrader implements AnswerGrader {
         try {
             response = client.messages().create(params);
         } catch (RuntimeException e) {
-            throw new GradingFailedException("채점 모델을 부르지 못했다: " + e.getMessage(), e);
+            throw new GradingFailedException("채점 모델을 부르지 못했다: " + rootCause(e), e);
         }
         long millis = (System.nanoTime() - started) / 1_000_000;
 
@@ -63,6 +63,16 @@ public final class ClaudeAnswerGrader implements AnswerGrader {
         }
         return new Grade(inOrder(grading, points.size()),
                 new Usage(response.usage().inputTokens(), response.usage().outputTokens(), millis));
+    }
+
+    /** SDK는 연결 실패를 "Request failed"로만 알린다. 왜 실패했는지는 맨 안쪽 예외에 있다 */
+    private static String rootCause(Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String outer = e.getMessage();
+        return root == e ? outer : outer + " (" + root.getClass().getSimpleName() + ": " + root.getMessage() + ")";
     }
 
     /** 번호 순서로 맞춘다. 빠지거나 겹친 번호가 있으면 채점 실패로 본다 */

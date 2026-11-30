@@ -52,7 +52,7 @@ retrievo:
     api-key: ${ANTHROPIC_API_KEY:}
     model: claude-haiku-5-5
     # 사용자가 화면 앞에서 기다리는 호출이다. 넘으면 끊고 스스로 체크하게 한다
-    timeout: 8s
+    timeout: 20s
     # 한 사용자가 하루에 채점받을 수 있는 답 수. 하루 복습 한도(질문 20개)에 연습을 더해도 넉넉한 값이다
     daily-limit: 60
   auth:
