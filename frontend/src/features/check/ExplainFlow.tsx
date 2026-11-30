@@ -249,7 +249,9 @@ export function ExplainFlow({
 }
 
 /**
- * 포인트별 결과. 포인트를 모두 보여 주고, 들어 있는 것과 빠진 것을 가른다.
+ * 포인트별 결과. 내 답을 위에 두고 바로 아래에 포인트마다의 판정을 한 상자로 묶어, 무엇을 말했고 무엇이 빠졌는지를
+ * 내 답과 나란히 보게 한다. 모범 답은 라벤더 바탕으로 따로 둔다.
+ * 포인트를 모두 보여 주고, 들어 있는 것과 빠진 것을 가른다.
  * 맞힌 포인트에도 어떤 말이 인정됐는지 한 줄을 달아서 채점을 믿을 수 있게 한다.
  * 다음 일정은 언제 다시 묻는지만 말하고 단계 숫자는 보여 주지 않는다.
  */
@@ -283,36 +285,42 @@ function ExplainResultView({
         </div>
       )}
 
-      <ul className="mx-6 mt-6 border-t border-line" aria-label="포인트별 결과">
-        {result.points.map((p) => (
-          <li key={p.point} className="flex items-start gap-3 border-b border-line py-3.5">
+      {answer && (
+        <section className="mx-6 mt-6 rounded-2xl bg-surface px-4 py-3.5" aria-labelledby="result-answer-title">
+          <h2 id="result-answer-title" className="text-[13px] font-medium text-soft">
+            내 답
+          </h2>
+          <p className="mt-1.5 text-[15px] leading-[1.7] whitespace-pre-wrap text-ink-2">{answer}</p>
+        </section>
+      )}
+
+      <ul className={`mx-6 rounded-2xl border border-line ${answer ? "mt-3" : "mt-6"}`} aria-label="포인트별 결과">
+        {result.points.map((p, i) => (
+          <li key={p.point} className={`px-4 py-3.5 ${i > 0 ? "border-t border-line" : ""}`}>
             <span
-              className={`pop mt-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full ${
+              className={`pop inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold ${
                 p.included ? "bg-ok-soft text-ok-ink" : "bg-wrong-soft text-wrong-ink"
               }`}
-              aria-hidden="true"
             >
-              {p.included ? <CheckIcon size={13} strokeWidth={3} /> : <CloseIcon size={12} strokeWidth={3} />}
+              {p.included ? (
+                <CheckIcon size={12} strokeWidth={3} aria-hidden="true" />
+              ) : (
+                <CloseIcon size={11} strokeWidth={3} aria-hidden="true" />
+              )}
+              {p.included ? "말했어요" : "빠졌어요"}
             </span>
-            <div className="min-w-0 flex-1">
-              <span className="sr-only">{p.included ? "말한 포인트: " : "빠진 포인트: "}</span>
-              <p className="text-[15px] leading-relaxed text-ink">{p.point}</p>
-              {p.comment && <p className="mt-1 text-[13px] leading-relaxed text-muted">{p.comment}</p>}
-            </div>
+            <p className="mt-2 text-[15px] leading-relaxed font-semibold text-ink">{p.point}</p>
+            {p.comment && <p className="mt-1 text-[13px] leading-relaxed text-muted">{p.comment}</p>}
           </li>
         ))}
       </ul>
 
-      <details className="mx-6 border-b border-line" open={!result.passed}>
-        <summary className="flex min-h-12 cursor-pointer items-center text-[15px] font-medium text-sub">모범 답</summary>
-        <p className="pb-4 text-[15px] leading-[1.7] text-ink-2">{result.modelAnswer}</p>
-      </details>
-      {answer && (
-        <details className="mx-6 border-b border-line">
-          <summary className="flex min-h-12 cursor-pointer items-center text-[15px] font-medium text-sub">내 답</summary>
-          <p className="pb-4 text-[15px] leading-[1.7] whitespace-pre-wrap text-ink-2">{answer}</p>
-        </details>
-      )}
+      <section className="mx-6 mt-3 rounded-2xl bg-accent-soft px-4 py-3.5" aria-labelledby="result-model-title">
+        <h2 id="result-model-title" className="text-[13px] font-medium text-accent-ink">
+          모범 답
+        </h2>
+        <p className="mt-1.5 text-[15px] leading-[1.7] text-ink-2">{result.modelAnswer}</p>
+      </section>
     </div>
   );
 }
