@@ -62,17 +62,19 @@ tasks.register('checkContent', JavaExec) {
 }
 
 // 채점 품질 측정 (ADR-027). 사람이 판정을 정해 둔 답 세트를 모델에 채점시켜 얼마나 맞는지 센다
-// 예: ./gradlew gradeEval -Pmodels=claude-haiku-5-5,claude-sonnet-5-5
+// 예: ./gradlew gradeEval -Psets=jpa,db
+// 모델을 적지 않으면 운영에서 쓰는 Haiku로만 잰다. 답이 1,600개쯤이라 Sonnet까지 재면 만 원이 넘는다
 // ANTHROPIC_API_KEY가 없으면 답 세트가 문제 파일과 맞는지만 확인한다. 모델을 부르면 돈이 든다
 tasks.register('gradeEval', JavaExec) {
     group = 'verification'
-    description = '채점 품질을 잰다. -PcontentDir=<문제 파일 디렉터리> -Pmodels=<모델,모델>'
+    description = '채점 품질을 잰다. -PcontentDir=<문제 파일 디렉터리> -Pmodels=<모델,모델> -Psets=<단원,단원> -Ponly=<레슨/질문>'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'app.retrievo.grading.GradingEval'
     args = [
         project.findProperty('contentDir') ?: '../../dev-lessons/content/questions',
-        project.findProperty('models') ?: 'claude-haiku-5-5,claude-sonnet-5-5',
+        project.findProperty('models') ?: 'claude-haiku-5-5',
         project.findProperty('only') ?: '',
+        project.findProperty('sets') ?: '',
     ]
 }
 

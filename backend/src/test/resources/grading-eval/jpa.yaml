@@ -1,0 +1,601 @@
+# 채점 품질을 재는 답 세트 (JPA 단원). 쓰는 기준과 종류의 뜻은 oop.yaml의 머리말에 있다.
+# 2026-11-30에 모든 핵심 질문에 good, partial, wrong을 하나씩 적었다. 포인트가 1개인 질문은 partial 대신 wrong이 2개다.
+# 답을 쓰다가 알게 된 포인트의 약점은 notes.md에 있다.
+
+- lesson: jpa-basics
+  question: q1
+  cases:
+    - kind: good
+      answer: "ORM은 객체를 테이블 행으로, 행을 다시 객체로 바꿔주는 매핑 코드를 개발자 대신 짜주는 거예요. JPA는 자바 진영에서 그걸 이렇게 하자고 정해놓은 스펙이고, 하이버네이트는 그 스펙대로 실제로 동작하게 만든 구현체예요."
+      expect: [true, true, true]
+    - kind: partial
+      answer: "JPA는 표준 스펙이라 인터페이스 모음이고요, 하이버네이트는 그 JPA의 구현체 중에 제일 많이 쓰는 겁니다."
+      expect: [false, true, true]
+    - kind: wrong
+      answer: "ORM은 디비 커넥션을 관리해주는 거고요, JPA랑 하이버네이트는 서로 경쟁하는 다른 ORM 프레임워크예요. 스프링에서는 JPA를 주로 쓰고요."
+      expect: [false, false, false]
+
+- lesson: jpa-basics
+  question: q2
+  cases:
+    - kind: good
+      answer: "클래스 위에 엔티티 어노테이션 달고 어떤 필드가 피케이인지, 어떤 필드가 어떤 칼럼인지 어노테이션으로 표시해둬요. 그러면 하이버네이트가 그 메타데이터를 읽어서 클래스는 테이블로 필드는 칼럼으로 대응시켜서 DDL도 만들고 쿼리도 만들어줘요."
+      expect: [true, true]
+    - kind: partial
+      answer: "엔티티 어노테이션을 클래스에 붙이고 아이디 어노테이션으로 기본 키 지정하고 컬럼 어노테이션으로 필드마다 컬럼 이름 같은 걸 매핑해줍니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "테이블을 먼저 만들어두고 XML 매퍼 파일에 select 문이랑 리절트 맵을 적어서 클래스 필드랑 컬럼을 하나하나 연결해줘야 해요."
+      expect: [false, false]
+
+- lesson: jpa-basics
+  question: q3
+  cases:
+    - kind: good
+      answer: "구현 클래스를 제가 안 짜도 스프링 데이터가 런타임에 그 인터페이스의 구현체를 다이나믹 프록시로 생성해서 컨테이너에 등록해주거든요. 그리고 findByEmail 이런 건 메서드 이름을 파싱해서 쿼리로 바꿔줘요."
+      expect: [true, true]
+    - kind: partial
+      answer: "메서드 이름에 규칙이 있어서요. findByName이라고 지으면 그 이름을 해석해서 name으로 where 조건 거는 쿼리를 알아서 만들어줍니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "컴파일할 때 롬복처럼 어노테이션 프로세서가 구현 클래스 소스 코드를 생성해줘서 그래요. 빌드 폴더에 가보면 구현 클래스 파일이 있어요."
+      expect: [false, false]
+
+- lesson: jpa-basics
+  question: q4
+  cases:
+    - kind: good
+      answer: "SQL은 디비 테이블명 칼럼명으로 쓰는데 JPQL은 자바 쪽 클래스 이름이랑 그 속성 이름으로 써요. 그걸 하이버네이트가 매핑 정보 가지고 실제 테이블명 칼럼명이 들어간 진짜 SQL로 번역해서 날리는 거고요."
+      expect: [true, true]
+    - kind: partial
+      answer: "JPQL은 테이블을 대상으로 하는 게 아니라 엔티티 객체를 대상으로 하는 쿼리입니다. from 뒤에 엔티티 이름을 쓰고 조건에도 필드 이름을 씁니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "거의 같은데 JPQL은 JPA 전용 문법이라 조인이나 서브쿼리가 안 되고 단순 조회만 돼요. 복잡한 건 네이티브로 써야 하고요."
+      expect: [false, false]
+
+- lesson: jpa-persistence-context
+  question: q1
+  cases:
+    - kind: good
+      answer: "엔티티 매니저가 엔티티 객체들을 보관하면서 상태를 추적하는 일종의 메모리 저장소 같은 거예요. 스프링에서는 보통 트랜잭션 범위랑 같아서 트랜잭션 시작하면 만들어지고 커밋이나 롤백으로 끝나면 같이 종료돼요."
+      expect: [true, true]
+    - kind: partial
+      answer: "트랜잭션이랑 생명주기가 같습니다. 트랜잭션이 시작될 때 만들어지고 트랜잭션이 끝나면 닫힙니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "디비 커넥션을 미리 만들어서 모아두는 풀이에요. 애플리케이션이 뜰 때 한 번 생기고 서버 내려갈 때까지 모든 요청이 같이 써요."
+      expect: [false, false]
+
+- lesson: jpa-persistence-context
+  question: q2
+  cases:
+    - kind: good
+      answer: "처음 찾아온 엔티티를 영속성 컨텍스트가 아이디를 키로 해서 들고 있거든요. 그래서 같은 아이디로 또 찾으면 쿼리를 안 날리고 들고 있던 그 인스턴스를 그대로 줘요."
+      expect: [true, true]
+    - kind: wrong
+      answer: "디비가 같은 쿼리 결과를 쿼리 캐시에 넣어둬서 그래요. 하이버네이트는 두 번 다 셀렉트를 보내는데 로그에는 중복이라 한 번만 찍히는 거예요."
+      expect: [false, false]
+    - kind: wrong
+      answer: "1차 캐시 때문입니다."
+      expect: [false, false]
+
+- lesson: jpa-persistence-context
+  question: q3
+  cases:
+    - kind: good
+      answer: "퍼시스트한다고 그 줄에서 쿼리가 나가는 게 아니라 쌓아뒀다가 플러시 시점에 몰아서 나가요. 그리고 나가는 순서가 제가 호출한 순서가 아니고 인서트 먼저 다 나가고 그다음 업데이트, 마지막에 딜리트예요."
+      expect: [true, true]
+    - kind: partial
+      answer: "쓰기 지연 저장소에 쿼리를 모아뒀다가 트랜잭션 커밋하기 직전에 플러시되면서 한 번에 디비로 나갑니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "persist를 호출하는 그 줄에서 바로 인서트가 나가요. 그래서 코드에 적은 순서 그대로 쿼리가 실행돼요."
+      expect: [false, false]
+
+- lesson: jpa-persistence-context
+  question: q4
+  cases:
+    - kind: good
+      answer: "더티 체킹이요. 엔티티를 처음 로딩할 때 원본 상태를 복사해서 갖고 있다가 플러시 때 지금 값이랑 대조해봐요. 달라진 게 있으면 하이버네이트가 알아서 업데이트 쿼리를 생성해서 날려주는 거예요."
+      expect: [true, true]
+    - kind: partial
+      answer: "영속 상태인 엔티티는 값을 바꾸기만 하면 커밋할 때 JPA가 수정 쿼리를 자동으로 만들어서 보내주기 때문입니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "setter 안에 프록시가 걸려 있어서 setter를 호출하는 순간 바로 디비에 업데이트를 보내요. 그래서 세이브가 필요 없어요."
+      expect: [false, false]
+
+- lesson: jpa-persistence-context
+  question: q5
+  cases:
+    - kind: good
+      answer: "트랜잭션 끝나면서 영속성 컨텍스트도 같이 종료되니까 그 엔티티는 디태치드 상태, 그냥 일반 자바 객체가 돼요. 관리 대상이 아니니까 더티 체킹 대상도 아니라서 값을 바꿔도 수정 쿼리가 안 생겨요."
+      expect: [true, true]
+    - kind: partial
+      answer: "트랜잭션이 끝나면 영속성 컨텍스트가 종료되고 거기 있던 엔티티는 준영속 상태로 바뀝니다. 더 이상 영속성 컨텍스트가 관리하지 않는 객체입니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "트랜잭션 밖에서는 디비 커넥션이 읽기 전용이라 업데이트 쿼리가 나가긴 하는데 디비가 거부해서 그래요."
+      expect: [false, false]
+
+- lesson: association-owner
+  question: q1
+  cases:
+    - kind: good
+      answer: "디비는 FK 칼럼 하나만 있으면 멤버에서 팀으로든 팀에서 멤버로든 조인이 다 돼요. 근데 객체는 레퍼런스가 단방향이라 멤버가 팀을 들고 있다고 팀이 멤버를 아는 게 아니에요. 서로 왔다갔다 하려면 양쪽 클래스에 각각 필드를 하나씩 둬야 해요."
+      expect: [true, true]
+    - kind: partial
+      answer: "객체 참조는 방향이 있습니다. A가 B를 참조해도 B에서 A로는 못 가기 때문에 양방향으로 다니려면 참조 필드를 양쪽에 두 개 만들어야 합니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "외래 키는 숫자고 참조는 객체라는 타입 차이예요. 그리고 외래 키는 한쪽으로만 조인되니까 양방향으로 하려면 테이블 양쪽에 외래 키 컬럼을 하나씩 만들어야 해요."
+      expect: [false, false]
+
+- lesson: association-owner
+  question: q2
+  cases:
+    - kind: good
+      answer: "FK 칼럼이 실제로 있는 테이블에 매핑된 쪽 필드만 반영돼요. 그게 오너 쪽이고요. 맵드바이 걸린 리스트 쪽은 조회용이라 거기다 애드를 하든 리무브를 하든 FK 값은 안 변해요."
+      expect: [true, true]
+    - kind: partial
+      answer: "연관관계의 주인 쪽입니다. 외래 키 컬럼을 갖고 있는 테이블에 해당하는 엔티티의 필드가 주인이고 그 필드에 넣은 값만 디비에 들어갑니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "mappedBy를 적은 쪽이 주인이에요. 그래서 팀의 멤버 리스트에 add를 해야 디비에 반영되고 멤버 쪽 팀 필드는 읽기 전용이에요."
+      expect: [false, false]
+
+- lesson: association-owner
+  question: q3
+  cases:
+    - kind: good
+      answer: "디비는 문제없는데요, 그 트랜잭션 안에서 팀의 멤버 리스트를 보면 방금 넣은 멤버가 없어요. 리스트는 JPA가 안 채워주니까 자바 객체 상태랑 실제 디비 상태가 따로 놀게 돼요."
+      expect: [true]
+    - kind: wrong
+      answer: "주인만 바꾸면 외래 키가 디비에 저장이 안 돼요. 반대쪽 컬렉션에도 넣어줘야 그때 비로소 FK가 업데이트돼요."
+      expect: [false]
+    - kind: wrong
+      answer: "연관관계 편의 메서드를 안 써서 문제가 됩니다. 양방향이면 편의 메서드를 꼭 만들어야 합니다."
+      expect: [false]
+
+- lesson: association-owner
+  question: q4
+  cases:
+    - kind: good
+      answer: "일단 매니투원 한 방향만 걸어두고요, 나중에 일 쪽에서 다 쪽을 타고 가야 하는 조회가 실제로 필요해지면 그때 반대편을 추가해요. 원투매니만 단독으로 쓰는 건 FK가 자식 테이블에 있다 보니까 자식 인서트하고 나서 FK 넣어주는 업데이트 쿼리가 추가로 또 나가서 피해요."
+      expect: [true, true]
+    - kind: partial
+      answer: "기본은 다대일 단방향으로만 매핑하고, 반대 방향으로 객체 탐색이 꼭 필요해질 때만 양방향으로 바꿉니다. 처음부터 양방향으로 다 걸지는 않습니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "양방향은 항상 걸어두는 게 편해서 기본으로 쓰고요, 일대다 단방향은 조인 테이블이 무조건 생겨서 조회가 느려지니까 피해요."
+      expect: [false, false]
+
+- lesson: proxy-lazy-loading
+  question: q1
+  cases:
+    - kind: good
+      answer: "실제 팀 객체가 아니라 하이버네이트가 만든 대역 객체가 들어가 있어요. 얘는 FK로 알게 된 식별자 값만 갖고 있고 이름 같은 다른 필드는 아직 안 채워진 껍데기예요."
+      expect: [true, true]
+    - kind: partial
+      answer: "진짜 엔티티가 아니고 프록시 객체가 들어 있습니다. 실제 엔티티 자리를 대신 차지하고 있는 가짜입니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "지연 로딩이면 아직 안 가져왔으니까 필드에 null이 들어 있어요. 그러다 getter를 부르면 그때 값이 채워져요."
+      expect: [false, false]
+
+- lesson: proxy-lazy-loading
+  question: q2
+  cases:
+    - kind: good
+      answer: "프록시에서 실제 데이터, 예를 들어 getName 같은 걸 맨 처음 호출하는 순간에 딱 한 번 나가요. 그 뒤로는 이미 로딩됐으니까 쿼리 안 나가고요."
+      expect: [true]
+    - kind: wrong
+      answer: "프록시를 가진 부모 엔티티를 조회하는 그 시점에 연관 엔티티 셀렉트도 바로 이어서 같이 나가요."
+      expect: [false]
+    - kind: wrong
+      answer: "프록시가 초기화될 때 보냅니다."
+      expect: [false]
+
+- lesson: proxy-lazy-loading
+  question: q3
+  cases:
+    - kind: good
+      answer: "서비스 메서드가 리턴하면서 트랜잭션 끝나고 세션이 종료됐는데, 그다음에 아직 로딩 안 된 레이지 연관을 건드려서요. 프록시가 디비에 다녀와야 하는데 세션이 없으니까 터지는 거죠."
+      expect: [true]
+    - kind: wrong
+      answer: "연관된 데이터가 디비에 없어서요. 외래 키는 있는데 그 행이 삭제됐으면 프록시가 초기화하다가 못 찾아서 나는 예외예요."
+      expect: [false]
+    - kind: wrong
+      answer: "지연 로딩 때문에 나는 예외입니다. 페치 타입이 레이지면 발생합니다."
+      expect: [false]
+
+- lesson: proxy-lazy-loading
+  question: q4
+  cases:
+    - kind: good
+      answer: "세션이 아직 살아 있는 동안에, 그러니까 서비스 메서드 리턴하기 전에 바깥에서 필요한 연관 데이터를 다 로딩해놔야 해요. 저는 보통 서비스에서 응답용 DTO로 변환해서 그걸 컨트롤러에 넘겨요."
+      expect: [true, true]
+    - kind: partial
+      answer: "트랜잭션 범위 안에서 필요한 연관 엔티티를 미리 초기화해 둬야 합니다. 트랜잭션 끝난 다음에 건드리면 늦습니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "연관관계를 전부 EAGER로 바꾸면 돼요. 그러면 항상 같이 가져오니까 예외가 날 일이 없고 그게 제일 깔끔한 해결책이에요."
+      expect: [false, false]
+
+- lesson: jpa-n-plus-1
+  question: q1
+  cases:
+    - kind: good
+      answer: "리스트 한 번 조회했는데 결과가 백 건이면 그 백 건 각각에 대해서 연관 엔티티 셀렉트가 백 번 추가로 나가는 거예요. 원인은 연관 데이터를 조인이나 인 절로 한 방에 안 가져오고 로우 하나마다 개별 쿼리로 로딩해서 그래요."
+      expect: [true, true]
+    - kind: wrong
+      answer: "조인을 너무 많이 걸어서 쿼리 하나가 N배로 느려지는 문제예요. 테이블이 N개 조인되면 생겨요."
+      expect: [false, false]
+    - kind: wrong
+      answer: "지연 로딩 쓰면 생기는 JPA의 유명한 성능 문제입니다."
+      expect: [false, false]
+
+- lesson: jpa-n-plus-1
+  question: q2
+  cases:
+    - kind: good
+      answer: "이거는 로딩 타이밍만 조회 직후로 당겨지는 거라서요. 여전히 팀 하나당 멤버 셀렉트를 한 번씩 따로 날리는 건 똑같아서 총 쿼리 개수는 그대로예요."
+      expect: [true, true]
+    - kind: partial
+      answer: "JPQL로 조회하면 EAGER여도 일단 그 엔티티만 셀렉트하고, 그다음에 건마다 연관 엔티티 셀렉트가 따로따로 또 나갑니다. 그래서 쿼리 개수는 똑같이 N+1입니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "EAGER로 바꾸면 항상 조인으로 한 번에 가져오니까 N+1은 해결돼요. 다만 조인이 무거워서 안 쓰는 거지 해결이 안 되는 건 아니에요."
+      expect: [false, false]
+
+- lesson: jpa-n-plus-1
+  question: q3
+  cases:
+    - kind: good
+      answer: "JPQL에서 연관 엔티티를 같이 조인 걸어서 셀렉트 한 방에 본체랑 연관을 다 끌어오면 돼요. 그러면 추가 쿼리가 안 나가요."
+      expect: [true]
+    - kind: wrong
+      answer: "페치 타입을 LAZY에서 EAGER로 바꾸면 처음부터 같이 가져오니까 해결돼요."
+      expect: [false]
+    - kind: wrong
+      answer: "그건 fetch join 쓰면 됩니다."
+      expect: [false]
+
+- lesson: jpa-n-plus-1
+  question: q4
+  cases:
+    - kind: good
+      answer: "원투매니 쪽을 같이 가져오면서 페이징해야 하면 배치 사이즈를 걸어서 해결해요. 컬렉션을 조인 페치해버리면 로우가 뻥튀기돼서 리밋을 쿼리에 못 걸고 하이버네이트가 결과 전체를 애플리케이션으로 다 퍼올린 다음에 거기서 페이지를 잘라요. 경고 로그도 뜨고요."
+      expect: [true, true]
+    - kind: partial
+      answer: "default batch fetch size를 설정합니다. 그러면 부모 목록은 평범하게 페이징 쿼리로 가져오고 자식 컬렉션은 부모 아이디들을 IN으로 묶은 쿼리로 가져옵니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "컬렉션을 fetch join하고 Pageable을 넘기면 돼요. 하이버네이트가 limit을 알아서 SQL에 붙여주니까 그냥 쓰면 됩니다."
+      expect: [false, false]
+
+- lesson: osiv
+  question: q1
+  cases:
+    - kind: good
+      answer: "하이버네이트 세션이요. 리퀘스트가 들어오는 시점에 세션을 만들어서 뷰 렌더링이든 제이슨 응답이든 다 나갈 때까지 유지해요. 근데 트랜잭션까지 길어지는 건 아니고 그건 원래대로 트랜잭셔널 붙은 서비스 메서드 구간만이에요."
+      expect: [true, true]
+    - kind: partial
+      answer: "영속성 컨텍스트요. 요청 시작할 때 만들어서 응답이 완전히 나갈 때까지 안 닫고 유지합니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "트랜잭션을 요청 끝까지 열어둬요. 그래서 컨트롤러에서 엔티티를 고쳐도 응답 나갈 때 한꺼번에 커밋돼요."
+      expect: [false, false]
+
+- lesson: osiv
+  question: q2
+  cases:
+    - kind: good
+      answer: "서비스 메서드가 끝나서 트랜잭션은 닫혔는데도 컨트롤러나 뷰에서 레이지 걸린 연관을 건드리면 그때 쿼리가 나가면서 정상적으로 로딩이 돼요."
+      expect: [true]
+    - kind: wrong
+      answer: "컨트롤러에서도 트랜잭션이 유지되니까 엔티티 값을 바꾸면 더티 체킹으로 바로 업데이트가 나가고 커밋돼요."
+      expect: [false]
+    - kind: wrong
+      answer: "오픈 세션 인 뷰가 되는 거죠. 스프링 부트는 기본이 켜져 있어요."
+      expect: [false]
+
+- lesson: osiv
+  question: q3
+  cases:
+    - kind: good
+      answer: "디비 커넥션을 리퀘스트 끝날 때까지 반납을 안 해요. 서비스 끝나고 컨트롤러에서 외부 API 느리게 부르고 있어도 계속 물고 있는 거죠. 그러다 보니 히카리 풀이 금방 말라서 한 번에 받을 수 있는 트래픽이 확 줄어요."
+      expect: [true, true]
+    - kind: partial
+      answer: "트랜잭션이 끝나도 커넥션을 바로 돌려주지 않고 응답이 나갈 때까지 계속 점유합니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "지연 로딩을 못 쓰게 돼요. 켜 두면 컨트롤러에서 연관 엔티티를 읽을 때 예외가 나서 전부 DTO로 바꿔야 해요."
+      expect: [false, false]
+
+- lesson: osiv
+  question: q4
+  cases:
+    - kind: good
+      answer: "서비스 트랜잭션은 끝났어도 세션이 살아 있으니까 그 엔티티는 디태치드가 아니라 여전히 매니지드 상태예요. 그래서 바로 저장되진 않는데, 그 리퀘스트 안에서 뒤에 다른 트랜잭셔널 메서드가 불려서 커밋하면 그때 플러시에 묻어서 같이 업데이트가 나가버려요."
+      expect: [true, true]
+    - kind: partial
+      answer: "영속성 컨텍스트가 아직 열려 있기 때문에 컨트롤러로 넘어온 엔티티도 준영속이 아니라 계속 영속성 컨텍스트가 관리하는 상태입니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "컨트롤러는 트랜잭션 밖이니까 엔티티가 준영속이 돼서 뭘 바꿔도 절대 디비에 안 들어가요. OSIV랑은 상관없어요."
+      expect: [false, false]
+
+- lesson: osiv
+  question: q5
+  cases:
+    - kind: good
+      answer: "서비스 계층에서, 트랜잭셔널 걸린 메서드가 리턴하기 전에 다 끝내야 해요. 그리고 엔티티를 그대로 컨트롤러로 올리지 말고 화면에 쓸 필드만 뽑은 응답 객체로 변환해서 넘겨요."
+      expect: [true, true]
+    - kind: partial
+      answer: "트랜잭션이 살아 있는 서비스 메서드 안에서 필요한 연관을 전부 로딩해 둬야 합니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "끄면 지연 로딩을 아예 못 쓰니까 연관관계를 다 EAGER로 바꿔서 조회할 때 한 번에 끝내야 해요."
+      expect: [false, false]
+
+- lesson: cascade-orphan
+  question: q1
+  cases:
+    - kind: good
+      answer: "영속성 전이 옵션을 안 줬으면 부모만 인서트되고 자식은 리스트에 담겨 있어도 디비에 안 들어가요. 옵션을 주면 부모 세이브 한 번에 자식들 인서트까지 같이 따라 나가고요."
+      expect: [true, true]
+    - kind: partial
+      answer: "원투매니에 캐스케이드 타입 올을 걸어두면 부모 하나만 저장해도 리스트에 넣어둔 자식들이 같이 저장됩니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "연관관계로 묶여 있으니까 아무 설정 없이도 부모를 저장하면 JPA가 컬렉션을 보고 자식까지 자동으로 저장해줘요."
+      expect: [false, false]
+
+- lesson: cascade-orphan
+  question: q2
+  cases:
+    - kind: good
+      answer: "삭제 전이를 안 걸었으면 자식 로우가 부모 피케이를 참조하고 있으니까 FK 무결성 위반으로 딜리트가 에러 나요. 걸어놨으면 JPA가 자식들부터 딜리트하고 그다음에 부모를 딜리트해요."
+      expect: [true, true]
+    - kind: partial
+      answer: "캐스케이드 리무브가 걸려 있으면 부모를 지울 때 자식 엔티티를 먼저 다 삭제하고 그다음 부모를 삭제합니다. 자식 수만큼 딜리트가 나갑니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "설정이 없으면 부모만 지워지고 자식은 외래 키가 자동으로 null이 돼서 남아요. cascade를 걸어도 자식은 안 지워지고 orphanRemoval까지 켜야 지워져요."
+      expect: [false, false]
+
+- lesson: cascade-orphan
+  question: q3
+  cases:
+    - kind: good
+      answer: "고아 객체 제거 옵션이 켜져 있으면 리스트에서 리무브한 자식은 플러시 때 딜리트 쿼리가 나가서 로우가 사라져요. 그 옵션이 꺼져 있으면 리스트에서 빼봤자 쿼리도 안 나가고 디비는 그대로예요."
+      expect: [true, true]
+    - kind: partial
+      answer: "orphanRemoval을 true로 줬다면 부모 컬렉션에서 제거된 자식 엔티티는 고아로 보고 자동으로 삭제됩니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "컬렉션에서 빼면 옵션이랑 상관없이 자식의 외래 키가 null로 업데이트돼요. 행은 남고 부모랑 연결만 끊어져요."
+      expect: [false, false]
+
+- lesson: cascade-orphan
+  question: q4
+  cases:
+    - kind: good
+      answer: "자식이 그 부모 하나한테만 완전히 종속돼 있을 때요. 부모랑 같이 생기고 같이 없어지는, 다른 데서는 참조 안 하는 그런 관계일 때만 걸어요. 주문이랑 주문 항목 같은 거요."
+      expect: [true]
+    - kind: wrong
+      answer: "일대다 연관관계면 일단 다 걸어두는 게 편해요. 저장이랑 삭제를 한 번에 할 수 있으니까 연관관계가 있으면 기본으로 붙여요."
+      expect: [false]
+    - kind: wrong
+      answer: "원투매니에 캐스케이드 올이랑 오펀 리무벌 트루를 같이 주는 식으로 씁니다."
+      expect: [false]
+
+- lesson: jpa-bulk-update
+  question: q1
+  cases:
+    - kind: good
+      answer: "더티 체킹은 바뀐 객체 하나당 수정 쿼리가 하나씩 나가요. 천 개면 천 번이요. 벌크는 where로 대상을 잡아서 쿼리 딱 한 방으로 그 로우들을 전부 바꿔요."
+      expect: [true, true]
+    - kind: partial
+      answer: "벌크 연산은 여러 행을 대상으로 하는 수정 쿼리를 한 번만 날려서 조건에 해당하는 데이터를 전부 바꾸는 겁니다. 모디파잉이랑 쿼리 어노테이션으로 씁니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "둘 다 결국 쿼리는 똑같이 나가는데 벌크 연산은 JDBC 배치로 묶어서 네트워크만 아끼는 거예요. 변경 감지를 배치로 보내는 게 벌크 연산이에요."
+      expect: [false, false]
+
+- lesson: jpa-bulk-update
+  question: q2
+  cases:
+    - kind: good
+      answer: "벌크 쿼리는 영속성 컨텍스트를 건너뛰고 디비에 직접 꽂히거든요. 그래서 그전에 로딩해둔 객체는 메모리에 예전 상태로 그대로 있고, 파인드로 또 찾아도 디비 안 가고 그 예전 인스턴스가 나와요."
+      expect: [true, true]
+    - kind: partial
+      answer: "벌크 연산은 영속성 컨텍스트를 무시하고 데이터베이스에 바로 쿼리를 날리기 때문입니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "벌크 연산이 아직 커밋이 안 돼서 그래요. 트랜잭션 격리 수준 때문에 같은 트랜잭션에서도 커밋 전에는 바뀐 값을 못 읽어요."
+      expect: [false, false]
+
+- lesson: jpa-bulk-update
+  question: q3
+  cases:
+    - kind: good
+      answer: "벌크 쿼리 실행한 직후에 영속성 컨텍스트를 클리어해서 싹 날려요. 그러면 다음에 조회할 때 디비에서 새로 읽어와요."
+      expect: [true]
+    - kind: wrong
+      answer: "벌크 연산 뒤에 flush를 한 번 호출해주면 디비 값이 엔티티에 다시 반영돼서 맞춰져요."
+      expect: [false]
+    - kind: wrong
+      answer: "모디파잉 어노테이션을 붙이면 됩니다."
+      expect: [false]
+
+- lesson: jpa-bulk-update
+  question: q4
+  cases:
+    - kind: good
+      answer: "엔티티를 안 거치니까 낙관적 락용 버전 칼럼이 자동으로 안 올라가요. 그리고 수정 전에 불리는 라이프사이클 훅도 안 타서 수정 시각 같은 게 안 바뀌어요."
+      expect: [true]
+    - kind: wrong
+      answer: "트랜잭션이 빠져요. 벌크 연산은 트랜잭션 없이 바로 실행되기 때문에 롤백이 안 됩니다."
+      expect: [false]
+    - kind: wrong
+      answer: "영속성 컨텍스트 관련된 기능들이 빠집니다."
+      expect: [false]
+
+- lesson: id-generation
+  question: q1
+  cases:
+    - kind: good
+      answer: "아이덴티티는 오토 인크리먼트라서 로우를 실제로 넣어봐야 디비가 번호를 매겨줘요. 그래서 인서트가 나가야 아이디를 알 수 있고요. 시퀀스는 인서트 날리기 전에 넥스트 밸류부터 조회해서 번호를 먼저 확보해요."
+      expect: [true, true]
+    - kind: partial
+      answer: "아이덴티티 전략은 디비가 인서트 시점에 키를 생성하기 때문에 인서트 쿼리가 실행된 후에야 아이디 값을 알 수 있습니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "둘 다 persist할 때 애플리케이션에서 UUID처럼 직접 만들어서 넣어요. 차이는 숫자 증가 폭뿐이에요."
+      expect: [false, false]
+
+- lesson: id-generation
+  question: q2
+  cases:
+    - kind: good
+      answer: "채번하러 디비 왕복하는 횟수요. 시퀀스 한 번 호출할 때 번호를 뭉텅이로 확보해놓고 그 범위 안에서는 애플리케이션이 자체적으로 하나씩 꺼내 쓰거든요."
+      expect: [true, true]
+    - kind: partial
+      answer: "시퀀스 넥스트 밸류 호출 횟수를 줄여줍니다. 엔티티 하나 저장할 때마다 시퀀스를 조회하지 않아도 됩니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "디스크 공간을 아껴요. 아이디 컬럼에 할당되는 바이트 크기를 정하는 옵션이에요."
+      expect: [false, false]
+
+- lesson: id-generation
+  question: q3
+  cases:
+    - kind: good
+      answer: "시퀀스는 키를 사전에 확보하니까 인서트들을 쌓아놨다가 배치 인서트로 한꺼번에 쏠 수 있어요. 아이덴티티는 로우 넣을 때마다 생성된 키를 바로 받아와야 해서 하이버네이트가 배치를 꺼버리고 한 건씩 따로 날려요."
+      expect: [true, true]
+    - kind: partial
+      answer: "아이덴티티 전략은 인서트 하나 할 때마다 디비에서 생성된 키를 받아와야 하기 때문에 배치 인서트가 적용되지 않고 건건이 나갑니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "시퀀스는 디비 객체를 따로 호출해야 해서 IDENTITY보다 느려요. 그래서 대량으로 넣을 때는 IDENTITY가 배치로 묶여서 훨씬 빠릅니다."
+      expect: [false, false]
+
+- lesson: id-generation
+  question: q4
+  cases:
+    - kind: good
+      answer: "아니요 안 돌아와요. 시퀀스든 오토 인크리먼트든 트랜잭션 바깥에서 올라가는 값이라 롤백을 해도 이미 발급된 번호는 재사용이 안 돼요."
+      expect: [true]
+    - kind: wrong
+      answer: "네 돌아와요. 롤백하면 인서트가 취소되면서 시퀀스 값도 같이 되돌려져서 다음 저장이 그 번호를 다시 받아요."
+      expect: [false]
+    - kind: wrong
+      answer: "그건 디비 시퀀스 설정에 따라 다릅니다."
+      expect: [false]
+
+- lesson: inheritance-embedded
+  question: q1
+  cases:
+    - kind: good
+      answer: "세 가지요. 부모 자식 필드를 전부 테이블 하나에 몰아넣는 단일 테이블 전략, 부모 테이블 자식 테이블 따로 만들어서 피케이로 조인하는 조인 전략, 그리고 자식 클래스별로 부모 칼럼까지 포함한 테이블을 각자 만드는 방식이요."
+      expect: [true, true, true]
+    - kind: partial
+      answer: "싱글 테이블이랑 조인드가 있습니다. 싱글 테이블은 한 테이블에 다 넣고 구분 컬럼으로 나누는 거고 조인드는 부모 자식 테이블을 따로 두고 조인하는 겁니다."
+      expect: [true, true, false]
+    - kind: wrong
+      answer: "상속은 테이블로 못 옮겨요. 그래서 MappedSuperclass로 공통 필드만 물려주거나 Embedded로 풀어서 써야 해요."
+      expect: [false, false, false]
+
+- lesson: inheritance-embedded
+  question: q2
+  cases:
+    - kind: good
+      answer: "단일 테이블 전략이면 그냥 그 테이블 한 개만 셀렉트하면 끝이고, 조인 전략이면 부모 테이블에다 자식 테이블들을 조인 걸어서 가져와요. 클래스별 테이블은 자식 테이블들을 전부 유니온해서 읽어야 돼서 제일 무거워요."
+      expect: [true, true, true]
+    - kind: partial
+      answer: "싱글 테이블은 조인 없이 테이블 하나만 조회하면 되고, 조인드는 부모 테이블과 자식 테이블을 조인하는 쿼리가 나갑니다."
+      expect: [true, true, false]
+    - kind: wrong
+      answer: "어떤 전략이든 부모 타입으로 조회하면 부모 테이블만 읽고 자식 정보는 프록시로 뒀다가 나중에 지연 로딩해요. SQL은 다 똑같아요."
+      expect: [false, false, false]
+
+- lesson: inheritance-embedded
+  question: q3
+  cases:
+    - kind: good
+      answer: "시 구 우편번호처럼 같이 다니는 속성들을 클래스 하나로 뭉쳐서 하나의 값처럼 쓰는 거예요. 디비에는 별도 테이블이 안 생기고 그걸 가진 엔티티 테이블에 칼럼으로 쭉 펼쳐져서 들어가요."
+      expect: [true, true]
+    - kind: partial
+      answer: "연관된 필드 여러 개를 하나의 타입으로 묶어서 값처럼 다루는 객체입니다. 식별자가 없고 값으로만 비교합니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "엔티티에 포함되는 자식 엔티티예요. 자기 테이블이 따로 만들어지고 부모 테이블이랑 외래 키로 일대일 연결돼요."
+      expect: [false, false]
+
+- lesson: inheritance-embedded
+  question: q4
+  cases:
+    - kind: good
+      answer: "주소 인스턴스 하나를 회원 두 명이 같이 물고 있을 수 있잖아요. 그 상태에서 한 명 주소의 세터를 부르면 나머지 한 명 것도 덩달아 바뀌어버려요. 그래서 세터를 없애고 바꿀 땐 새로 만들어서 갈아끼우게 하는 거예요."
+      expect: [true]
+    - kind: wrong
+      answer: "불변이어야 하이버네이트가 변경 감지를 안 해도 돼서 성능이 좋아지기 때문이에요. 스냅샷 비교를 건너뛸 수 있거든요."
+      expect: [false]
+    - kind: wrong
+      answer: "값 객체는 DDD에서 원래 불변으로 만드는 게 원칙이라서 그렇습니다. 이퀄스 해시코드도 같이 구현하고요."
+      expect: [false]
+
+- lesson: dynamic-query
+  question: q1
+  cases:
+    - kind: good
+      answer: "이프문으로 문자열을 붙여나가다 보면 첫 조건이 빠졌을 때 웨어가 없는데 앤드부터 나온다든가 띄어쓰기 하나 빠진다든가 해서 문법이 쉽게 망가져요. 근데 그게 그냥 스트링이라 빌드는 멀쩡히 되고, 딱 그 파라미터 조합으로 돌려봐야 터져요."
+      expect: [true, true]
+    - kind: partial
+      answer: "조건이 있을 때 없을 때 경우마다 where를 붙일지 and를 붙일지 직접 분기해야 하고 공백 하나만 빠져도 쿼리 문법이 깨집니다. 조건이 늘수록 조합이 많아져서 관리가 안 됩니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "JPQL은 문자열로 만들면 쿼리 플랜 캐시를 못 타서 성능이 느려지는 게 문제예요. 그거 말고는 딱히 문제는 없어요."
+      expect: [false, false]
+
+- lesson: dynamic-query
+  question: q2
+  cases:
+    - kind: good
+      answer: "검색 조건 한 개당 스펙 객체를 한 개씩 만들어요. 이름 조건 스펙, 가격 조건 스펙 이런 식으로요. 그리고 값이 넘어온 것들만 체이닝으로 합쳐서 파인드올에 넘기면 그 메서드 한 개로 어떤 조합이든 다 커버돼요."
+      expect: [true, true]
+    - kind: partial
+      answer: "조건 하나하나를 각각 별도의 스펙으로 정의해 둡니다. 루트랑 크라이테리아 빌더 받아서 프레디킷을 돌려주는 람다로 만듭니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "메서드 이름에 조건을 And로 길게 이어 적으면 스프링 데이터가 null인 파라미터는 알아서 빼고 쿼리를 만들어줘요. 그게 Specification이에요."
+      expect: [false, false]
+
+- lesson: dynamic-query
+  question: q3
+  cases:
+    - kind: good
+      answer: "빌드할 때 엔티티마다 큐멤버 같은 큐타입이 생성되는데 그걸로 쿼리를 문자열이 아니라 자바 메서드 체이닝으로 짜요. 그래서 속성명을 잘못 치면 아예 빌드가 안 돼요."
+      expect: [true, true]
+    - kind: partial
+      answer: "엔티티 기반으로 생성된 Q 클래스를 이용해서 select from where를 자바 코드로 작성합니다. JPAQueryFactory로 시작합니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "Querydsl은 JPA를 안 거치고 SQL을 직접 XML에 쓰는 방식이라 복잡한 쿼리를 자유롭게 쓸 수 있다는 게 달라요."
+      expect: [false, false]
+
+- lesson: dynamic-query
+  question: q4
+  cases:
+    - kind: good
+      answer: "조건이 항상 똑같은 조회면 굳이 도구 안 쓰고 쿼리 메서드나 쿼리 어노테이션에 JPQL 적는 걸로 끝내요. 검색 필터처럼 있을 수도 없을 수도 있는 조건이 여러 개 엮이면 그때 쿼리디에스엘이나 스펙을 꺼내요."
+      expect: [true, true]
+    - kind: partial
+      answer: "검색 조건이 선택적으로 여러 개 조합되는 경우에는 Querydsl을 씁니다. 라이브러리 추가가 부담되면 스프링 데이터에 있는 Specification으로 합니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "스트링 빌더로 JPQL을 조건마다 이어 붙여서 만드는 게 제일 단순하고 좋아요. 다른 도구는 배우는 비용만 들어요."
+      expect: [false, false]

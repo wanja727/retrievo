@@ -31,14 +31,17 @@ import java.util.concurrent.Future;
  * <pre>./gradlew gradeEval -PcontentDir=../../dev-lessons/content/questions -Pmodels=claude-haiku-5-5,claude-sonnet-5-5</pre>
  *
  * 포인트 하나를 고친 뒤에는 그 질문만 다시 잰다: -Ponly=observer/q3 (답의 id가 이 글로 시작하는 것만)
+ * 단원을 골라 잰다: -Psets=jpa,db (oop, java, ds, os, network, db, spring, jpa, system, ops). 적지 않으면 모두 잰다
  *
  * 결과는 build/grading-eval/report.txt에도 남는다.
  * ANTHROPIC_API_KEY가 없으면 답 세트가 문제 파일과 맞는지만 확인하고 끝난다.
- * 모델을 부르면 돈이 든다. 답 100개쯤에 Haiku로 수십 원, Sonnet으로 몇백 원이다.
+ * 모델을 부르면 돈이 든다. 답 100개쯤에 Haiku로 수십 원, Sonnet으로 몇백 원이다. 모든 단원은 답이 1,600개쯤이다.
  */
 public final class GradingEval {
 
-    private static final List<String> SETS = List.of("grading-eval/oop.yaml");
+    /** 단원마다 답 세트 하나. 파일은 grading-eval/<이름>.yaml */
+    private static final List<String> SETS =
+            List.of("oop", "java", "ds", "os", "network", "db", "spring", "jpa", "system", "ops");
     private static final int THREADS = 4;
 
     /** 100만 토큰당 달러 (입력, 출력). 2026-11 기준 */
@@ -70,7 +73,16 @@ public final class GradingEval {
         }
         tee(Path.of("build", "grading-eval", "report.txt"));
         String only = args.length > 2 ? args[2] : "";
-        List<Item> items = load(Path.of(args[0])).stream().filter(i -> i.id().startsWith(only)).toList();
+        List<String> sets = args.length > 3 && !args[3].isBlank()
+                ? List.of(args[3].split(",")).stream().map(String::strip).toList()
+                : SETS;
+        for (String set : sets) {
+            if (!SETS.contains(set)) {
+                System.err.println("그런 답 세트가 없다: " + set + ". 있는 것: " + SETS);
+                System.exit(2);
+            }
+        }
+        List<Item> items = load(Path.of(args[0]), sets).stream().filter(i -> i.id().startsWith(only)).toList();
         long points = items.stream().mapToLong(i -> i.points().size()).sum();
         System.out.printf("답 %d개, 포인트 판정 %d개%n", items.size(), points);
 
@@ -116,13 +128,16 @@ public final class GradingEval {
     }
 
     /** 답 세트를 읽고 문제 파일의 포인트와 맞춘다. 개수가 다르면 멈춘다 */
-    static List<Item> load(Path contentDir) throws IOException {
+    static List<Item> load(Path contentDir, List<String> sets) throws IOException {
         YAMLMapper yaml = new YAMLMapper();
         Map<String, ContentFile> files = new HashMap<>();
         List<Item> items = new ArrayList<>();
-        for (String set : SETS) {
+        for (String set : sets) {
             List<EvalQuestion> questions;
-            try (InputStream in = GradingEval.class.getClassLoader().getResourceAsStream(set)) {
+            try (InputStream in = GradingEval.class.getClassLoader().getResourceAsStream("grading-eval/" + set + ".yaml")) {
+                if (in == null) {
+                    throw new IllegalStateException("답 세트 파일이 없다: grading-eval/" + set + ".yaml");
+                }
                 questions = yaml.readValue(in, new TypeReference<>() {
                 });
             }

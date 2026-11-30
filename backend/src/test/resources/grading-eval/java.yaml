@@ -1,0 +1,1007 @@
+# 채점 품질을 재는 답 세트 (자바 언어 단원). 쓰는 기준과 종류의 뜻은 oop.yaml의 머리말에 있다.
+# 2026-11-30에 모든 핵심 질문에 good, partial, wrong을 하나씩 적었다. 포인트가 1개인 질문은 partial 대신 wrong이 2개다.
+# 답을 쓰다가 알게 된 포인트의 약점은 notes.md에 있다.
+
+- lesson: java-execution
+  question: q1
+  cases:
+    - kind: good
+      answer: "음 먼저 자바 컴파일러가 자바 파일을 클래스 파일로 바꿔요. 그 안에 든 게 바이트코드고요. 그다음에 자바 가상 머신이 그 클래스 파일을 로딩해서 돌리는 거죠. 그래서 윈도우든 리눅스든 같은 클래스 파일을 쓸 수 있어요."
+      expect: [true, true]
+    - kind: partial
+      answer: "javac로 컴파일을 하면 점 class 파일이 나오는데 그게 바이트코드입니다. 기계어는 아니고 중간 단계 코드예요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "자바는 인터프리터 언어라서 컴파일 없이 소스 파일을 운영체제가 위에서부터 한 줄씩 읽으면서 바로 실행해요."
+      expect: [false, false]
+
+- lesson: java-execution
+  question: q2
+  cases:
+    - kind: good
+      answer: "JVM은 클래스 파일에 든 바이트코드를 실제로 돌려주는 가상 머신이고요, JRE는 그 JVM에다가 자바 기본 API들, 그러니까 java.util 같은 것들을 묶어 놓은 거예요. 돌리기만 할 거면 이거면 돼요. JDK는 JRE에 javac나 디버거 같은 개발용 툴까지 얹은 거라 개발하려면 이게 필요하죠."
+      expect: [true, true, true]
+    - kind: partial
+      answer: "JVM은 바이트코드를 실제로 돌려주는 가상 머신이에요. 나머지 두 개는 음 솔직히 맨날 헷갈려서 잘 구분을 못 하겠습니다."
+      expect: [true, false, false]
+    - kind: wrong
+      answer: "셋 다 자바 버전을 부르는 이름이에요. JVM이 제일 옛날 거고 JRE, JDK 순서로 최신 버전입니다."
+      expect: [false, false, false]
+
+- lesson: java-execution
+  question: q3
+  cases:
+    - kind: good
+      answer: "한꺼번에 다 올리는 게 아니고요, 코드가 돌다가 어떤 클래스가 진짜 필요해지는 그 시점에 올려요. 그때 클래스 로더라는 애가 클래스패스에 잡혀 있는 폴더나 jar를 뒤져서 해당 클래스 파일을 찾아서 메모리에 올립니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "레이지하게 읽어요. 그러니까 애플리케이션 뜰 때 다 로딩해 두는 게 아니라 new를 하거나 해서 그 클래스가 최초로 필요해질 때 그때 가서 읽습니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "main이 시작되기 전에 프로젝트에 있는 클래스를 전부 한 번에 메모리에 올려놓고 시작해요. 그래서 클래스가 많으면 기동이 느린 거예요."
+      expect: [false, false]
+
+- lesson: java-execution
+  question: q4
+  cases:
+    - kind: good
+      answer: "초반엔 좀 느린 게 맞아요. 인터프리터가 바이트코드 명령을 하나하나 읽어 가면서 돌리니까요. 근데 많이 호출되는 메서드는 JIT가 돌아가는 도중에 네이티브 코드로 컴파일해 놓고 그다음부터는 그걸 써서 점점 빨라집니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "핫스팟이라고 해서 계속 반복해서 불리는 부분은 JIT 컴파일러가 런타임에 네이티브 코드로 변환해 두거든요. 그래서 생각보다 안 느려요."
+      expect: [false, true]
+    - kind: wrong
+      answer: "안 느려요. javac가 컴파일할 때 이미 CPU가 바로 실행하는 기계어로 다 바꿔 놓기 때문에 C랑 속도가 똑같습니다."
+      expect: [false, false]
+
+- lesson: value-and-reference
+  question: q1
+  cases:
+    - kind: good
+      answer: "타입에 따라 달라요. int나 boolean 같은 프리미티브는 10이면 10 그 숫자가 변수에 그대로 있고요, 클래스 타입 변수는 인스턴스가 통째로 들어 있는 게 아니라 그 인스턴스가 어디 있는지 알려주는 주소값 같은 게 들어 있어요."
+      expect: [true, true]
+    - kind: partial
+      answer: "int 같은 원시 타입 변수는 숫자 값이 변수에 그대로 저장돼 있습니다. 예를 들어 int a는 3 이면 a 안에 3이 있는 거죠."
+      expect: [true, false]
+    - kind: wrong
+      answer: "변수에는 선언한 타입의 객체가 통째로 들어 있어요. 그래서 다른 변수에 대입하면 객체가 하나 더 복제돼서 서로 영향이 없어요."
+      expect: [false, false]
+
+- lesson: value-and-reference
+  question: q2
+  cases:
+    - kind: good
+      answer: "자바는 무조건 변수에 든 걸 카피해서 넘겨요. int면 숫자가 카피되고, 객체 타입이면 인스턴스가 새로 만들어지는 게 아니고 주소값만 카피돼요. 그래서 메서드 안에서 setter 부르면 원본이 바뀌는데 파라미터에 new 해서 넣는 건 밖에 영향이 없죠."
+      expect: [true, true]
+    - kind: partial
+      answer: "int 같은 걸 넘기면 그 숫자가 복사돼서 넘어갑니다. 그래서 메서드 안에서 그 파라미터에 다른 숫자를 넣어도 호출한 쪽 변수는 그대로예요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "객체를 넘기면 객체 전체가 딥카피돼서 넘어가요. 그래서 메서드 안에서 필드를 아무리 바꿔도 원본은 안전합니다."
+      expect: [false, false]
+
+- lesson: value-and-reference
+  question: q3
+  cases:
+    - kind: good
+      answer: "프리미티브끼리는 숫자가 똑같은지 보는 거고, 객체 타입 변수끼리는 두 변수가 메모리상 동일한 인스턴스를 보고 있는지를 따져요. 그래서 안에 든 데이터가 같은지 보려면 equals를 써야 합니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "객체에 쓰면 주소 비교예요. 두 변수가 완전히 동일한 인스턴스일 때만 true고요, 그래서 문자열 같은 건 equals로 비교하라고 하죠."
+      expect: [false, true]
+    - kind: wrong
+      answer: "두 개의 내용이 같은지를 비교해요. 객체면 필드를 하나씩 다 비교해서 전부 같으면 true가 나옵니다."
+      expect: [false, false]
+
+- lesson: value-and-reference
+  question: q4
+  cases:
+    - kind: good
+      answer: "null은 변수가 어떤 인스턴스하고도 연결이 안 돼 있다는 뜻이에요. 그 상태에서 user.getName 이렇게 호출을 하면 실제로 호출을 받을 대상이 없잖아요. 그래서 NPE가 터지는 거예요."
+      expect: [true, true]
+    - kind: partial
+      answer: "null은 레퍼런스 변수가 아직 아무 인스턴스하고도 연결돼 있지 않은 상태입니다. 왜 예외가 나는지는 음 정확히는 설명을 못 하겠어요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "null은 숫자 0이나 빈 문자열 같은 기본값이에요. NullPointerException은 메모리가 부족해서 포인터를 못 만들 때 나는 에러예요."
+      expect: [false, false]
+
+- lesson: wrapper-autoboxing
+  question: q1
+  cases:
+    - kind: good
+      answer: "리스트나 맵 꺾쇠 안에는 프리미티브를 못 쓰거든요. 클래스 타입만 되니까 숫자를 거기 담으려면 Integer가 필요해요. 그리고 Integer는 null이 될 수 있어서 아직 입력 안 됨 같은 상태를 표현할 수 있죠."
+      expect: [true, true]
+    - kind: partial
+      answer: "List에 int는 못 넣잖아요. 제네릭 타입 파라미터 자리에는 클래스만 올 수 있어서 숫자를 담으려고 Integer를 쓰는 겁니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "Integer가 int보다 더 큰 숫자를 담을 수 있어서요. int 범위를 넘어가는 값은 Integer로 선언해야 합니다."
+      expect: [false, false]
+
+- lesson: wrapper-autoboxing
+  question: q2
+  cases:
+    - kind: good
+      answer: "int가 필요한 곳에 Integer를 주거나 그 반대일 때 javac가 변환 코드를 알아서 끼워 넣어 줘요. int에서 Integer로 감싸지는 쪽을 오토박싱이라 하고 Integer에서 int 값을 빼내는 쪽을 언박싱이라고 합니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "int 변수에 Integer를 대입한다든가 해서 양쪽 타입이 안 맞을 때요. 그럴 때 개발자가 따로 안 써도 컴파일러가 알아서 변환해 줍니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "자동으로는 안 바뀌어요. 항상 괄호로 캐스팅을 직접 해 줘야 하고 안 하면 컴파일 에러가 납니다."
+      expect: [false, false]
+
+- lesson: wrapper-autoboxing
+  question: q3
+  cases:
+    - kind: good
+      answer: "Integer 두 개를 ==로 하면 숫자를 보는 게 아니라 동일한 인스턴스냐를 보거든요. 근데 마이너스 128에서 127 사이는 자바가 캐싱해 둔 인스턴스를 재사용해서 같다고 나오고, 1000 같은 건 매번 new 하듯이 따로 생성되니까 다르다고 나와요."
+      expect: [true, true, true]
+    - kind: partial
+      answer: "Integer는 객체라서 ==를 쓰면 주소 비교가 됩니다. 숫자가 같은지 보는 게 아니에요. 그래서 equals를 써야 해요."
+      expect: [true, false, false]
+    - kind: wrong
+      answer: "Integer끼리 비교하면 언박싱이 돼서 숫자로 비교되는데요, 오버플로가 나는 큰 숫자에서는 값이 깨져서 false가 나오는 거예요."
+      expect: [false, false, false]
+
+- lesson: wrapper-autoboxing
+  question: q4
+  cases:
+    - kind: good
+      answer: "그걸 int 변수에 담거나 더하기 같은 계산에 쓰려고 하면 그 순간에 NPE가 터져요. 안에서 숫자를 빼내야 하는데 뺄 대상이 없으니까요. 코드상으로는 점 찍은 데가 없어서 찾기가 좀 힘들죠."
+      expect: [true]
+    - kind: wrong
+      answer: "null이면 자동으로 0으로 바뀌어서 계산돼요. 그래서 에러는 안 나는데 결과가 0으로 나와서 버그 찾기가 어렵습니다."
+      expect: [false]
+    - kind: wrong
+      answer: "그건 Optional로 감싸면 돼요."
+      expect: [false]
+
+- lesson: string
+  question: q1
+  cases:
+    - kind: good
+      answer: "스트링 인스턴스는 생성되고 나면 안의 내용을 수정할 방법이 없다는 거예요. replace 같은 걸 해도 원본은 그대로죠. 그렇게 한 이유는 안 변하니까 여기저기서 한 인스턴스를 같이 참조해도 문제가 없어서고요, 예를 들면 멀티스레드에서 락 없이 같이 읽어도 되잖아요."
+      expect: [true, true]
+    - kind: partial
+      answer: "한번 생성된 문자열은 내용을 수정할 수 없다는 뜻입니다. concat이나 substring을 해도 원래 문자열은 그대로 있어요. 왜 그렇게 설계했는지는 잘 모르겠습니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "String 변수에 final이 붙어 있어서 한 번 대입하면 다른 문자열을 다시 대입할 수 없다는 뜻이에요. 메모리를 아끼려고 그랬어요."
+      expect: [false, false]
+
+- lesson: string
+  question: q2
+  cases:
+    - kind: good
+      answer: "스트링 풀이요. 코드에 따옴표로 쓴 문자열은 거기 들어가는데, 똑같은 글자면 중복으로 안 만들고 딱 한 개만 둬요. 그래서 hello를 세 군데에 써도 세 변수가 전부 동일한 인스턴스를 참조합니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "스트링 컨스턴트 풀이라는 데 들어갑니다. 힙 안에 있는 특별한 영역이라고 알고 있어요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "지역 변수니까 스택에 문자열 글자가 그대로 저장돼요. 메서드가 끝나면 같이 없어집니다."
+      expect: [false, false]
+
+- lesson: string
+  question: q3
+  cases:
+    - kind: good
+      answer: "==는 내용을 보는 게 아니고 동일한 인스턴스인지 주소를 보는 거라서요. 런타임에 생긴 문자열, 예를 들어 파라미터로 받은 값 같은 건 풀에 있는 애가 아니고 따로 생성된 인스턴스라서 내용이 똑같아도 다르다고 나와요."
+      expect: [true, true]
+    - kind: partial
+      answer: "==는 주소 비교거든요. 문자열 내용이 같은지를 보는 게 아니라 두 변수가 동일한 인스턴스인지를 보는 거라서 equals를 써야 합니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "대소문자가 다르거나 앞뒤에 공백이 있을 때 틀려요. 그럴 땐 trim 하고 equalsIgnoreCase를 쓰면 됩니다."
+      expect: [false, false]
+
+- lesson: string
+  question: q4
+  cases:
+    - kind: good
+      answer: "for문 돌면서 플러스 이퀄로 계속 붙이는 거요. 스트링은 못 고치니까 매 바퀴마다 여태 쌓인 내용을 통째로 카피해서 새 스트링을 또 만들거든요. 그럴 땐 스트링빌더에 append 하는 게 맞아요."
+      expect: [true, true]
+    - kind: partial
+      answer: "문자열을 여러 번 반복해서 붙여야 할 때는 스트링빌더를 써야 한다고 배웠습니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "null이 섞이면 예외가 나니까 붙이기 전에 항상 null 체크를 해야 해요. 그리고 플러스보다 concat이 안전해요."
+      expect: [false, false]
+
+- lesson: static-initialization
+  question: q1
+  cases:
+    - kind: good
+      answer: "스태틱 멤버는 인스턴스 소속이 아니라 클래스 자체 소속이에요. 그래서 new를 백 번 해도 그 변수는 딱 한 개고 다 같이 공유하죠. 그러다 보니 new 안 하고 Math.max처럼 클래스명에 점 찍어서 바로 쓸 수 있고요."
+      expect: [true, true]
+    - kind: partial
+      answer: "new로 인스턴스를 안 만들어도 클래스명 점 메서드명으로 바로 호출할 수 있어요. 유틸 클래스 만들 때 그래서 많이 씁니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "static이 붙으면 값을 바꿀 수 없는 상수가 돼요. 안 붙은 건 값을 바꿀 수 있는 일반 변수고요."
+      expect: [false, false]
+
+- lesson: static-initialization
+  question: q2
+  cases:
+    - kind: good
+      answer: "그 클래스를 최초로 사용하게 되는 시점에 딱 한 번 돌아요. 예를 들면 처음으로 new를 하거나 그 클래스의 스태틱 메서드를 처음 호출할 때요. 그 뒤로는 다시 안 돕니다."
+      expect: [true]
+    - kind: wrong
+      answer: "객체를 new로 만들 때마다 생성자보다 먼저 매번 실행돼요."
+      expect: [false]
+    - kind: wrong
+      answer: "스태틱 이니셜라이저라고 부르는 건데요, JVM이 알아서 실행해 주는 거라 개발자가 호출할 필요는 없어요."
+      expect: [false]
+
+- lesson: static-initialization
+  question: q3
+  cases:
+    - kind: good
+      answer: "상위 클래스 쪽이 다 끝나야 하위 클래스 쪽이 돌아요. 그리고 한 클래스 안에서 보면 멤버 변수에 선언하면서 넣은 값이 먼저 세팅되고 그다음에 생성자 안의 코드가 실행됩니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "super 생성자가 제일 먼저 불리니까 상위 클래스부터 초기화가 다 되고 그다음에 하위 클래스가 초기화돼요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "new 한 클래스가 자식이니까 자식 생성자가 먼저 다 실행되고 나서 마지막에 부모 생성자가 실행돼요."
+      expect: [false, false]
+
+- lesson: equals-hashcode
+  question: q1
+  cases:
+    - kind: good
+      answer: "equals를 오버라이드해야죠. 그 안에서 이메일이면 이메일, 아이디면 아이디 이렇게 어떤 값들이 일치하면 동일하다고 칠 건지를 직접 써 주는 거예요. 안 하면 Object 거라 그냥 주소 비교예요."
+      expect: [true]
+    - kind: wrong
+      answer: "그냥 equals를 호출해서 비교하면 돼요. ==는 주소를 보지만 equals는 원래 필드 값을 비교해 주니까 따로 할 건 없습니다."
+      expect: [false]
+    - kind: wrong
+      answer: "Comparable 쓰면 됩니다."
+      expect: [false]
+
+- lesson: equals-hashcode
+  question: q2
+  cases:
+    - kind: good
+      answer: "해시셋은 일단 해시값으로 버킷을 찾아가서 해시값이 일치하는 애들하고만 equals 비교를 하거든요. 근데 hashCode는 오버라이드를 안 했으니까 내용이 똑같은 회원 둘인데도 해시값이 제각각으로 나온 거죠. 그래서 비교 자체를 안 해 본 거예요."
+      expect: [true, true]
+    - kind: partial
+      answer: "hashCode를 같이 오버라이드 안 해서요. Object의 기본 hashCode는 인스턴스마다 다르게 나와서 이메일이 똑같은 회원 두 명도 해시값이 서로 다릅니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "HashSet은 내부적으로 ==로 비교하기 때문이에요. equals를 재정의해도 HashSet은 안 쓰니까 TreeSet을 써야 합니다."
+      expect: [false, false]
+
+- lesson: equals-hashcode
+  question: q3
+  cases:
+    - kind: good
+      answer: "equals로 true 나오는 애들끼리는 해시값도 무조건 똑같이 나와야 돼요. 그러려면 equals 안에서 따졌던 그 멤버들, 예를 들어 이메일만 봤으면 이메일만 가지고 Objects.hash 돌리면 됩니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "equals 결과가 true인 두 인스턴스는 반드시 동일한 해시값이 나오도록 만들어야 합니다. 그게 규약이에요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "객체마다 절대 안 겹치게 고유한 숫자가 나오게 해야 해요. 그래서 UUID나 랜덤 값을 써서 만드는 게 제일 좋아요."
+      expect: [false, false]
+
+- lesson: equals-hashcode
+  question: q4
+  cases:
+    - kind: good
+      answer: "아니요 그건 아니에요. equals가 true면 해시가 일치해야 한다는 것만 있고 반대쪽은 강제가 아니거든요. 서로 다른 객체인데 해시값이 우연히 겹치는 건 허용돼요. 많이 겹치면 느려지긴 하지만요."
+      expect: [true]
+    - kind: wrong
+      answer: "네 같아야 합니다. 해시코드가 같은데 equals가 다르면 HashMap이 엉뚱한 값을 돌려주게 돼요."
+      expect: [false]
+    - kind: wrong
+      answer: "음 그건 equals hashCode 규약에 나와 있는 내용이에요. 규약대로 구현하면 됩니다."
+      expect: [false]
+
+- lesson: equals-hashcode
+  question: q5
+  cases:
+    - kind: good
+      answer: "아뇨 못 찾는 경우가 있어요. 맵에 put 하고 나서 키 객체의 값, 그러니까 해시 계산에 들어가는 멤버를 수정해 버리면요. 해시값이 달라져서 엉뚱한 버킷을 뒤지게 되니까 get 하면 null 나와요."
+      expect: [true]
+    - kind: wrong
+      answer: "네 둘 다 제대로 재정의했으면 항상 찾을 수 있습니다. 그게 재정의하는 이유니까요."
+      expect: [false]
+    - kind: wrong
+      answer: "아니요. 해시 충돌이 나면 나중에 넣은 게 앞에 넣은 걸 덮어써서 못 찾을 수 있어요."
+      expect: [false]
+
+- lesson: inheritance-polymorphism
+  question: q1
+  cases:
+    - kind: good
+      answer: "그 변수로는 상위 클래스에 정의돼 있는 기능까지만 호출이 돼요. 실제로는 하위 클래스 인스턴스여도 하위 클래스에서 추가한 건 안 보여서, 쓰려면 다운캐스팅을 해야 합니다."
+      expect: [true]
+    - kind: wrong
+      answer: "여러 하위 타입을 상위 타입 하나로 묶어서 다룰 수 있어요. 예를 들어 Animal 리스트에 Dog랑 Cat을 다 담아 놓고 반복문에서 한 번에 처리할 수 있죠."
+      expect: [false]
+    - kind: wrong
+      answer: "실제 객체가 자식이니까 자식 클래스에 있는 메서드도 전부 그대로 호출할 수 있어요."
+      expect: [false]
+    - kind: wrong
+      answer: "업캐스팅이라고 하고요, 다형성을 쓸 수 있게 됩니다."
+      expect: [false]
+
+- lesson: inheritance-polymorphism
+  question: q2
+  cases:
+    - kind: good
+      answer: "선언을 뭘로 했는지는 상관없고 new로 실제 생성한 인스턴스의 클래스 쪽 구현이 돌아요. 런타임에 JVM이 진짜 클래스가 뭔지 보고 고르는 거라서요."
+      expect: [true]
+    - kind: wrong
+      answer: "변수를 선언한 타입 쪽 메서드가 실행돼요. 부모 타입으로 선언했으면 부모 메서드가 불립니다."
+      expect: [false]
+    - kind: wrong
+      answer: "그건 Override 어노테이션을 붙이면 됩니다."
+      expect: [false]
+
+- lesson: inheritance-polymorphism
+  question: q3
+  cases:
+    - kind: good
+      answer: "오버로딩은 한 클래스에 메서드명은 똑같은데 파라미터 타입이나 개수를 달리해서 별개의 메서드를 여러 개 만드는 거고, 그중 뭘 호출할지는 컴파일 타임에 결정이 끝나요. 오버라이딩은 반대로 런타임에 진짜 인스턴스가 어느 클래스냐를 보고 결정됩니다."
+      expect: [true, true, true]
+    - kind: partial
+      answer: "오버로딩은 메서드명은 똑같고 파라미터 개수나 타입만 다르게 해서 별개의 메서드를 여러 개 만드는 거고요, 오버라이딩은 상위 클래스에 있는 메서드를 하위 클래스에서 다시 구현하는 겁니다."
+      expect: [true, false, false]
+    - kind: wrong
+      answer: "오버로딩은 부모 메서드를 자식이 덮어쓰는 거고 오버라이딩은 메서드에 데이터를 너무 많이 넘겨서 과부하가 걸리는 거예요."
+      expect: [false, false, false]
+
+- lesson: inheritance-polymorphism
+  question: q4
+  cases:
+    - kind: good
+      answer: "인터페이스는 implements를 몇 개든 할 수 있는데 추상 클래스는 extends가 딱 한 개만 돼요. 대신 추상 클래스는 멤버 변수랑 이미 구현된 메서드를 내려줄 수 있고 인터페이스는 인스턴스 변수를 못 둬요. 그래서 그냥 동일한 타입으로 취급만 하면 될 땐 인터페이스, 하위 클래스들이 공통 변수랑 로직을 공유해야 될 땐 추상 클래스를 씁니다."
+      expect: [true, true, true]
+    - kind: partial
+      answer: "제일 큰 차이는 다중 구현이죠. 인터페이스는 implements를 여러 개 할 수 있는데 추상 클래스는 extends가 한 개밖에 안 됩니다."
+      expect: [true, false, false]
+    - kind: wrong
+      answer: "둘은 문법만 다르고 같은 거예요. 인터페이스가 옛날 방식이고 추상 클래스가 최신 방식이라 요즘은 추상 클래스만 써요."
+      expect: [false, false, false]
+
+- lesson: enum
+  question: q1
+  cases:
+    - kind: good
+      answer: "파라미터를 enum 타입으로 받으면 거기 선언된 애들 외에는 아예 못 넘겨요. 이상한 걸 넘기면 빌드 단계에서 바로 에러가 나니까 런타임까지 안 가도 실수를 알 수 있죠."
+      expect: [true]
+    - kind: wrong
+      answer: "enum은 상수라서 값이 절대 안 바뀌는데 int 상수는 실행 중에 누가 바꿀 수 있어서요. 그리고 메모리도 덜 써요."
+      expect: [false]
+    - kind: wrong
+      answer: "enum이 더 객체지향적이고 가독성이 좋아서요. 이펙티브 자바에서도 그렇게 하라고 권장합니다."
+      expect: [false]
+
+- lesson: enum
+  question: q2
+  cases:
+    - kind: good
+      answer: "각각이 그 enum 클래스의 인스턴스예요. 그리고 값 하나당 인스턴스가 한 개씩만 존재해요. 밖에서 new를 못 하니까 추가로 생길 일이 없습니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "하나하나가 그 enum 클래스의 인스턴스입니다. 그래서 클래스처럼 멤버 변수나 메서드를 가질 수 있어요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "내부적으로는 0, 1, 2 이런 int 숫자예요. 컴파일하면 전부 정수로 바뀝니다."
+      expect: [false, false]
+
+- lesson: enum
+  question: q3
+  cases:
+    - kind: good
+      answer: "enum도 결국 클래스니까 멤버 변수랑 생성자를 만들 수 있어요. VIP 괄호 열고 10 이런 식으로 값 이름 옆에 인자를 적어 주면 값마다 다른 숫자를 갖게 되죠. 로직은 그 숫자를 가지고 계산하는 메서드를 enum 안에 만들어 두면 돼요."
+      expect: [true, true]
+    - kind: partial
+      answer: "enum에 멤버 변수하고 생성자를 선언해 놓고요, GOLD 괄호 5 이렇게 값을 정의하는 자리에서 생성자 인자를 넣어 주면 각각 다른 데이터를 들고 있게 됩니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "enum에는 데이터를 못 넣으니까 서비스에서 switch문으로 값마다 분기해서 처리해요."
+      expect: [false, false]
+
+- lesson: enum
+  question: q4
+  cases:
+    - kind: good
+      answer: "name이요. ordinal은 그냥 몇 번째로 적혀 있냐는 숫자라서 중간에 하나 추가하거나 자리를 옮기면 숫자가 밀려요. 그러면 DB에 이미 2로 들어가 있던 게 전혀 엉뚱한 값으로 해석되는데 에러도 안 나서 모르고 지나가요."
+      expect: [true, true, true]
+    - kind: partial
+      answer: "name을 써야 합니다. 문자열로 들어가니까 DB를 직접 조회했을 때 무슨 값인지 사람이 읽기도 좋아요."
+      expect: [true, false, false]
+    - kind: wrong
+      answer: "ordinal을 써야 해요. 숫자라서 용량도 작고 인덱스도 빨라요. name은 문자열이라 오타가 날 수 있어서 위험합니다."
+      expect: [false, false, false]
+
+- lesson: immutable-object
+  question: q1
+  cases:
+    - kind: good
+      answer: "한번 생성하고 나면 안에 든 값을 수정할 수 없는 객체예요. 쓰는 이유는 음 다른 메서드에 넘겨도 걔가 몰래 고칠 걱정이 없고 여러 군데서 공유해도 문제가 안 생기니까요."
+      expect: [true, true]
+    - kind: partial
+      answer: "생성된 이후로는 내부 값이 절대 변하지 않는 객체를 말합니다. String이 대표적이에요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "싱글톤처럼 애플리케이션에 딱 하나만 만들어지는 객체예요. 메모리를 아끼려고 씁니다."
+      expect: [false, false]
+
+- lesson: immutable-object
+  question: q2
+  cases:
+    - kind: good
+      answer: "안 돼요. final이 해 주는 건 그 변수에 딴 걸 새로 못 넣게 하는 거 그게 전부예요. 그 변수가 참조하는 인스턴스 안쪽 값이 수정되는 건 못 막아요."
+      expect: [true, true]
+    - kind: wrong
+      answer: "네 final을 붙이면 그 객체는 더 이상 수정할 수 없으니까 불변이 됩니다."
+      expect: [false, false]
+    - kind: wrong
+      answer: "final은 상속을 못 하게 막는 키워드라서 불변이랑은 아무 상관이 없어요."
+      expect: [false, false]
+
+- lesson: immutable-object
+  question: q3
+  cases:
+    - kind: good
+      answer: "생성자로 들어온 걸 그대로 저장하지 말고 카피본을 떠서 저장해요. 그리고 getter에서도 원본을 그냥 주면 밖에서 add 해 버릴 수 있으니까 수정이 안 되는 뷰나 카피본으로 돌려줍니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "생성자에서 파라미터로 들어온 리스트를 그대로 필드에 넣지 않고 new ArrayList로 새로 떠서 넣습니다. 그러면 넘겨준 쪽에서 원본을 건드려도 영향이 없어요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "필드에 final을 붙이면 돼요. 그러면 리스트에 add도 못 하게 됩니다."
+      expect: [false, false]
+
+- lesson: immutable-object
+  question: q4
+  cases:
+    - kind: good
+      answer: "생성자랑 값 읽는 접근자 메서드, 그리고 toString을 자동으로 만들어 줘요. 근데 컴포넌트가 List처럼 수정 가능한 타입이면 그걸 카피해서 보관해 주지는 않아서 그건 개발자가 직접 써 줘야 돼요."
+      expect: [true, true]
+    - kind: partial
+      answer: "보일러플레이트를 없애 주죠. 생성자, 접근자 메서드, toString 이런 걸 한 줄 선언으로 다 생성해 줍니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "record는 DB 테이블의 행 하나를 자동으로 매핑해 주는 거예요. 대신 쿼리는 직접 써야 합니다."
+      expect: [false, false]
+
+- lesson: exception
+  question: q1
+  cases:
+    - kind: good
+      answer: "체크드는 try catch로 처리하거나 메서드 시그니처에 던진다고 적어 주지 않으면 빌드가 안 되고요, 언체크드는 그런 걸 안 해도 돼요. 구분은 런타임 익셉션을 상속한 애들이 언체크드고 나머지 익셉션 계열은 다 체크드예요."
+      expect: [true, true]
+    - kind: partial
+      answer: "체크드 익셉션은 처리를 안 하거나 메서드에 던진다고 명시를 안 하면 컴파일 에러가 나요. 언체크드는 컴파일러가 그런 걸 요구하지 않습니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "체크 예외는 컴파일할 때 발생하는 예외고 언체크 예외는 실행 중에 발생하는 예외예요."
+      expect: [false, false]
+
+- lesson: exception
+  question: q2
+  cases:
+    - kind: good
+      answer: "throw 된 데서 바로 중단되고요, 콜스택을 타고 위로 올라가면서 그 타입을 처리해 주는 catch 블록이 나올 때까지 찾아요. 찾으면 거기서부터 다시 진행되고, throw 아래에 있던 코드들은 그냥 건너뛰어져요."
+      expect: [true, true]
+    - kind: wrong
+      answer: "예외가 나면 로그를 찍고 그다음 줄부터 계속 실행돼요. 메서드는 끝까지 다 돕니다."
+      expect: [false, false]
+    - kind: wrong
+      answer: "스프링이면 ControllerAdvice로 가요."
+      expect: [false, false]
+
+- lesson: exception
+  question: q3
+  cases:
+    - kind: good
+      answer: "try 옆 소괄호에 열어 둔 리소스를 알아서 close 해 줘요. 중간에 익셉션이 터지든 그냥 리턴으로 나가든 어떤 식으로 블록이 끝나도 무조건 정리해 줍니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "try 옆 소괄호에 커넥션이나 스트림을 열어 두면 close를 직접 안 써도 대신 호출해 주는 문법입니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "예외가 나면 자동으로 몇 번 더 재시도해 주는 문법이에요. 네트워크 자원 쓸 때 유용해요."
+      expect: [false, false]
+
+- lesson: exception
+  question: q4
+  cases:
+    - kind: good
+      answer: "그 메서드를 부른 쪽에서는 에러가 났다는 걸 알 길이 없어요. 그냥 잘 끝난 줄 알고 뒤에 로직을 쭉 진행해 버리죠. 결제가 안 됐는데 주문 완료 처리되는 그런 사고가 납니다."
+      expect: [true]
+    - kind: wrong
+      answer: "예외가 처리되지 않은 채로 남아 있어서 메모리 누수가 생기고 결국 서버가 죽어요."
+      expect: [false]
+    - kind: wrong
+      answer: "그건 안티패턴이에요. 예외 삼키기라고 부릅니다."
+      expect: [false]
+
+- lesson: generics
+  question: q1
+  cases:
+    - kind: good
+      answer: "엉뚱한 타입을 집어넣는 걸 빌드할 때 걸러 줘요. 옛날처럼 그냥 List에 아무거나 담으면 넣을 땐 조용하다가 나중에 get 해서 캐스팅하는 시점에 런타임에 클래스 캐스트 익셉션으로 터지거든요."
+      expect: [true, true]
+    - kind: partial
+      answer: "스트링 리스트에 숫자를 add 하려고 하면 IDE에서 바로 빨간 줄이 뜨잖아요. 그렇게 타입이 틀린 걸 넣는 걸 빌드 시점에 걸러 주는 겁니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "제네릭을 쓰면 형변환이 없어져서 실행 속도가 빨라져요. 성능 문제를 해결하려고 나온 거예요."
+      expect: [false, false]
+
+- lesson: generics
+  question: q2
+  cases:
+    - kind: good
+      answer: "런타임에는 없어져요. 꺾쇠 타입은 컴파일러가 체크하는 용도로만 쓰고 체크가 끝나면 날려 버려요. 그래서 돌아갈 때는 그냥 다 똑같은 List입니다."
+      expect: [true]
+    - kind: wrong
+      answer: "실행 중에도 그대로 남아 있어서 JVM이 원소를 넣을 때마다 타입이 맞는지 검사해요."
+      expect: [false]
+    - kind: wrong
+      answer: "컴파일러가 처리해 주는 부분이라 개발자가 신경 쓸 일은 없어요. 제네릭 타입 파라미터라고 부릅니다."
+      expect: [false]
+
+- lesson: generics
+  question: q3
+  cases:
+    - kind: good
+      answer: "그게 되면 Number 리스트 변수를 통해서 3.14 같은 Double을 add 할 수 있게 되잖아요. 근데 실제로는 Integer만 있어야 되는 리스트니까 거기에 소수가 섞여 버리는 거죠. 그래서 컴파일러가 대입 자체를 막아요."
+      expect: [true]
+    - kind: wrong
+      answer: "Integer가 Number를 상속한 게 아니라서요. 둘은 서로 관계없는 타입이라 안 됩니다."
+      expect: [false]
+    - kind: wrong
+      answer: "제네릭은 무공변이라서 그래요."
+      expect: [false]
+
+- lesson: generics
+  question: q4
+  cases:
+    - kind: good
+      answer: "파라미터로 받은 리스트에서 읽어 오기만 할 거면 extends 쪽을 쓰고, 반대로 거기다 add만 할 거면 super 쪽을 써요."
+      expect: [true, true]
+    - kind: partial
+      answer: "extends 와일드카드는 메서드가 그 리스트에서 원소를 읽어 가기만 할 때 씁니다. Number의 extends로 받으면 Integer 리스트든 Double 리스트든 다 받을 수 있어요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "extends는 리스트에 값을 추가할 때 쓰고 super는 값을 읽어 올 때 써요."
+      expect: [false, false]
+
+- lesson: lambda
+  question: q1
+  cases:
+    - kind: good
+      answer: "람다는 함수형 인터페이스 구현체를 간단하게 적는 방법이에요. 익명 클래스처럼 길게 안 쓰고 파라미터 화살표 바디만 적으면 되죠. 그리고 함수형 인터페이스는 구현해야 할 메서드가 딱 한 개만 있는 인터페이스고요."
+      expect: [true, true]
+    - kind: partial
+      answer: "람다는 이름 없는 함수고요, 함수형 인터페이스는 abstract 메서드가 한 개만 있는 인터페이스입니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "람다는 스트림에서만 쓰는 반복문 문법이고 함수형 인터페이스는 static 메서드만 모아 둔 인터페이스예요."
+      expect: [false, false]
+
+- lesson: lambda
+  question: q2
+  cases:
+    - kind: good
+      answer: "람다를 적은 그 줄에서 도는 게 아니에요. 넘겨받은 쪽에서 그 인터페이스의 메서드를 호출할 때 비로소 람다 안의 코드가 돌아요. 그래서 호출을 안 하면 영영 안 돌 수도 있죠."
+      expect: [true]
+    - kind: wrong
+      answer: "람다를 인자로 넘기는 그 줄에서 바로 실행되고 그 결과값이 메서드에 전달돼요."
+      expect: [false]
+    - kind: wrong
+      answer: "콜백으로 써요. 함수형 프로그래밍 방식이에요."
+      expect: [false]
+
+- lesson: lambda
+  question: q3
+  cases:
+    - kind: good
+      answer: "메서드 안에 선언한 로컬 변수는 처음 값을 넣고 나서 다시는 값이 안 변하는 것만 람다에서 참조할 수 있어요. 중간에 값을 또 넣는 코드가 있으면 람다에서 못 씁니다."
+      expect: [true]
+    - kind: wrong
+      answer: "바깥 변수는 람다 안에서 아예 쓸 수 없어요. 필요하면 전부 파라미터로 넘겨야 합니다."
+      expect: [false]
+    - kind: wrong
+      answer: "변수 캡처링 규칙이 적용돼요. 클로저랑 비슷한 개념입니다."
+      expect: [false]
+
+- lesson: lambda
+  question: q4
+  cases:
+    - kind: good
+      answer: "람다가 하는 일이 기존에 정의된 메서드 하나 호출하는 게 전부일 때 그걸 더 줄여서 적는 문법이에요. 화살표랑 파라미터를 다 생략하는 거죠."
+      expect: [true]
+    - kind: wrong
+      answer: "메서드를 호출한 결과값을 변수에 저장해 뒀다가 다시 호출하지 않고 재사용하는 거예요."
+      expect: [false]
+    - kind: wrong
+      answer: "자바 8에 추가된 함수형 프로그래밍 기능 중 하나입니다."
+      expect: [false]
+
+- lesson: stream-optional
+  question: q1
+  cases:
+    - kind: good
+      answer: "세 단계예요. 맨 앞에 컬렉션 같은 데이터 소스가 있고, 가운데에 중간 연산들이 붙어서 요소를 필터링하거나 다른 걸로 변환하고, 맨 끝에 최종 연산이 붙어서 리스트든 숫자든 결과물을 뽑아내요."
+      expect: [true, true, true]
+    - kind: partial
+      answer: "소스, 중간 연산, 최종 연산 이렇게 세 단계로 구성됩니다."
+      expect: [true, false, false]
+    - kind: wrong
+      answer: "스트림은 InputStream이랑 OutputStream으로 이루어져요. 파일이나 네트워크에서 바이트를 읽고 쓰는 통로입니다."
+      expect: [false, false, false]
+
+- lesson: stream-optional
+  question: q2
+  cases:
+    - kind: good
+      answer: "맨 끝에 터미널 오퍼레이션을 호출하는 그때 돌아요. filter나 map을 적은 시점에는 이런 걸 할 거다 하고 예약만 걸어 두는 거고 실제로는 아무것도 안 합니다."
+      expect: [true]
+    - kind: wrong
+      answer: "filter나 map을 호출하는 그 줄에서 바로 전체 원소에 대해 실행돼요. 그래서 줄마다 중간 결과 리스트가 하나씩 만들어집니다."
+      expect: [false]
+    - kind: wrong
+      answer: "스트림 파이프라인 안에서 실행됩니다. 내부 반복이라고 해요."
+      expect: [false]
+
+- lesson: stream-optional
+  question: q3
+  cases:
+    - kind: good
+      answer: "List로 받고 싶으면 맨 끝에 toList 붙이면 되고요, Map으로 받고 싶으면 collect 안에 Collectors.toMap을 넣어서 키랑 값을 어떻게 뽑을지 알려 주면 돼요."
+      expect: [true, true]
+    - kind: partial
+      answer: "맨 마지막에 toList를 호출해서 List로 받습니다. 저는 거의 그것만 써요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "바깥에 빈 ArrayList를 하나 만들어 두고 forEach 안에서 add 해서 모아요."
+      expect: [false, false]
+
+- lesson: stream-optional
+  question: q4
+  cases:
+    - kind: good
+      answer: "메서드 리턴 타입에 써서 이거 결과가 비어 있을 수도 있다는 걸 호출하는 사람한테 알려 주는 래퍼예요. 꺼낼 때는 그냥 get 하지 말고 orElseThrow처럼 비어 있으면 어떻게 할지까지 같이 정해 주는 걸로 꺼냅니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "조회 결과가 존재하지 않을 수도 있다는 걸 리턴 타입 자체로 표현해 주는 래퍼 클래스입니다. findById 같은 데서 많이 봐요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "메서드 파라미터를 생략 가능하게 만들어 주는 타입이에요. 값은 get으로 꺼내면 됩니다."
+      expect: [false, false]
+
+- lesson: stream-optional
+  question: q5
+  cases:
+    - kind: good
+      answer: "orElse는 괄호 안에 넣은 게 Optional이 비었든 안 비었든 무조건 먼저 평가돼요. 메서드 호출을 넣으면 매번 불리는 거죠. orElseGet은 서플라이어를 받아서 진짜로 비어 있는 경우에만 그걸 돌립니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "orElseGet은 서플라이어를 받아서 Optional이 비어 있는 경우에만 그걸 호출합니다. orElse는 서플라이어가 아니라 기본값 객체를 직접 받고요."
+      expect: [false, true]
+    - kind: wrong
+      answer: "orElse는 기본값을 돌려주고 orElseGet은 값이 없으면 예외를 던져요."
+      expect: [false, false]
+
+- lesson: jvm-memory
+  question: q1
+  cases:
+    - kind: good
+      answer: "크게 세 개요. new 한 인스턴스들이 올라가는 힙, 메서드 콜이 쌓이는 스택, 그리고 로딩된 클래스 메타데이터가 있는 메서드 에어리어예요. 힙이랑 메서드 에어리어는 전체 스레드가 공유하고 스택은 스레드별로 하나씩 가져요."
+      expect: [true, true]
+    - kind: partial
+      answer: "힙, 스택, 메서드 영역이 있습니다. 힙에는 new로 만든 인스턴스가 올라가고 스택에는 메서드 콜이 쌓이고 메서드 영역에는 로딩된 클래스 메타데이터가 들어가요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "램 영역이랑 디스크 영역으로 나눠요. 자주 쓰는 건 램에 두고 나머지는 디스크로 내려요."
+      expect: [false, false]
+
+- lesson: jvm-memory
+  question: q2
+  cases:
+    - kind: good
+      answer: "호출 한 번에 스택 프레임이 하나 푸시돼요. 거기에 그 호출에서 쓰는 로컬 변수랑 파라미터가 들어 있고요. 리턴하면 그 프레임은 팝돼서 없어집니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "콜이 일어날 때마다 스택 프레임이 하나씩 위에 올라갑니다. 그 프레임 안에 그 메서드의 로컬 변수들이 들어 있어요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "메서드 코드가 통째로 스택에 복사되고 메서드가 끝나도 다음에 또 쓰려고 그대로 남겨 둬요."
+      expect: [false, false]
+
+- lesson: jvm-memory
+  question: q3
+  cases:
+    - kind: good
+      answer: "인스턴스 본체는 힙에 생기고요, 메서드 안에서 선언한 변수는 스택에 있는데 거기엔 힙에 있는 그 인스턴스의 주소만 들어 있어요. 그래서 메서드가 끝나도 인스턴스는 바로 없어지는 게 아니죠."
+      expect: [true, true]
+    - kind: partial
+      answer: "new로 만들면 힙 메모리에 할당됩니다. 힙은 GC가 관리해 주는 영역이에요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "객체는 그걸 선언한 변수 안에 통째로 들어 있고 변수는 스택에 있으니까 객체도 스택에 놓여요."
+      expect: [false, false]
+
+- lesson: jvm-memory
+  question: q4
+  cases:
+    - kind: good
+      answer: "OOM은 어딘가에서 계속 참조를 잡고 있어서 GC가 못 치우는 인스턴스들이 힙을 꽉 채워서 더 이상 new 할 공간이 없을 때 나요. 스택오버플로는 힙 문제가 아니고 메서드 콜이 너무 깊어져서 스레드 하나의 스택이 넘친 거고요."
+      expect: [true, true]
+    - kind: partial
+      answer: "스택오버플로는 종료 조건 없는 재귀처럼 메서드 콜이 끝없이 쌓여서 해당 스레드의 스택 공간이 넘친 겁니다. 힙하고는 상관없어요. OOM 쪽은 음 잘 모르겠습니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "둘 다 서버 컴퓨터의 램이 부족할 때 나는 같은 에러인데 자바 버전에 따라 이름만 다르게 나와요."
+      expect: [false, false]
+
+- lesson: garbage-collection
+  question: q1
+  cases:
+    - kind: good
+      answer: "음 코드에서 어떻게 해도 접근할 방법이 없어진 객체요. 그걸 어떻게 아냐면 스택에 있는 변수나 클래스 변수 같은 시작점들에서부터 레퍼런스를 쭉 타고 가 보고, 거기에 안 걸리는 애들을 쓰레기로 보는 거예요."
+      expect: [true, true]
+    - kind: partial
+      answer: "더 이상 어디서도 접근할 수가 없게 된 객체를 지웁니다. 프로그램 입장에서 다시는 쓸 방법이 없는 것들이요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "만들어진 지 오래된 객체부터 치워요. 메모리가 꽉 차면 생성된 순서대로 오래된 걸 먼저 지우는 걸로 알고 있어요."
+      expect: [false, false]
+
+- lesson: garbage-collection
+  question: q2
+  cases:
+    - kind: good
+      answer: "객체들이 보통 수명이 엄청 짧거든요. 메서드 하나 돌고 나면 바로 버려지는 게 대부분이라서, 갓 만든 애들이 있는 영 영역만 수시로 청소해도 조금만 일하고 메모리를 많이 회수할 수 있어요."
+      expect: [true, true]
+    - kind: partial
+      answer: "거의 모든 객체가 생성되고 나서 얼마 안 가 필요 없어진다는 관찰이 있어서 그렇습니다. 약한 세대 가설이라고 하죠."
+      expect: [true, false]
+    - kind: wrong
+      answer: "큰 객체랑 작은 객체를 따로 관리하려고요. 크기별로 구역을 나눠 놔야 단편화가 안 생기니까 세대로 나누는 거예요."
+      expect: [false, false]
+
+- lesson: garbage-collection
+  question: q3
+  cases:
+    - kind: good
+      answer: "GC 도는 중간에 앱 스레드가 전부 정지하는 순간이 있어요. 그때 들어온 요청은 에러가 나는 건 아닌데 그 시간 동안은 아무 일도 못 하니까 레이턴시가 그만큼 튀어요."
+      expect: [true, true]
+    - kind: partial
+      answer: "스톱 더 월드라고 해서 GC가 도는 어떤 구간에는 애플리케이션 쪽 스레드가 다 서 버립니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "GC는 별도 스레드에서 백그라운드로 도니까 애플리케이션에는 영향이 없어요. 그냥 평소대로 돌아가요."
+      expect: [false, false]
+
+- lesson: garbage-collection
+  question: q4
+  cases:
+    - kind: good
+      answer: "GC는 이 객체를 앞으로 실제로 사용할 건지는 몰라요. 그냥 참조로 도달이 되냐 안 되냐만 따지거든요. 그래서 다 쓴 객체라도 어디선가 레퍼런스를 계속 들고 있으면 수거를 못 해서 계속 쌓이는 거죠."
+      expect: [true, true]
+    - kind: wrong
+      answer: "GC가 도는 주기보다 객체를 더 빨리 만들면 미처 못 치워서 누수가 생겨요. GC 스레드를 늘려 주면 해결됩니다."
+      expect: [false, false]
+    - kind: wrong
+      answer: "그건 메모리 릭이라서 그래요. 힙 덤프 떠서 보면 나옵니다."
+      expect: [false, false]
+
+- lesson: nested-class
+  question: q1
+  cases:
+    - kind: good
+      answer: "일단 static 키워드 달아서 만드는 스태틱 네스티드 클래스가 있고요, 그거 안 달고 그냥 멤버로 만드는 이너 클래스가 있어요. 그리고 new 인터페이스 하고 중괄호 열어서 바로 구현하는, 이름이 없는 익명 클래스도 있습니다."
+      expect: [true, true, true]
+    - kind: partial
+      answer: "스태틱 붙여서 만드는 정적 중첩 클래스 하나랑, 스태틱 안 붙이고 만드는 이너 클래스 이렇게 두 가지요."
+      expect: [true, true, false]
+    - kind: wrong
+      answer: "extends로 상속받는 방법이랑 implements로 인터페이스 구현하는 방법이 있어요."
+      expect: [false, false, false]
+
+- lesson: nested-class
+  question: q2
+  cases:
+    - kind: good
+      answer: "이너 클래스 인스턴스는 자기를 만든 아우터 인스턴스를 가리키는 레퍼런스를 눈에 안 보이게 하나 들고 있어요. 스태틱 쪽은 그게 없고요. 그래서 이너 클래스는 아우터 객체를 먼저 만들어 놔야 생성이 되고 스태틱은 그냥 바로 new 할 수 있어요."
+      expect: [true, true]
+    - kind: partial
+      answer: "내부 클래스에서는 바깥 클래스의 인스턴스 변수를 그냥 이름으로 바로 쓸 수 있는데 스태틱 중첩 클래스에서는 그게 안 됩니다."
+      expect: [false, true]
+    - kind: wrong
+      answer: "스태틱 중첩 클래스는 객체를 하나만 만들 수 있고 모든 곳에서 공유돼요. 내부 클래스는 여러 개 만들 수 있고요."
+      expect: [false, false]
+
+- lesson: nested-class
+  question: q3
+  cases:
+    - kind: good
+      answer: "이너 클래스 인스턴스가 어딘가에 남아 있으면 그게 물고 있는 아우터 인스턴스까지 계속 도달 가능한 상태라서 GC 대상이 안 돼요. 리스너 하나 등록해 놨는데 덩치 큰 바깥 객체가 통째로 안 지워지는 식이죠."
+      expect: [true]
+    - kind: wrong
+      answer: "바깥 클래스의 private 필드를 내부 클래스가 마음대로 건드릴 수 있어서 캡슐화가 깨지는 게 문제입니다."
+      expect: [false]
+    - kind: wrong
+      answer: "컴파일하면 클래스 파일이 달러 기호 붙어서 따로따로 생기잖아요. 그래서 클래스 로딩이 느려져요."
+      expect: [false]
+
+- lesson: nested-class
+  question: q4
+  cases:
+    - kind: good
+      answer: "익명 클래스는 이름을 안 붙였을 뿐이지 컴파일하면 클래스 파일도 따로 나오는 실제 클래스고, 람다는 클래스를 만드는 게 아니에요. 그래서 this가 달라요. 익명 클래스 안에서 this 하면 그 익명 객체 자신이고 람다에서 this 하면 람다를 감싸고 있는 인스턴스가 나와요."
+      expect: [true, true]
+    - kind: partial
+      answer: "this가 가리키는 게 다릅니다. 익명 클래스에서는 this가 방금 만든 그 익명 인스턴스고요, 람다에서는 람다가 적힌 메서드를 가진 원래 객체를 가리켜요."
+      expect: [false, true]
+    - kind: wrong
+      answer: "똑같은 건데 람다가 문법만 줄인 거예요. 컴파일하면 람다도 익명 클래스로 바뀌어서 this도 똑같이 동작해요."
+      expect: [false, false]
+
+- lesson: reflection-annotation
+  question: q1
+  cases:
+    - kind: good
+      answer: "런타임에 프로그램이 어떤 클래스가 무슨 멤버 변수랑 함수를 갖고 있는지 같은 메타데이터를 조회할 수 있는 기능이에요. 컴파일 시점에 몰랐던 클래스도 돌아가는 중에 뜯어볼 수 있어요."
+      expect: [true]
+    - kind: wrong
+      answer: "객체를 거울처럼 똑같이 복사하는 기능이에요. 깊은 복사 할 때 씁니다."
+      expect: [false]
+    - kind: wrong
+      answer: "java.lang.reflect 패키지 쓰는 거요. 스프링이 내부적으로 많이 쓰는 기술이에요."
+      expect: [false]
+
+- lesson: reflection-annotation
+  question: q2
+  cases:
+    - kind: good
+      answer: "문자열로 된 메서드 이름만 가지고도 그 메서드를 호출할 수 있어요. 대신에 오타를 내도 빌드는 그냥 통과하고 돌려 봐야 예외가 터지니까 그게 비용이죠."
+      expect: [true, true]
+    - kind: partial
+      answer: "클래스 이름을 문자열로 받아서 그걸로 인스턴스를 생성할 수 있습니다. 프레임워크들이 그렇게 우리 클래스를 만들어요."
+      expect: [true, false]
+    - kind: wrong
+      answer: "실행 중에 클래스에 새 메서드를 추가하거나 소스 코드를 고칠 수 있어요. 치르는 건 딱히 없고 편해서 많이 써요."
+      expect: [false, false]
+
+- lesson: reflection-annotation
+  question: q3
+  cases:
+    - kind: good
+      answer: "어노테이션은 그냥 코드에 달아 놓는 메타데이터, 꼬리표 같은 거라서 그것만으로는 아무 동작도 안 해요. 런타임에 리플렉션으로 조회하려면 만들 때 리텐션을 런타임으로 줘야 합니다."
+      expect: [true, true]
+    - kind: partial
+      answer: "리텐션 정책을 런타임으로 지정해 줘야 돼요. 그거 안 하면 실행할 때 조회해도 안 붙어 있다고 나오거든요."
+      expect: [false, true]
+    - kind: wrong
+      answer: "어노테이션은 붙이면 그 기능을 실행해 주는 일종의 함수예요. 실행 중에 읽으려면 클래스에 public을 붙여야 해요."
+      expect: [false, false]
+
+- lesson: reflection-annotation
+  question: q4
+  cases:
+    - kind: good
+      answer: "앱이 뜰 때 패키지 밑을 쭉 뒤져서 컴포넌트나 서비스 달린 클래스를 골라내요. 그다음에 그 클래스들을 리플렉션으로 인스턴스화하고, 오토와이어드 달린 생성자 파라미터나 멤버 변수에 필요한 빈을 꽂아 줍니다."
+      expect: [true, true, true]
+    - kind: partial
+      answer: "기동할 때 클래스패스를 스캔해서 컴포넌트 같은 어노테이션이 달려 있는 클래스들을 찾아냅니다."
+      expect: [true, false, false]
+    - kind: wrong
+      answer: "컴파일할 때 어노테이션 프로세서가 코드를 생성해 줘요. 롬복처럼요. 그래서 실행할 때는 이미 다 만들어진 코드가 도는 거예요."
+      expect: [false, false, false]
+
+- lesson: modern-java
+  question: q1
+  cases:
+    - kind: good
+      answer: "이 인터페이스나 클래스를 누가 extends 하거나 implements 할 수 있는지를 제한하는 거예요. 내가 지정해 준 몇 개만 하위 타입이 될 수 있고 나머지는 컴파일이 안 돼요."
+      expect: [true]
+    - kind: wrong
+      answer: "final이랑 비슷하게 상속을 아예 못 하게 막는 키워드예요. 그리고 객체 내용도 못 바꾸게 해 줘요."
+      expect: [false]
+    - kind: wrong
+      answer: "봉인 클래스요. 자바 17에 정식으로 들어온 기능입니다."
+      expect: [false]
+
+- lesson: modern-java
+  question: q2
+  cases:
+    - kind: good
+      answer: "스위치는 케이스를 하나라도 빼먹으면 컴파일러가 잡아 줘요. 전부 처리했는지 확인을 해 주는 거죠. if instanceof로 줄줄이 쓰면 그런 확인이 없으니까 하나 빼먹어도 빌드가 잘 되고 아무도 모르게 넘어가요."
+      expect: [true, true]
+    - kind: partial
+      answer: "스위치로 쓰면 가능한 타입을 빠짐없이 다 처리했는지를 컴파일 단계에서 체크해 줍니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "스위치가 점프 테이블을 써서 instanceof를 여러 번 하는 것보다 훨씬 빨라요. 성능 차이예요."
+      expect: [false, false]
+
+- lesson: modern-java
+  question: q3
+  cases:
+    - kind: good
+      answer: "instanceof나 case에서 이게 무슨 타입인지 검사하는 동시에 그 레코드 안에 든 필드들을 지역 변수로 한 번에 분해해서 받을 수 있어요. case Point(int x, int y) 이런 식으로요."
+      expect: [true]
+    - kind: wrong
+      answer: "게터랑 equals, hashCode를 자동으로 만들어 주는 불변 데이터 클래스를 한 줄로 선언할 수 있어요."
+      expect: [false]
+    - kind: wrong
+      answer: "패턴 매칭이요. 자바 21에 정식으로 들어온 기능이에요."
+      expect: [false]
+
+- lesson: modern-java
+  question: q4
+  cases:
+    - kind: good
+      answer: "하위 타입을 새로 하나 만들면요, 그걸 처리 안 하고 있는 스위치문들이 전부 빌드에서 깨져요. 그래서 어디를 손봐야 하는지 놓칠 일이 없어요."
+      expect: [true]
+    - kind: wrong
+      answer: "코드가 훨씬 짧아져요. 보일러플레이트가 줄어서 클래스 하나 만들 때 타이핑을 덜 해도 됩니다."
+      expect: [false]
+    - kind: wrong
+      answer: "대수적 데이터 타입을 쓸 수 있게 돼요. 함수형 스타일이죠."
+      expect: [false]
+
+- lesson: number-limits
+  question: q1
+  cases:
+    - kind: good
+      answer: "에러가 터지거나 컴파일러가 알려 주거나 하는 게 전혀 없이 그냥 조용히 넘어가요. 그리고 값이 한 바퀴 돌아서, 엄청 큰 양수가 나와야 하는데 갑자기 음수가 튀어나오는 식으로 엉뚱한 결과가 돼요."
+      expect: [true, true]
+    - kind: partial
+      answer: "오버플로가 나서 값이 뒤집힙니다. 최댓값을 넘으면 맨 밑 최솟값 쪽으로 넘어가서 말도 안 되는 숫자가 돼요."
+      expect: [false, true]
+    - kind: wrong
+      answer: "ArithmeticException이 터져요. 0으로 나눌 때처럼 예외가 나서 프로그램이 멈춥니다."
+      expect: [false, false]
+
+- lesson: number-limits
+  question: q2
+  cases:
+    - kind: good
+      answer: "더블은 내부적으로 이진법으로 수를 저장하잖아요. 근데 0.1은 이진 소수로 바꾸면 무한소수가 돼서 정확히 표현이 안 되고 제일 비슷한 값으로 들어가요. 그 미세한 차이가 더하면서 드러나는 거죠."
+      expect: [true, true]
+    - kind: partial
+      answer: "부동소수점 타입이 값을 비트로, 그러니까 이진수 형태로 보관해서 그렇습니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "자바 덧셈 연산에 버그가 있어서 그래요. 그래서 strictfp를 붙이면 0.3이 정확히 나와요."
+      expect: [false, false]
+
+- lesson: number-limits
+  question: q3
+  cases:
+    - kind: good
+      answer: "빅데시멀 써요. 만들 때는 더블 말고 문자열로 넘겨서 만들어야 하고요."
+      expect: [true]
+    - kind: wrong
+      answer: "소수점이 있으니까 double로 계산하고 마지막에 Math.round로 반올림해 주면 됩니다."
+      expect: [false]
+    - kind: wrong
+      answer: "float은 정밀도가 낮으니까 안 되고요, 정밀도가 두 배인 double을 쓰면 돈 계산에는 충분해요."
+      expect: [false]
+
+- lesson: number-limits
+  question: q4
+  cases:
+    - kind: good
+      answer: "a.compareTo(b)를 불러서 0이 나오는지 봐요. 이퀄스는 쓰면 안 되는 게, 숫자가 같아도 스케일이 다르면 false가 나오거든요."
+      expect: [true, true]
+    - kind: partial
+      answer: "컴페어투 호출해서 리턴값이 0이면 같은 금액입니다."
+      expect: [true, false]
+    - kind: wrong
+      answer: "객체니까 ==로 하면 안 되고 equals로 비교해야 해요. equals가 값을 비교해 주니까요."
+      expect: [false, false]
