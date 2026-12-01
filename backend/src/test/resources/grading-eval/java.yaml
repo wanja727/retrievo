@@ -1,5 +1,6 @@
 # 채점 품질을 재는 답 세트 (자바 언어 단원). 쓰는 기준과 종류의 뜻은 oop.yaml의 머리말에 있다.
 # 2026-11-30에 모든 핵심 질문에 good, partial, wrong을 하나씩 적었다. 포인트가 1개인 질문은 partial 대신 wrong이 2개다.
+# 2026-12-01에 질문마다 short(모두 들어 있지만 짧게 말했다)를 하나씩 더했다. 한두 문장으로 핵심만 말한 정답이 통과하는지 본다.
 # 답을 쓰다가 알게 된 포인트의 약점은 notes.md에 있다.
 
 - lesson: java-execution
@@ -14,6 +15,9 @@
     - kind: wrong
       answer: "자바는 인터프리터 언어라서 컴파일 없이 소스 파일을 운영체제가 위에서부터 한 줄씩 읽으면서 바로 실행해요."
       expect: [false, false]
+    - kind: short
+      answer: "javac가 소스를 바이트코드로 바꿔 놓으면 JVM이 그걸 읽어서 돌려요."
+      expect: [true, true]
 
 - lesson: java-execution
   question: q2
@@ -27,6 +31,9 @@
     - kind: wrong
       answer: "셋 다 자바 버전을 부르는 이름이에요. JVM이 제일 옛날 거고 JRE, JDK 순서로 최신 버전입니다."
       expect: [false, false, false]
+    - kind: short
+      answer: "JVM은 바이트코드 돌리는 애고, JRE는 거기에 기본 라이브러리 얹은 거, JDK는 또 javac 같은 개발 툴까지 얹은 거요."
+      expect: [true, true, true]
 
 - lesson: java-execution
   question: q3
@@ -40,6 +47,9 @@
     - kind: wrong
       answer: "main이 시작되기 전에 프로젝트에 있는 클래스를 전부 한 번에 메모리에 올려놓고 시작해요. 그래서 클래스가 많으면 기동이 느린 거예요."
       expect: [false, false]
+    - kind: short
+      answer: "처음부터 다 올리진 않고 그 클래스를 처음 쓰는 시점에 클래스 로더가 찾아서 올려요."
+      expect: [true, true]
 
 - lesson: java-execution
   question: q4
@@ -53,6 +63,9 @@
     - kind: wrong
       answer: "안 느려요. javac가 컴파일할 때 이미 CPU가 바로 실행하는 기계어로 다 바꿔 놓기 때문에 C랑 속도가 똑같습니다."
       expect: [false, false]
+    - kind: short
+      answer: "처음엔 인터프리터가 하나씩 해석하면서 돌려서 느리고, 자주 도는 코드는 JIT가 도중에 기계어로 바꿔 둬서 빨라져요."
+      expect: [true, true]
 
 - lesson: value-and-reference
   question: q1
@@ -66,6 +79,9 @@
     - kind: wrong
       answer: "변수에는 선언한 타입의 객체가 통째로 들어 있어요. 그래서 다른 변수에 대입하면 객체가 하나 더 복제돼서 서로 영향이 없어요."
       expect: [false, false]
+    - kind: short
+      answer: "int 같은 건 값이 그대로 들어 있고, 객체 타입은 객체 말고 그 객체를 가리키는 주소값이 들어 있어요."
+      expect: [true, true]
 
 - lesson: value-and-reference
   question: q2
@@ -79,6 +95,9 @@
     - kind: wrong
       answer: "객체를 넘기면 객체 전체가 딥카피돼서 넘어가요. 그래서 메서드 안에서 필드를 아무리 바꿔도 원본은 안전합니다."
       expect: [false, false]
+    - kind: short
+      answer: "기본형은 값이 카피되고, 객체는 통째로가 아니라 그걸 가리키는 참조만 카피돼요."
+      expect: [true, true]
 
 - lesson: value-and-reference
   question: q3
@@ -92,6 +111,9 @@
     - kind: wrong
       answer: "두 개의 내용이 같은지를 비교해요. 객체면 필드를 하나씩 다 비교해서 전부 같으면 true가 나옵니다."
       expect: [false, false]
+    - kind: short
+      answer: "프리미티브는 값이 같은지 보고, 객체끼리는 같은 인스턴스를 가리키는지 봐요."
+      expect: [true, true]
 
 - lesson: value-and-reference
   question: q4
@@ -105,6 +127,9 @@
     - kind: wrong
       answer: "null은 숫자 0이나 빈 문자열 같은 기본값이에요. NullPointerException은 메모리가 부족해서 포인터를 못 만들 때 나는 에러예요."
       expect: [false, false]
+    - kind: short
+      answer: "null은 아무것도 안 가리키는 참조고요, 거기다 점 찍어서 메서드 부르면 대상이 없으니까 NPE가 나요."
+      expect: [true, true]
 
 - lesson: wrapper-autoboxing
   question: q1
@@ -118,6 +143,9 @@
     - kind: wrong
       answer: "Integer가 int보다 더 큰 숫자를 담을 수 있어서요. int 범위를 넘어가는 값은 Integer로 선언해야 합니다."
       expect: [false, false]
+    - kind: short
+      answer: "제네릭이나 리스트엔 객체만 들어가니까 숫자 담으려면 필요하고, null로 값이 없다는 걸 나타낼 수 있어서요."
+      expect: [true, true]
 
 - lesson: wrapper-autoboxing
   question: q2
@@ -131,6 +159,9 @@
     - kind: wrong
       answer: "값이 int 범위를 넘어가면 그때 JVM이 Integer로 바꿔서 담아 줘요. 작은 값은 그냥 int로 남고요."
       expect: [false]
+    - kind: short
+      answer: "타입이 안 맞을 때요. int 자리에 Integer를 넣거나 그 반대면 알아서 바뀌어요."
+      expect: [true]
 
 - lesson: wrapper-autoboxing
   question: q3
@@ -144,6 +175,9 @@
     - kind: wrong
       answer: "Integer끼리 비교하면 언박싱이 돼서 숫자로 비교되는데요, 오버플로가 나는 큰 숫자에서는 값이 깨져서 false가 나오는 거예요."
       expect: [false, false, false]
+    - kind: short
+      answer: "==는 같은 객체인지 보는 건데, -128에서 127까지는 캐시된 객체를 줘서 true고 그 밖은 매번 새로 만들어서 false예요."
+      expect: [true, true, true]
 
 - lesson: wrapper-autoboxing
   question: q4
@@ -157,6 +191,9 @@
     - kind: wrong
       answer: "그건 Optional로 감싸면 돼요."
       expect: [false]
+    - kind: short
+      answer: "언박싱되는 데서 NPE가 터져요. int 변수에 넣거나 계산에 쓰는 순간에요."
+      expect: [true]
 
 - lesson: string
   question: q1
@@ -170,6 +207,9 @@
     - kind: wrong
       answer: "String 변수에 final이 붙어 있어서 한 번 대입하면 다른 문자열을 다시 대입할 수 없다는 뜻이에요. 메모리를 아끼려고 그랬어요."
       expect: [false, false]
+    - kind: short
+      answer: "한번 만든 문자열은 글자를 못 바꿔요. 그래서 여러 스레드가 하나를 같이 읽어도 안전하니까 그렇게 했어요."
+      expect: [true, true]
 
 - lesson: string
   question: q2
@@ -183,6 +223,9 @@
     - kind: wrong
       answer: "지역 변수니까 스택에 문자열 글자가 그대로 저장돼요. 메서드가 끝나면 같이 없어집니다."
       expect: [false, false]
+    - kind: short
+      answer: "스트링 풀에 들어가는데 같은 글자면 하나만 만들어서 다 같이 그걸 가리켜요."
+      expect: [true, true]
 
 - lesson: string
   question: q3
@@ -196,6 +239,9 @@
     - kind: wrong
       answer: "대소문자가 다르거나 앞뒤에 공백이 있을 때 틀려요. 그럴 땐 trim 하고 equalsIgnoreCase를 쓰면 됩니다."
       expect: [false, false]
+    - kind: short
+      answer: "==는 같은 객체인지 보는 거라서, 런타임에 생긴 문자열은 풀에 있는 게 아니라 새 객체니까 글자가 같아도 false예요."
+      expect: [true, true]
 
 - lesson: string
   question: q4
@@ -209,6 +255,9 @@
     - kind: wrong
       answer: "null이 섞이면 예외가 나니까 붙이기 전에 항상 null 체크를 해야 해요. 그리고 플러스보다 concat이 안전해요."
       expect: [false, false]
+    - kind: short
+      answer: "루프 안에서 +=로 계속 붙이면 매번 여태 내용을 통째로 복사한 새 문자열이 생겨요. 그럴 땐 StringBuilder 써요."
+      expect: [true, true]
 
 - lesson: static-initialization
   question: q1
@@ -222,6 +271,9 @@
     - kind: wrong
       answer: "static이 붙으면 값을 바꿀 수 없는 상수가 돼요. 안 붙은 건 값을 바꿀 수 있는 일반 변수고요."
       expect: [false, false]
+    - kind: short
+      answer: "static은 인스턴스 말고 클래스에 붙어서 딱 하나뿐이고, new 안 해도 클래스 이름으로 바로 써요."
+      expect: [true, true]
 
 - lesson: static-initialization
   question: q2
@@ -235,6 +287,9 @@
     - kind: wrong
       answer: "스태틱 이니셜라이저라고 부르는 건데요, JVM이 알아서 실행해 주는 거라 개발자가 호출할 필요는 없어요."
       expect: [false]
+    - kind: short
+      answer: "그 클래스가 처음 쓰이는 순간에 딱 한 번만 실행돼요."
+      expect: [true]
 
 - lesson: static-initialization
   question: q3
@@ -248,6 +303,9 @@
     - kind: wrong
       answer: "new 한 클래스가 자식이니까 자식 생성자가 먼저 다 실행되고 나서 마지막에 부모 생성자가 실행돼요."
       expect: [false, false]
+    - kind: short
+      answer: "부모 쪽이 먼저 다 끝나고 자식이 돌고요, 한 클래스 안에선 필드 초기값이 생성자 본문보다 먼저예요."
+      expect: [true, true]
 
 - lesson: equals-hashcode
   question: q1
@@ -261,6 +319,9 @@
     - kind: wrong
       answer: "Comparable 쓰면 됩니다."
       expect: [false]
+    - kind: short
+      answer: "equals를 오버라이드해서 어떤 필드가 같으면 같은 걸로 칠지 정해요."
+      expect: [true]
 
 - lesson: equals-hashcode
   question: q2
@@ -274,6 +335,9 @@
     - kind: wrong
       answer: "HashSet은 내부적으로 ==로 비교하기 때문이에요. equals를 재정의해도 HashSet은 안 쓰니까 TreeSet을 써야 합니다."
       expect: [false, false]
+    - kind: short
+      answer: "해시셋은 해시값이 같아야 equals를 불러 보는데, hashCode를 안 고쳐서 두 회원 해시값이 달랐던 거예요."
+      expect: [true, true]
 
 - lesson: equals-hashcode
   question: q3
@@ -287,6 +351,9 @@
     - kind: wrong
       answer: "객체마다 절대 안 겹치게 고유한 숫자가 나오게 해야 해요. 그래서 UUID나 랜덤 값을 써서 만드는 게 제일 좋아요."
       expect: [false, false]
+    - kind: short
+      answer: "equals가 같다고 보는 둘은 해시값도 같게 나와야 해서, equals에서 비교한 필드로 해시를 만들어요."
+      expect: [true, true]
 
 - lesson: equals-hashcode
   question: q4
@@ -300,6 +367,9 @@
     - kind: wrong
       answer: "음 그건 equals hashCode 규약에 나와 있는 내용이에요. 규약대로 구현하면 됩니다."
       expect: [false]
+    - kind: short
+      answer: "아니요, 한쪽 방향 규칙이라 equals가 달라도 해시값은 겹쳐도 돼요."
+      expect: [true]
 
 - lesson: equals-hashcode
   question: q5
@@ -313,6 +383,9 @@
     - kind: wrong
       answer: "아니요. 해시 충돌이 나면 나중에 넣은 게 앞에 넣은 걸 덮어써서 못 찾을 수 있어요."
       expect: [false]
+    - kind: short
+      answer: "아뇨, 넣고 나서 해시 계산에 쓰는 필드를 바꿔 버리면 못 찾아요."
+      expect: [true]
 
 - lesson: inheritance-polymorphism
   question: q1
@@ -326,6 +399,9 @@
     - kind: wrong
       answer: "여러 하위 타입을 상위 타입 하나로 묶어서 다룰 수 있어요. 예를 들어 Animal 리스트에 Dog랑 Cat을 다 담아 놓고 반복문에서 한 번에 처리할 수 있죠."
       expect: [false]
+    - kind: short
+      answer: "음 부모 클래스에 정의돼 있는 메서드만 호출할 수 있어요."
+      expect: [true]
 
 - lesson: inheritance-polymorphism
   question: q2
@@ -339,6 +415,9 @@
     - kind: wrong
       answer: "그건 Override 어노테이션을 붙이면 됩니다."
       expect: [false]
+    - kind: short
+      answer: "변수 타입이랑 상관없이 실제로 생성한 객체 쪽 메서드가 돌아요."
+      expect: [true]
 
 - lesson: inheritance-polymorphism
   question: q3
@@ -352,6 +431,9 @@
     - kind: wrong
       answer: "오버로딩은 부모 메서드를 자식이 덮어쓰는 거고 오버라이딩은 메서드에 데이터를 너무 많이 넘겨서 과부하가 걸리는 거예요."
       expect: [false, false, false]
+    - kind: short
+      answer: "오버로딩은 이름은 같고 파라미터만 다른 별개 메서드들이라 컴파일 때 정해지고, 오버라이딩은 실행할 때 실제 객체 타입 보고 정해져요."
+      expect: [true, true, true]
 
 - lesson: inheritance-polymorphism
   question: q4
@@ -365,6 +447,9 @@
     - kind: wrong
       answer: "둘은 문법만 다르고 같은 거예요. 인터페이스가 옛날 방식이고 추상 클래스가 최신 방식이라 요즘은 추상 클래스만 써요."
       expect: [false, false, false]
+    - kind: short
+      answer: "인터페이스는 여러 개 구현되지만 필드가 없고, 추상 클래스는 하나만 상속되는 대신 필드랑 구현을 물려줘요. 공통 상태나 코드를 나눠 쓰면 추상 클래스, 타입만 맞추면 인터페이스요."
+      expect: [true, true, true]
 
 - lesson: enum
   question: q1
@@ -378,6 +463,9 @@
     - kind: wrong
       answer: "enum이 더 객체지향적이고 가독성이 좋아서요. 이펙티브 자바에서도 그렇게 하라고 권장합니다."
       expect: [false]
+    - kind: short
+      answer: "선언해 둔 값 말고는 아예 못 넣게 컴파일러가 막아 줘요."
+      expect: [true]
 
 - lesson: enum
   question: q2
@@ -391,6 +479,9 @@
     - kind: wrong
       answer: "내부적으로는 0, 1, 2 이런 int 숫자예요. 컴파일하면 전부 정수로 바뀝니다."
       expect: [false, false]
+    - kind: short
+      answer: "각각이 그 enum 타입의 객체고, 상수마다 딱 하나씩만 만들어져요."
+      expect: [true, true]
 
 - lesson: enum
   question: q3
@@ -404,6 +495,9 @@
     - kind: wrong
       answer: "enum에는 데이터를 못 넣으니까 서비스에서 switch문으로 값마다 분기해서 처리해요."
       expect: [false, false]
+    - kind: short
+      answer: "enum에 필드랑 생성자를 두고 상수 선언할 때 값을 넘기고요, 동작은 enum 안에 메서드로 만들어요."
+      expect: [true, true]
 
 - lesson: enum
   question: q4
@@ -417,6 +511,9 @@
     - kind: wrong
       answer: "ordinal을 써야 해요. 숫자라서 용량도 작고 인덱스도 빨라요. name은 문자열이라 오타가 날 수 있어서 위험합니다."
       expect: [false, false, false]
+    - kind: short
+      answer: "name이요. ordinal은 선언 순서 번호라 중간에 끼워 넣으면 바뀌고, 저장된 번호가 엉뚱한 상수로 읽혀요."
+      expect: [true, true, true]
 
 - lesson: immutable-object
   question: q1
@@ -430,6 +527,9 @@
     - kind: wrong
       answer: "싱글톤처럼 애플리케이션에 딱 하나만 만들어지는 객체예요. 메모리를 아끼려고 씁니다."
       expect: [false, false]
+    - kind: short
+      answer: "생성된 뒤로 상태가 안 바뀌는 객체고요, 아무한테 넘기거나 같이 써도 안전해서 써요."
+      expect: [true, true]
 
 - lesson: immutable-object
   question: q2
@@ -443,6 +543,9 @@
     - kind: wrong
       answer: "final은 상속을 못 하게 막는 키워드라서 불변이랑은 아무 상관이 없어요."
       expect: [false]
+    - kind: short
+      answer: "아니요. final이어도 그 변수가 가리키는 객체 안의 값은 바뀔 수 있어요."
+      expect: [true]
 
 - lesson: immutable-object
   question: q3
@@ -456,6 +559,9 @@
     - kind: wrong
       answer: "필드에 final을 붙이면 돼요. 그러면 리스트에 add도 못 하게 됩니다."
       expect: [false, false]
+    - kind: short
+      answer: "받을 때 복사본을 떠서 갖고 있고, 내줄 때도 수정 못 하는 리스트로 줘요."
+      expect: [true, true]
 
 - lesson: immutable-object
   question: q4
@@ -469,6 +575,9 @@
     - kind: wrong
       answer: "record는 DB 테이블의 행 하나를 자동으로 매핑해 주는 거예요. 대신 쿼리는 직접 써야 합니다."
       expect: [false, false]
+    - kind: short
+      answer: "생성자랑 equals, hashCode를 만들어 주는데, 리스트 같은 가변 필드를 복사해 주진 않아서 그건 직접 해야 돼요."
+      expect: [true, true]
 
 - lesson: exception
   question: q1
@@ -482,6 +591,9 @@
     - kind: wrong
       answer: "체크 예외는 컴파일할 때 발생하는 예외고 언체크 예외는 실행 중에 발생하는 예외예요."
       expect: [false, false]
+    - kind: short
+      answer: "체크 예외는 catch나 throws 안 하면 컴파일이 안 되고 언체크는 안 해도 돼요. RuntimeException 계열이 언체크고 나머진 체크예요."
+      expect: [true, true]
 
 - lesson: exception
   question: q2
@@ -495,6 +607,9 @@
     - kind: wrong
       answer: "스프링이면 ControllerAdvice로 가요."
       expect: [false]
+    - kind: short
+      answer: "호출한 쪽으로 거슬러 올라가면서 그 예외를 잡는 catch를 찾아가요."
+      expect: [true]
 
 - lesson: exception
   question: q3
@@ -508,6 +623,9 @@
     - kind: wrong
       answer: "예외가 나면 자동으로 몇 번 더 재시도해 주는 문법이에요. 네트워크 자원 쓸 때 유용해요."
       expect: [false, false]
+    - kind: short
+      answer: "괄호에 선언한 자원을 알아서 close 해 주고, 예외가 나든 return 하든 어떻게 끝나도 닫아 줘요."
+      expect: [true, true]
 
 - lesson: exception
   question: q4
@@ -521,6 +639,9 @@
     - kind: wrong
       answer: "그건 안티패턴이에요. 예외 삼키기라고 부릅니다."
       expect: [false]
+    - kind: short
+      answer: "부른 쪽은 실패한 걸 모르고 잘 된 줄 알고 계속 진행해요."
+      expect: [true]
 
 - lesson: generics
   question: q1
@@ -534,6 +655,9 @@
     - kind: wrong
       answer: "제네릭을 쓰면 형변환이 없어져서 실행 속도가 빨라져요. 성능 문제를 해결하려고 나온 거예요."
       expect: [false, false]
+    - kind: short
+      answer: "타입 잘못 넣는 걸 컴파일 때 잡아 줘요. 없으면 꺼낼 때 ClassCastException으로 터지고요."
+      expect: [true, true]
 
 - lesson: generics
   question: q2
@@ -547,6 +671,9 @@
     - kind: wrong
       answer: "컴파일러가 처리해 주는 부분이라 개발자가 신경 쓸 일은 없어요. 제네릭 타입 파라미터라고 부릅니다."
       expect: [false]
+    - kind: short
+      answer: "남아 있지 않아요. 컴파일러가 검사 끝나면 지워 버려요."
+      expect: [true]
 
 - lesson: generics
   question: q3
@@ -560,6 +687,9 @@
     - kind: wrong
       answer: "제네릭은 무공변이라서 그래요."
       expect: [false]
+    - kind: short
+      answer: "허용하면 Number 리스트 변수로 그 Integer 리스트에 Double을 넣을 수 있게 되니까요."
+      expect: [true]
 
 - lesson: generics
   question: q4
@@ -573,6 +703,9 @@
     - kind: wrong
       answer: "extends는 리스트에 값을 추가할 때 쓰고 super는 값을 읽어 올 때 써요."
       expect: [false, false]
+    - kind: short
+      answer: "꺼내기만 하는 파라미터엔 extends, 넣기만 하는 데는 super를 써요."
+      expect: [true, true]
 
 - lesson: lambda
   question: q1
@@ -586,6 +719,9 @@
     - kind: wrong
       answer: "람다는 스트림에서만 쓰는 반복문 문법이고 함수형 인터페이스는 static 메서드만 모아 둔 인터페이스예요."
       expect: [false, false]
+    - kind: short
+      answer: "람다는 함수형 인터페이스를 간단히 구현하는 문법이고요, 함수형 인터페이스는 구현할 메서드가 하나뿐인 인터페이스예요."
+      expect: [true, true]
 
 - lesson: lambda
   question: q2
@@ -599,6 +735,9 @@
     - kind: wrong
       answer: "콜백으로 써요. 함수형 프로그래밍 방식이에요."
       expect: [false]
+    - kind: short
+      answer: "받은 쪽이 그 인터페이스 메서드, 예를 들어 apply를 호출할 때 람다 본문이 실행돼요."
+      expect: [true]
 
 - lesson: lambda
   question: q3
@@ -612,6 +751,9 @@
     - kind: wrong
       answer: "변수 캡처링 규칙이 적용돼요. 클로저랑 비슷한 개념입니다."
       expect: [false]
+    - kind: short
+      answer: "바깥 지역 변수는 값을 한 번 넣고 안 바꾸는 것만 쓸 수 있어요."
+      expect: [true]
 
 - lesson: lambda
   question: q4
@@ -625,6 +767,9 @@
     - kind: wrong
       answer: "자바 8에 추가된 함수형 프로그래밍 기능 중 하나입니다."
       expect: [false]
+    - kind: short
+      answer: "이미 있는 메서드를 호출만 하는 람다를 더 짧게 쓴 거예요."
+      expect: [true]
 
 - lesson: stream-optional
   question: q1
@@ -638,6 +783,9 @@
     - kind: wrong
       answer: "스트림은 InputStream이랑 OutputStream으로 이루어져요. 파일이나 네트워크에서 바이트를 읽고 쓰는 통로입니다."
       expect: [false, false]
+    - kind: short
+      answer: "중간에 filter나 map으로 원소를 걸러 내고 바꾸고, 끝에 최종 연산이 결과를 뽑아요."
+      expect: [true, true]
 
 - lesson: stream-optional
   question: q2
@@ -651,6 +799,9 @@
     - kind: wrong
       answer: "스트림 파이프라인 안에서 실행됩니다. 내부 반복이라고 해요."
       expect: [false]
+    - kind: short
+      answer: "최종 연산을 부를 때요. 그 전엔 할 일을 등록만 해 두고 안 돌아요."
+      expect: [true]
 
 - lesson: stream-optional
   question: q3
@@ -664,6 +815,9 @@
     - kind: wrong
       answer: "바깥에 빈 ArrayList를 하나 만들어 두고 forEach 안에서 add 해서 모아요."
       expect: [false, false]
+    - kind: short
+      answer: "리스트는 toList로 받고, 맵은 collect에 toMap을 넘겨서 받아요."
+      expect: [true, true]
 
 - lesson: stream-optional
   question: q4
@@ -677,6 +831,9 @@
     - kind: wrong
       answer: "메서드 파라미터를 생략 가능하게 만들어 주는 타입이에요. 값은 get으로 꺼내면 됩니다."
       expect: [false, false]
+    - kind: short
+      answer: "결과가 없을 수도 있다는 걸 리턴 타입으로 알려 주는 상자고요, 꺼낼 땐 orElseThrow처럼 없을 때 처리까지 정하는 걸 써요."
+      expect: [true, true]
 
 - lesson: stream-optional
   question: q5
@@ -690,6 +847,9 @@
     - kind: wrong
       answer: "orElse는 기본값을 돌려주고 orElseGet은 값이 없으면 예외를 던져요."
       expect: [false, false]
+    - kind: short
+      answer: "orElse 인자는 값이 있든 없든 항상 계산되고, orElseGet 람다는 비었을 때만 돌아요."
+      expect: [true, true]
 
 - lesson: jvm-memory
   question: q1
@@ -703,6 +863,9 @@
     - kind: wrong
       answer: "램 영역이랑 디스크 영역으로 나눠요. 자주 쓰는 건 램에 두고 나머지는 디스크로 내려요."
       expect: [false, false]
+    - kind: short
+      answer: "객체가 있는 힙, 메서드 호출 쌓이는 스택, 클래스 정보 있는 메서드 영역이요. 스택만 스레드마다 따로고 나머진 공유해요."
+      expect: [true, true]
 
 - lesson: jvm-memory
   question: q2
@@ -716,6 +879,9 @@
     - kind: wrong
       answer: "메서드 코드가 통째로 스택에 복사되고 메서드가 끝나도 다음에 또 쓰려고 그대로 남겨 둬요."
       expect: [false, false]
+    - kind: short
+      answer: "호출마다 지역 변수 담긴 프레임이 쌓이고, 메서드 끝나면 그 프레임이 빠져요."
+      expect: [true, true]
 
 - lesson: jvm-memory
   question: q3
@@ -729,6 +895,9 @@
     - kind: wrong
       answer: "객체는 그걸 선언한 변수 안에 통째로 들어 있고 변수는 스택에 있으니까 객체도 스택에 놓여요."
       expect: [false, false]
+    - kind: short
+      answer: "객체 자체는 힙에 있고, 스택의 지역 변수엔 그 객체 주소만 들어 있어요."
+      expect: [true, true]
 
 - lesson: jvm-memory
   question: q4
@@ -742,6 +911,9 @@
     - kind: wrong
       answer: "둘 다 서버 컴퓨터의 램이 부족할 때 나는 같은 에러인데 자바 버전에 따라 이름만 다르게 나와요."
       expect: [false, false]
+    - kind: short
+      answer: "OOM은 힙이 꽉 차서 새 객체 놓을 데가 없을 때고, 스택오버플로는 힙 말고 스레드 스택이 호출로 넘친 거예요."
+      expect: [true, true]
 
 - lesson: garbage-collection
   question: q1
@@ -755,6 +927,9 @@
     - kind: wrong
       answer: "만들어진 지 오래된 객체부터 치워요. 메모리가 꽉 차면 생성된 순서대로 오래된 걸 먼저 지우는 걸로 알고 있어요."
       expect: [false, false]
+    - kind: short
+      answer: "아무 데서도 접근 못 하는 객체를 치우는데, 지역 변수나 static 같은 출발점부터 참조를 따라가 보고 판단해요."
+      expect: [true, true]
 
 - lesson: garbage-collection
   question: q2
@@ -768,6 +943,9 @@
     - kind: wrong
       answer: "큰 객체랑 작은 객체를 따로 관리하려고요. 크기별로 구역을 나눠 놔야 단편화가 안 생기니까 세대로 나누는 거예요."
       expect: [false, false]
+    - kind: short
+      answer: "객체 대부분이 금방 버려져서, 새 객체 모인 쪽만 자주 치워도 적은 일로 공간을 많이 되찾아요."
+      expect: [true, true]
 
 - lesson: garbage-collection
   question: q3
@@ -781,6 +959,9 @@
     - kind: wrong
       answer: "GC는 별도 스레드에서 백그라운드로 도니까 애플리케이션에는 영향이 없어요. 그냥 평소대로 돌아가요."
       expect: [false, false]
+    - kind: short
+      answer: "일부 구간에서 앱 스레드가 다 멈춰요. 그동안 요청을 못 받아서 응답이 늦어져요."
+      expect: [true, true]
 
 - lesson: garbage-collection
   question: q4
@@ -794,6 +975,9 @@
     - kind: wrong
       answer: "그건 메모리 릭이라서 그래요. 힙 덤프 떠서 보면 나옵니다."
       expect: [false]
+    - kind: short
+      answer: "안 쓰는 객체라도 어디서 계속 참조하고 있으면 GC가 못 치워서요."
+      expect: [true]
 
 - lesson: nested-class
   question: q1
@@ -807,6 +991,9 @@
     - kind: wrong
       answer: "extends로 상속받는 방법이랑 implements로 인터페이스 구현하는 방법이 있어요."
       expect: [false, false, false]
+    - kind: short
+      answer: "static 붙인 중첩 클래스, 안 붙인 이너 클래스, 그리고 이름 없는 익명 클래스가 있어요."
+      expect: [true, true, true]
 
 - lesson: nested-class
   question: q2
@@ -820,6 +1007,9 @@
     - kind: wrong
       answer: "스태틱 중첩 클래스는 객체를 하나만 만들 수 있고 모든 곳에서 공유돼요. 내부 클래스는 여러 개 만들 수 있고요."
       expect: [false, false]
+    - kind: short
+      answer: "이너 클래스 객체는 바깥 객체 참조를 숨겨서 갖고 static 쪽은 안 가져요. 이너는 바깥 객체가 먼저 있어야 생성돼요."
+      expect: [true, true]
 
 - lesson: nested-class
   question: q3
@@ -833,6 +1023,9 @@
     - kind: wrong
       answer: "컴파일하면 클래스 파일이 달러 기호 붙어서 따로따로 생기잖아요. 그래서 클래스 로딩이 느려져요."
       expect: [false]
+    - kind: short
+      answer: "이너 객체가 살아 있는 동안은 바깥 객체도 GC가 못 치워요."
+      expect: [true]
 
 - lesson: nested-class
   question: q4
@@ -846,6 +1039,9 @@
     - kind: wrong
       answer: "똑같은 건데 람다가 문법만 줄인 거예요. 컴파일하면 람다도 익명 클래스로 바뀌어서 this도 똑같이 동작해요."
       expect: [false, false]
+    - kind: short
+      answer: "익명 클래스는 진짜 클래스고 람다는 클래스가 아니에요. this도 익명 클래스에선 자기 자신, 람다에선 바깥 객체예요."
+      expect: [true, true]
 
 - lesson: reflection-annotation
   question: q1
@@ -859,6 +1055,9 @@
     - kind: wrong
       answer: "java.lang.reflect 패키지 쓰는 거요. 스프링이 내부적으로 많이 쓰는 기술이에요."
       expect: [false]
+    - kind: short
+      answer: "실행 중에 클래스의 필드나 메서드 같은 정보를 들여다보는 기능이에요."
+      expect: [true]
 
 - lesson: reflection-annotation
   question: q2
@@ -872,6 +1071,9 @@
     - kind: wrong
       answer: "실행 중에 클래스에 새 메서드를 추가하거나 소스 코드를 고칠 수 있어요. 치르는 건 딱히 없고 편해서 많이 써요."
       expect: [false, false]
+    - kind: short
+      answer: "이름 문자열만으로 메서드를 호출할 수 있는데, 대신 잘못된 게 컴파일 때가 아니라 실행해 봐야 드러나요."
+      expect: [true, true]
 
 - lesson: reflection-annotation
   question: q3
@@ -885,6 +1087,9 @@
     - kind: wrong
       answer: "어노테이션은 붙이면 그 기능을 실행해 주는 일종의 함수예요. 실행 중에 읽으려면 클래스에 public을 붙여야 해요."
       expect: [false, false]
+    - kind: short
+      answer: "어노테이션은 그냥 붙여 두는 표시라 스스로는 아무 일도 안 해요. 실행 중에 읽으려면 런타임까지 남게 선언해 줘야 하고요."
+      expect: [true, true]
 
 - lesson: reflection-annotation
   question: q4
@@ -898,6 +1103,9 @@
     - kind: wrong
       answer: "컴파일할 때 어노테이션 프로세서가 코드를 생성해 줘요. 롬복처럼요. 그래서 실행할 때는 이미 다 만들어진 코드가 도는 거예요."
       expect: [false, false, false]
+    - kind: short
+      answer: "기동할 때 클래스를 훑어서 어노테이션 달린 걸 찾고, 스프링이 그 객체를 만든 다음 어노테이션 붙은 생성자나 필드에 다른 빈을 꽂아 줘요."
+      expect: [true, true, true]
 
 - lesson: modern-java
   question: q1
@@ -911,6 +1119,9 @@
     - kind: wrong
       answer: "봉인 클래스요. 자바 17에 정식으로 들어온 기능입니다."
       expect: [false]
+    - kind: short
+      answer: "그 타입을 누가 상속하거나 구현할 수 있는지 정해 둔 것들로 제한해요."
+      expect: [true]
 
 - lesson: modern-java
   question: q2
@@ -924,6 +1135,9 @@
     - kind: wrong
       answer: "스위치가 점프 테이블을 써서 instanceof를 여러 번 하는 것보다 훨씬 빨라요. 성능 차이예요."
       expect: [false, false]
+    - kind: short
+      answer: "switch는 경우를 다 다뤘는지 컴파일러가 검사해 주는데, instanceof로 이어 쓰면 그런 검사가 없어서 빠뜨려도 몰라요."
+      expect: [true, true]
 
 - lesson: modern-java
   question: q3
@@ -937,6 +1151,9 @@
     - kind: wrong
       answer: "패턴 매칭이요. 자바 21에 정식으로 들어온 기능이에요."
       expect: [false]
+    - kind: short
+      answer: "타입을 확인하면서 레코드 안의 값들을 바로 변수로 꺼낼 수 있어요."
+      expect: [true]
 
 - lesson: modern-java
   question: q4
@@ -950,6 +1167,9 @@
     - kind: wrong
       answer: "대수적 데이터 타입을 쓸 수 있게 돼요. 함수형 스타일이죠."
       expect: [false]
+    - kind: short
+      answer: "새 하위 타입을 추가하면 그걸 처리 안 한 switch가 전부 컴파일 에러로 드러나요."
+      expect: [true]
 
 - lesson: number-limits
   question: q1
@@ -963,6 +1183,9 @@
     - kind: wrong
       answer: "ArithmeticException이 터져요. 0으로 나눌 때처럼 예외가 나서 프로그램이 멈춥니다."
       expect: [false, false]
+    - kind: short
+      answer: "에러 없이 조용히 넘어가고, 반대쪽 끝으로 돌아서 엉뚱한 값이 나와요."
+      expect: [true, true]
 
 - lesson: number-limits
   question: q2
@@ -976,6 +1199,9 @@
     - kind: wrong
       answer: "자바 덧셈 연산에 버그가 있어서 그래요. 그래서 strictfp를 붙이면 0.3이 정확히 나와요."
       expect: [false, false]
+    - kind: short
+      answer: "double은 2진수로 저장하는데 0.1은 2진수로 딱 안 떨어져서 근삿값이 들어가서요."
+      expect: [true, true]
 
 - lesson: number-limits
   question: q3
@@ -989,6 +1215,9 @@
     - kind: wrong
       answer: "float은 정밀도가 낮으니까 안 되고요, 정밀도가 두 배인 double을 쓰면 돈 계산에는 충분해요."
       expect: [false]
+    - kind: short
+      answer: "저는 BigDecimal로 계산해요. double로 하면 오차가 생기니까요."
+      expect: [true]
 
 - lesson: number-limits
   question: q4
@@ -1002,3 +1231,6 @@
     - kind: wrong
       answer: "객체니까 ==로 하면 안 되고 equals로 비교해야 해요. equals가 값을 비교해 주니까요."
       expect: [false, false]
+    - kind: short
+      answer: "compareTo가 0인지 봐요. equals는 소수 자릿수까지 같아야 true라서 안 써요."
+      expect: [true, true]

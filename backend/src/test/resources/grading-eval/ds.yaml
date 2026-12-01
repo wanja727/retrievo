@@ -1,6 +1,7 @@
 # 채점 품질을 재는 답 세트 (자료구조와 알고리즘 단원). 쓰는 기준과 종류의 뜻은 oop.yaml의 머리말에 있다.
 # 2026-11-30에 모든 핵심 질문에 good, partial, wrong을 하나씩 적었다. 포인트가 1개인 질문은 partial 대신 wrong이 2개다.
 # 답을 쓰다가 알게 된 포인트의 약점은 notes.md에 있다.
+# 2026-12-01에 질문마다 short(모두 들어 있지만 짧게 말했다)를 하나씩 더했다.
 
 - lesson: time-complexity
   question: q1
@@ -14,6 +15,9 @@
     - kind: wrong
       answer: "빅오요. O(n) 이런 식으로 적는 알고리즘 성능 지표예요."
       expect: [false]
+    - kind: short
+      answer: "데이터가 늘어날 때 연산 수가 얼마나 빠르게 늘어나는지, 그 증가 추세를 나타내요."
+      expect: [true]
 
 - lesson: time-complexity
   question: q2
@@ -27,6 +31,9 @@
     - kind: wrong
       answer: "코드 줄 수를 세요. 코드가 길수록 시간 복잡도가 높고 짧으면 낮아요."
       expect: [false, false]
+    - kind: short
+      answer: "반복문이 몇 겹인지 봐요. 한 겹이면 O(n), 두 겹이면 n 제곱이요."
+      expect: [true, true]
 
 - lesson: time-complexity
   question: q3
@@ -40,6 +47,9 @@
     - kind: wrong
       answer: "그건 빅오 표기법 정의대로 보면 돼요. 입력마다 다른 건 점근 표기로 정리하는 거라서요."
       expect: [false]
+    - kind: short
+      answer: "특별한 말이 없으면 보통 제일 오래 걸리는 최악의 경우를 말해요."
+      expect: [true]
 
 - lesson: time-complexity
   question: q4
@@ -53,6 +63,9 @@
     - kind: wrong
       answer: "서버 CPU가 느릴 때 문제가 됩니다. 사양 좋은 장비에서는 복잡도 차이가 안 나요."
       expect: [false]
+    - kind: short
+      answer: "음 데이터 건수가 많이 늘어났을 때 문제가 됩니다."
+      expect: [true]
 
 - lesson: array-and-linked-list
   question: q1
@@ -66,6 +79,9 @@
     - kind: wrong
       answer: "ArrayList는 배열이 아니라 노드를 포인터로 이어 붙이는 구조라서 넣을 때마다 노드 하나만 달면 돼요."
       expect: [false, false]
+    - kind: short
+      answer: "꽉 차면 더 큰 배열을 새로 잡고 기존 원소를 거기로 다 복사해요."
+      expect: [true, true]
 
 - lesson: array-and-linked-list
   question: q2
@@ -79,6 +95,9 @@
     - kind: wrong
       answer: "둘 다 맨 뒤에 붙인 다음에 정렬을 다시 해서 자리를 맞춰요."
       expect: [false, false, false]
+    - kind: short
+      answer: "ArrayList는 뒤에 있는 원소를 한 칸씩 밀고, LinkedList는 거기까지 노드를 타고 가서 앞뒤 링크만 바꿔요."
+      expect: [true, true, true]
 
 - lesson: array-and-linked-list
   question: q3
@@ -92,6 +111,9 @@
     - kind: wrong
       answer: "인덱스로 조회를 많이 할 때 더 빨라요. get이 빠르거든요."
       expect: [false]
+    - kind: short
+      answer: "맨 앞에 넣었다 뺐다 하는 일이 잦을 때만 더 빨라요."
+      expect: [true]
 
 - lesson: stack-and-queue
   question: q1
@@ -105,6 +127,9 @@
     - kind: wrong
       answer: "스택은 넣은 순서대로 나오고 큐는 넣은 순서 거꾸로 나와요."
       expect: [false, false]
+    - kind: short
+      answer: "스택은 최근에 넣은 것부터, 큐는 들어온 차례대로 꺼내요."
+      expect: [true, true]
 
 - lesson: stack-and-queue
   question: q2
@@ -118,6 +143,9 @@
     - kind: wrong
       answer: "컬렉션 프레임워크에 있는 자료구조를 쓰면 돼요. java.util에 다 있어요."
       expect: [false]
+    - kind: short
+      answer: "스택이든 큐든 그냥 ArrayDeque 하나로 다 씁니다."
+      expect: [true]
 
 - lesson: stack-and-queue
   question: q3
@@ -131,6 +159,9 @@
     - kind: wrong
       answer: "덱이라서 그래요. 양쪽 끝 연산이 다 O(1)이 되게 설계된 자료구조거든요."
       expect: [false]
+    - kind: short
+      answer: "남은 걸 앞으로 땡기는 게 아니라 시작 위치 표시만 다음 칸으로 넘겨서요."
+      expect: [true]
 
 - lesson: hash-table
   question: q1
@@ -144,6 +175,9 @@
     - kind: wrong
       answer: "키를 정렬된 상태로 보관해 두고 이진 탐색으로 찾아요. 그래서 빨라요."
       expect: [false, false]
+    - kind: short
+      answer: "키 해시코드로 몇 번째 칸인지 계산해서 넣고, 찾을 때도 똑같이 계산해서 그 칸만 봐요."
+      expect: [true, true]
 
 - lesson: hash-table
   question: q2
@@ -157,6 +191,9 @@
     - kind: wrong
       answer: "나중에 넣은 키가 먼저 있던 걸 덮어써요. 그래서 앞의 값은 사라집니다."
       expect: [false, false]
+    - kind: short
+      answer: "같은 칸에 줄줄이 연결해 두고, 찾을 땐 그걸 따라가면서 equals로 비교해요."
+      expect: [true, true]
 
 - lesson: hash-table
   question: q3
@@ -170,6 +207,9 @@
     - kind: wrong
       answer: "배열이 완전히 꽉 차서 빈 칸이 하나도 없을 때 한 칸씩 늘려요."
       expect: [false, false]
+    - kind: short
+      answer: "개수가 배열 크기의 75퍼센트를 넘으면 배열을 두 배로 키워요."
+      expect: [true, true]
 
 - lesson: hash-table
   question: q4
@@ -183,6 +223,9 @@
     - kind: wrong
       answer: "해시맵은 원래 순서 보장을 안 하는 컬렉션이라서요. 순서가 필요하면 링크드해시맵 쓰면 됩니다."
       expect: [false]
+    - kind: short
+      answer: "자리가 넣은 순서가 아니라 키 해시값으로 정해지니까요."
+      expect: [true]
 
 - lesson: recursion
   question: q1
@@ -196,6 +239,9 @@
     - kind: wrong
       answer: "JVM이 정해진 횟수만큼 호출되면 알아서 끊어 줘요. 그래서 따로 신경 쓸 건 없어요."
       expect: [false, false]
+    - kind: short
+      answer: "자기를 더 안 부르고 바로 리턴하는 조건에서 끝나요. 호출마다 입력이 줄어서 거기로 가까워져야 하고요."
+      expect: [true, true]
 
 - lesson: recursion
   question: q2
@@ -209,6 +255,9 @@
     - kind: wrong
       answer: "재귀는 같은 함수니까 프레임 하나를 계속 재사용해요. 그래서 스택은 안 늘어나고 변수 값만 덮어써집니다."
       expect: [false, false]
+    - kind: short
+      answer: "호출마다 지역 변수 담긴 프레임이 쌓이고, 끝 조건에 닿으면 마지막에 쌓인 것부터 거꾸로 돌아와요."
+      expect: [true, true]
 
 - lesson: recursion
   question: q3
@@ -222,6 +271,9 @@
     - kind: wrong
       answer: "재귀는 반복문보다 항상 빠르니까 성능이 필요할 때 써요. 반복문으로는 못 바꾸는 경우가 많아요."
       expect: [false, false]
+    - kind: short
+      answer: "작은 조각도 전체랑 같은 구조인 문제에 써요. 루프로 바꾸는 것도 돼요."
+      expect: [true, true]
 
 - lesson: recursion
   question: q4
@@ -235,6 +287,9 @@
     - kind: wrong
       answer: "시간 복잡도가 지수인 경우요. 그럴 땐 DP 쓰면 됩니다."
       expect: [false]
+    - kind: short
+      answer: "이미 계산한 걸 같은 인자로 또 부르고 또 부를 때요."
+      expect: [true]
 
 - lesson: sorting
   question: q1
@@ -248,6 +303,9 @@
     - kind: wrong
       answer: "메모리를 너무 많이 써서요. 데이터만큼 배열을 하나 더 만들어야 해서 큰 데이터는 메모리가 터져요."
       expect: [false, false]
+    - kind: short
+      answer: "옆끼리 비교해서 바꾸는 한 바퀴를 n번 가까이 돌아서 비교가 n 제곱이 되거든요."
+      expect: [true, true]
 
 - lesson: sorting
   question: q2
@@ -261,6 +319,9 @@
     - kind: wrong
       answer: "비교를 안 하고 값을 인덱스로 써서 바로 자리에 넣기 때문에 빨라요."
       expect: [false, false]
+    - kind: short
+      answer: "쪼개서 각각 재귀로 정렬하는데, 쪼개는 깊이가 log n이고 층마다 n만큼 일하니까요."
+      expect: [true, true]
 
 - lesson: sorting
   question: q3
@@ -274,6 +335,9 @@
     - kind: wrong
       answer: "안정 정렬은 입력이 뭐가 들어와도 속도가 일정한 정렬이에요. 자바는 퀵 정렬을 써서 안정 정렬이 아니에요."
       expect: [false, false]
+    - kind: short
+      answer: "같은 값끼리는 원래 앞뒤 순서가 유지되는 거고, 자바에서 객체 정렬은 안정이에요."
+      expect: [true, true]
 
 - lesson: sorting
   question: q4
@@ -287,6 +351,9 @@
     - kind: wrong
       answer: "equals랑 hashCode를 오버라이드하면 그걸 보고 정렬해 줘요."
       expect: [false, false]
+    - kind: short
+      answer: "기본 순서는 Comparable 구현해서 compareTo로 정하고, 상황마다 다르면 Comparator를 넘겨요."
+      expect: [true, true]
 
 - lesson: binary-search
   question: q1
@@ -300,6 +367,9 @@
     - kind: wrong
       answer: "앞에서부터 하나씩 보다가 찾는 값보다 큰 게 나오면 멈춰요. 그래서 끝까지 안 봐도 돼요."
       expect: [false, false]
+    - kind: short
+      answer: "정렬된 데이터에서 중간값이랑 비교해서 찾는 값이 있을 리 없는 절반을 날려요."
+      expect: [true, true]
 
 - lesson: binary-search
   question: q2
@@ -313,6 +383,9 @@
     - kind: wrong
       answer: "데이터가 아주 많을 때면 언제든 쓸 수 있어요. 순서는 상관없고 개수만 많으면 효과가 있어요."
       expect: [false, false]
+    - kind: short
+      answer: "찾는 기준으로 정렬돼 있어야 하고, 가운데 원소에 인덱스로 바로 접근할 수 있어야 해요."
+      expect: [true, true]
 
 - lesson: binary-search
   question: q3
@@ -326,6 +399,9 @@
     - kind: wrong
       answer: "NoSuchElementException을 던집니다. 그래서 try catch로 감싸야 해요."
       expect: [false]
+    - kind: short
+      answer: "-1 고정이 아니라 들어가야 할 위치를 담은 음수를 돌려줘요."
+      expect: [true]
 
 - lesson: binary-search
   question: q4
@@ -339,6 +415,9 @@
     - kind: wrong
       answer: "재귀로 짜면 스택 오버플로가 나는 게 제일 흔한 실수예요. 배열이 조금만 커도 터져요."
       expect: [false, false]
+    - kind: short
+      answer: "while 조건이랑 범위 좁히는 방식이 어긋나면 무한 루프나 누락이 생기고, mid를 (low+high)/2로 구하면 오버플로 나요."
+      expect: [true, true]
 
 - lesson: binary-search-tree
   question: q1
@@ -352,6 +431,9 @@
     - kind: wrong
       answer: "이진 탐색이랑 같은 원리로 찾아요. 그래서 로그 n에 찾을 수 있습니다."
       expect: [false]
+    - kind: short
+      answer: "맨 위부터 비교해서 작으면 왼쪽 자식, 크면 오른쪽 자식으로 내려가요."
+      expect: [true]
 
 - lesson: binary-search-tree
   question: q2
@@ -365,6 +447,9 @@
     - kind: wrong
       answer: "넣는 순서는 상관없어요. 어차피 작으면 왼쪽 크면 오른쪽 규칙대로 들어가니까 같은 값들이면 결국 같은 모양의 트리가 나와요."
       expect: [false, false]
+    - kind: short
+      answer: "정렬된 걸 차례로 넣으면 한쪽으로만 늘어진 일자가 돼서 검색이나 삽입이 O(n)으로 떨어져요."
+      expect: [true, true]
 
 - lesson: binary-search-tree
   question: q3
@@ -378,6 +463,9 @@
     - kind: wrong
       answer: "트리맵은 키를 해시해서 버킷에 골고루 뿌리니까 한쪽으로 안 몰려요."
       expect: [false, false]
+    - kind: short
+      answer: "넣고 뺄 때 노드를 돌려서 균형을 잡는 트리라서 어떤 순서로 넣어도 높이가 로그 n쯤에 머물러요."
+      expect: [true, true]
 
 - lesson: binary-search-tree
   question: q4
@@ -391,6 +479,9 @@
     - kind: wrong
       answer: "데이터가 많을 때요. 해시맵은 충돌이 나면 느려지는데 트리맵은 트리라서 항상 더 빨라요. 그리고 트리맵은 스레드 세이프하고요."
       expect: [false, false]
+    - kind: short
+      answer: "키를 정렬된 순서로 다뤄야 할 때요. 그게 아니면 해시맵이 조회가 빠르니까 해시맵 쓰고요."
+      expect: [true, true]
 
 - lesson: heap-priority-queue
   question: q1
@@ -404,6 +495,9 @@
     - kind: wrong
       answer: "넣을 때마다 전체를 정렬해 두는 리스트라서요. 정렬돼 있으니까 꺼낼 때 고민할 게 없죠."
       expect: [false, false]
+    - kind: short
+      answer: "부모가 자식보다 크지 않게 유지되는 힙이라 최솟값이 항상 루트에 있어요."
+      expect: [true, true]
 
 - lesson: heap-priority-queue
   question: q2
@@ -417,6 +511,9 @@
     - kind: wrong
       answer: "넣거나 꺼낼 때마다 회전을 해서 왼쪽은 작고 오른쪽은 크게 맞춰요. 레드블랙 트리처럼 색깔로 균형 잡는 거죠."
       expect: [false, false]
+    - kind: short
+      answer: "넣을 땐 끝에 붙여서 부모보다 작으면 바꾸며 올리고, 뺄 땐 루트를 꺼내고 마지막 걸 거기 놓고 자식이랑 바꾸며 내려요."
+      expect: [true, true]
 
 - lesson: heap-priority-queue
   question: q3
@@ -430,6 +527,9 @@
     - kind: wrong
       answer: "컴패레이터를 안 넘겨서 그래요. 컴패레이터를 주면 출력할 때도 정렬돼서 나옵니다."
       expect: [false, false]
+    - kind: short
+      answer: "출력하면 내부 배열을 저장된 순서 그대로 보여 주는데, 힙은 맨 앞이 최소라는 것만 지키고 나머진 정렬 안 해요."
+      expect: [true, true]
 
 - lesson: heap-priority-queue
   question: q4
@@ -443,6 +543,9 @@
     - kind: wrong
       answer: "힙은 넣기만 하면 자동으로 전체가 정렬되니까 정렬을 따로 안 해도 돼서요. 앞에서부터 읽으면 끝이에요."
       expect: [false, false]
+    - kind: short
+      answer: "k개짜리 힙만 들고 가면 되고, 원소 하나에 log k만 드니까 전부 정렬하는 것보다 싸요."
+      expect: [true, true]
 
 - lesson: choosing-collections
   question: q1
@@ -456,6 +559,9 @@
     - kind: wrong
       answer: "데이터가 적으면 리스트, 많으면 셋, 아주 많으면 맵을 써요. 뒤로 갈수록 성능이 좋거든요."
       expect: [false, false, false]
+    - kind: short
+      answer: "순서나 인덱스로 꺼내면 리스트, 중복 막으려면 셋, 키로 찾으면 맵이요."
+      expect: [true, true, true]
 
 - lesson: choosing-collections
   question: q2
@@ -469,6 +575,9 @@
     - kind: wrong
       answer: "해시는 중복을 허용 안 하고 링크드해시는 중복을 허용하고, 트리는 계층 구조 데이터를 담을 때 써요."
       expect: [false, false]
+    - kind: short
+      answer: "Hash는 순서가 없고 LinkedHash는 넣은 순서, Tree는 정렬 순서예요. 조회는 앞의 둘이 O(1), Tree가 O(log n)이고요."
+      expect: [true, true]
 
 - lesson: choosing-collections
   question: q3
@@ -482,6 +591,9 @@
     - kind: wrong
       answer: "이넘이면 그냥 해시맵 쓰면 되고 큐는 벡터나 스택 클래스를 써요."
       expect: [false, false]
+    - kind: short
+      answer: "enum이 키면 EnumMap 쓰고, 큐는 ArrayDeque요."
+      expect: [true, true]
 
 - lesson: choosing-collections
   question: q4
@@ -495,6 +607,9 @@
     - kind: wrong
       answer: "컨커런트 모디피케이션 익셉션이요. 그럴 땐 removeIf 쓰면 돼요."
       expect: [false]
+    - kind: short
+      answer: "반복자 말고 컬렉션을 직접 고치면, 반복자가 다음으로 갈 때 바뀐 걸 눈치채고 예외를 던져요."
+      expect: [true]
 
 - lesson: graph-search
   question: q1
@@ -508,6 +623,9 @@
     - kind: wrong
       answer: "인접 리스트나 인접 행렬 쓰면 됩니다."
       expect: [false]
+    - kind: short
+      answer: "노드마다 연결된 이웃들을 리스트로 갖고 있게 해요. 인접 리스트요."
+      expect: [true]
 
 - lesson: graph-search
   question: q2
@@ -521,6 +639,9 @@
     - kind: wrong
       answer: "한 방향으로 갈 수 있는 데까지 쭉 들어갔다가 막히면 되돌아와서 다른 쪽으로 가요. 재귀로 짜죠."
       expect: [false, false]
+    - kind: short
+      answer: "시작점 가까운 데부터 한 겹씩 퍼져 나가요. 큐로 먼저 찾은 걸 먼저 처리하고요."
+      expect: [true, true]
 
 - lesson: graph-search
   question: q3
@@ -534,6 +655,9 @@
     - kind: wrong
       answer: "시작 노드랑 가까운 노드부터 레벨별로 차례대로 방문해요. 큐를 쓰고요."
       expect: [false, false]
+    - kind: short
+      answer: "한 방향으로 막힐 때까지 쭉 들어갔다가 돌아 나와서 안 가 본 데로 가요. 스택으로 그 순서가 나오고요."
+      expect: [true, true]
 
 - lesson: graph-search
   question: q4
@@ -547,6 +671,9 @@
     - kind: wrong
       answer: "깊이 우선이 최단 거리를 구할 때 쓰는 거고 너비 우선은 메모리를 적게 쓰고 싶을 때 써요."
       expect: [false, false]
+    - kind: short
+      answer: "BFS는 가중치 없는 그래프에서 최단 거리, DFS는 사이클 있는지 찾을 때 써요."
+      expect: [true, true]
 
 - lesson: greedy-and-dp
   question: q1
@@ -560,6 +687,9 @@
     - kind: wrong
       answer: "가능한 모든 경우를 다 해 보고 그중에 제일 좋은 걸 골라요. 그래서 항상 최적해가 나와요."
       expect: [false, false]
+    - kind: short
+      answer: "매번 지금 제일 좋아 보이는 걸 집고, 고른 건 다시 안 물러요."
+      expect: [true, true]
 
 - lesson: greedy-and-dp
   question: q2
@@ -573,6 +703,9 @@
     - kind: wrong
       answer: "그리디 선택 속성이 성립 안 할 때요. 그럴 땐 DP 써야 돼요."
       expect: [false]
+    - kind: short
+      answer: "지금 좋은 걸 골랐더니 남은 부분이 더 나빠지는 경우요."
+      expect: [true]
 
 - lesson: greedy-and-dp
   question: q3
@@ -586,6 +719,9 @@
     - kind: wrong
       answer: "문제를 반으로 쪼개서 각각 풀고 합치는 거라서 겹치는 계산이 애초에 안 생겨요. 병합 정렬처럼요."
       expect: [false, false]
+    - kind: short
+      answer: "큰 문제 답을 작은 문제 답들로 표현하는 식을 세우고, 작은 문제는 한 번만 풀어서 저장했다가 꺼내 써요."
+      expect: [true, true]
 
 - lesson: greedy-and-dp
   question: q4
@@ -599,6 +735,9 @@
     - kind: wrong
       answer: "입력이 작으면 DP, 크면 그리디요. DP는 메모리를 많이 써서 큰 입력엔 못 쓰거든요."
       expect: [false, false]
+    - kind: short
+      answer: "지금 고른 게 뒤를 망치지 않는다는 게 보장되면 그리디, 그게 안 되는데 같은 부분 문제가 반복되면 DP요."
+      expect: [true, true]
 
 - lesson: b-tree
   question: q1
@@ -612,6 +751,9 @@
     - kind: wrong
       answer: "이진 탐색 트리는 정렬이 안 돼 있어서 디스크를 처음부터 끝까지 풀스캔해야 하거든요."
       expect: [false, false]
+    - kind: short
+      answer: "노드에 키가 하나뿐이라 트리가 깊은데, 한 층 내려갈 때마다 디스크 페이지를 하나씩 읽어야 해서요."
+      expect: [true, true]
 
 - lesson: b-tree
   question: q2
@@ -625,6 +767,9 @@
     - kind: wrong
       answer: "데이터를 전부 메모리에 올려 놓고 찾아서 디스크를 아예 안 읽어요. 캐시랑 비슷한 거죠."
       expect: [false, false]
+    - kind: short
+      answer: "한 노드에 키를 몇백 개씩 넣고 자식도 그만큼 둬서, 트리가 낮아지니까 읽는 페이지가 적어요."
+      expect: [true, true]
 
 - lesson: b-tree
   question: q3
@@ -638,6 +783,9 @@
     - kind: wrong
       answer: "레드블랙 트리처럼 노드에 색을 칠하고 좌회전 우회전을 해서 균형을 맞춰요."
       expect: [false, false]
+    - kind: short
+      answer: "꽉 찬 노드는 반으로 나누고 가운데 키를 부모로 올려요. 그래서 리프가 다 같은 깊이에 있어요."
+      expect: [true, true]
 
 - lesson: b-tree
   question: q4
@@ -651,6 +799,9 @@
     - kind: wrong
       answer: "B+트리는 노드 하나에 자식을 두 개만 둬서 구조가 단순하고, 범위 조회는 해시로 바로 찾아서 빠릅니다."
       expect: [false, false, false]
+    - kind: short
+      answer: "데이터는 리프에만 있고 위에는 길 안내용 키만 있어요. 리프끼리 순서대로 이어져 있어서 시작 리프만 찾으면 옆으로 쭉 읽으면 돼요."
+      expect: [true, true, true]
 
 - lesson: shortest-path
   question: q1
@@ -664,6 +815,9 @@
     - kind: wrong
       answer: "BFS는 가중치가 있으면 무한 루프에 빠져요. 방문 체크를 못 하거든요."
       expect: [false, false]
+    - kind: short
+      answer: "BFS는 간선 수가 제일 적은 길을 찾는 건데, 비용이 제각각이면 간선이 적다고 제일 싼 길은 아니라서요."
+      expect: [true, true]
 
 - lesson: shortest-path
   question: q2
@@ -677,6 +831,9 @@
     - kind: wrong
       answer: "모든 간선을 가중치가 작은 순으로 정렬해 놓고 사이클이 안 생기게 하나씩 붙여 나가요."
       expect: [false, false]
+    - kind: short
+      answer: "확정 안 된 노드 중 거리가 제일 짧은 걸 확정하고, 그걸 거쳐 가는 게 더 짧으면 이웃 거리를 줄여요."
+      expect: [true, true]
 
 - lesson: shortest-path
   question: q3
@@ -690,6 +847,9 @@
     - kind: wrong
       answer: "가까운 것부터 봐야 큐가 안 넘쳐서 그런 거고, 음수면 거리 배열에 음수를 못 담아서 에러가 나요."
       expect: [false, false]
+    - kind: short
+      answer: "간선이 다 0 이상이면 딴 데 거쳐 오는 길이 지금 최단보다 짧을 수가 없어요. 음수가 끼면 돌아온 길이 더 짧아져서 확정한 값이 틀려요."
+      expect: [true, true]
 
 - lesson: shortest-path
   question: q4
@@ -703,3 +863,6 @@
     - kind: wrong
       answer: "우선순위 큐가 힙이라서 빨라요. 그냥 프라이어리티큐 쓰면 됩니다."
       expect: [false]
+    - kind: short
+      answer: "매번 전체를 훑지 않고 거리 제일 작은 노드를 우선순위 큐에서 꺼내요."
+      expect: [true]

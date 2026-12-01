@@ -205,6 +205,8 @@ public final class GradingEval {
         long outputTokens = 0;
         List<Long> millis = new ArrayList<>();
         List<String> misses = new ArrayList<>();
+        // 답의 종류마다 [답 수, 통과 여부가 맞은 답 수]. 짧은 정답(short)이 따로 얼마나 떨어지는지 보려고 나눠 센다
+        Map<String, int[]> byKind = new java.util.TreeMap<>();
 
         for (Outcome o : outcomes) {
             if (o.grade() == null) {
@@ -218,8 +220,11 @@ public final class GradingEval {
             millis.add(grade.usage().millis());
             answers++;
             boolean expectPass = o.item().expect().stream().allMatch(Boolean::booleanValue);
+            int[] kind = byKind.computeIfAbsent(o.item().kind(), k -> new int[2]);
+            kind[0]++;
             if (expectPass == grade.passed()) {
                 answersAgreed++;
+                kind[1]++;
             }
             for (int i = 0; i < o.item().points().size(); i++) {
                 boolean expect = o.item().expect().get(i);
@@ -248,6 +253,8 @@ public final class GradingEval {
                 agreed, judged, percent(agreed, judged), falsePass, falseFail);
         System.out.printf("답 단위 통과 여부 일치 %d/%d (%.1f%%), 호출 실패 %d%n",
                 answersAgreed, answers, percent(answersAgreed, answers), failed);
+        byKind.forEach((kind, count) -> System.out.printf("  %s: 답 %d개 가운데 %d개 일치 (%.1f%%)%n",
+                kind, count[0], count[1], percent(count[1], count[0])));
         if (!millis.isEmpty()) {
             System.out.printf("응답 시간 중앙값 %dms, 90%% %dms, 최대 %dms%n",
                     millis.get(millis.size() / 2), millis.get(millis.size() * 9 / 10), millis.get(millis.size() - 1));

@@ -1,5 +1,6 @@
 # 채점 품질을 재는 답 세트 (JPA 단원). 쓰는 기준과 종류의 뜻은 oop.yaml의 머리말에 있다.
 # 2026-11-30에 모든 핵심 질문에 good, partial, wrong을 하나씩 적었다. 포인트가 1개인 질문은 partial 대신 wrong이 2개다.
+# 2026-12-01에 질문마다 short(모두 들어 있지만 짧게 말했다)를 하나씩 더했다. 개념을 아는 학습자가 핵심만 한두 문장으로 말한 답이다.
 # 답을 쓰다가 알게 된 포인트의 약점은 notes.md에 있다.
 
 - lesson: jpa-basics
@@ -14,6 +15,9 @@
     - kind: wrong
       answer: "ORM은 디비 커넥션을 관리해주는 거고요, JPA랑 하이버네이트는 서로 경쟁하는 다른 ORM 프레임워크예요. 스프링에서는 JPA를 주로 쓰고요."
       expect: [false, false, false]
+    - kind: short
+      answer: "ORM은 객체랑 테이블 사이 변환 코드를 대신 해 주고, JPA는 자바 표준 스펙, 하이버네이트는 그 구현체예요."
+      expect: [true, true, true]
 
 - lesson: jpa-basics
   question: q2
@@ -27,6 +31,9 @@
     - kind: wrong
       answer: "테이블을 먼저 만들어두고 XML 매퍼 파일에 select 문이랑 리절트 맵을 적어서 클래스 필드랑 컬럼을 하나하나 연결해줘야 해요."
       expect: [false, false]
+    - kind: short
+      answer: "엔티티 어노테이션 달고 필드마다 컬럼 매핑을 적어 두면, 하이버네이트가 그걸 보고 테이블이랑 쿼리를 만들어요."
+      expect: [true, true]
 
 - lesson: jpa-basics
   question: q3
@@ -40,6 +47,9 @@
     - kind: wrong
       answer: "컴파일할 때 롬복처럼 어노테이션 프로세서가 구현 클래스 소스 코드를 생성해줘서 그래요. 빌드 폴더에 가보면 구현 클래스 파일이 있어요."
       expect: [false, false]
+    - kind: short
+      answer: "스프링 데이터가 런타임에 구현 프록시를 만들어서 빈으로 등록하고, 쿼리는 메서드 이름 보고 만들어요."
+      expect: [true, true]
 
 - lesson: jpa-basics
   question: q4
@@ -53,6 +63,9 @@
     - kind: wrong
       answer: "거의 같은데 JPQL은 JPA 전용 문법이라 조인이나 서브쿼리가 안 되고 단순 조회만 돼요. 복잡한 건 네이티브로 써야 하고요."
       expect: [false, false]
+    - kind: short
+      answer: "테이블 말고 엔티티랑 필드 이름으로 쓰고, 하이버네이트가 그걸 진짜 SQL로 번역해서 날려요."
+      expect: [true, true]
 
 - lesson: jpa-persistence-context
   question: q1
@@ -66,6 +79,9 @@
     - kind: wrong
       answer: "디비 커넥션을 미리 만들어서 모아두는 풀이에요. 애플리케이션이 뜰 때 한 번 생기고 서버 내려갈 때까지 모든 요청이 같이 써요."
       expect: [false, false]
+    - kind: short
+      answer: "엔티티를 들고 관리하는 일종의 메모리 공간이고, 보통 트랜잭션이랑 같이 열리고 같이 닫혀요."
+      expect: [true, true]
 
 - lesson: jpa-persistence-context
   question: q2
@@ -79,6 +95,9 @@
     - kind: wrong
       answer: "1차 캐시 때문입니다."
       expect: [false]
+    - kind: short
+      answer: "처음 읽은 엔티티를 영속성 컨텍스트가 갖고 있어서 두 번째는 DB 안 가고 그걸 줘요."
+      expect: [true]
 
 - lesson: jpa-persistence-context
   question: q3
@@ -92,6 +111,9 @@
     - kind: wrong
       answer: "persist를 호출하는 그 줄에서 바로 인서트가 나가요. 그래서 코드에 적은 순서 그대로 쿼리가 실행돼요."
       expect: [false, false]
+    - kind: short
+      answer: "쌓아 뒀다가 플러시 때 몰아서 나가고, 순서는 호출 순서랑 상관없이 인서트, 업데이트, 딜리트 순이에요."
+      expect: [true, true]
 
 - lesson: jpa-persistence-context
   question: q4
@@ -105,6 +127,9 @@
     - kind: wrong
       answer: "setter 안에 프록시가 걸려 있어서 setter를 호출하는 순간 바로 디비에 업데이트를 보내요. 그래서 세이브가 필요 없어요."
       expect: [false, false]
+    - kind: short
+      answer: "처음 읽을 때 복사본을 떠 두고 플러시 때 비교해서, 달라졌으면 업데이트를 알아서 만들어 보내요."
+      expect: [true, true]
 
 - lesson: jpa-persistence-context
   question: q5
@@ -118,6 +143,9 @@
     - kind: wrong
       answer: "트랜잭션 밖에서는 디비 커넥션이 읽기 전용이라 업데이트 쿼리가 나가긴 하는데 디비가 거부해서 그래요."
       expect: [false, false]
+    - kind: short
+      answer: "트랜잭션 끝나면 컨텍스트가 닫혀서 준영속이 되고, 그러면 더티 체킹을 안 해서 업데이트가 안 생겨요."
+      expect: [true, true]
 
 - lesson: association-owner
   question: q1
@@ -131,6 +159,9 @@
     - kind: wrong
       answer: "외래 키는 숫자고 참조는 객체라는 타입 차이예요. 그리고 외래 키는 한쪽으로만 조인되니까 양방향으로 하려면 테이블 양쪽에 외래 키 컬럼을 하나씩 만들어야 해요."
       expect: [false, false]
+    - kind: short
+      answer: "테이블은 FK 하나로 양쪽 다 조인되는데, 객체는 참조가 한 방향이라 양쪽으로 가려면 필드가 둘 있어야 돼요."
+      expect: [true, true]
 
 - lesson: association-owner
   question: q2
@@ -144,6 +175,9 @@
     - kind: wrong
       answer: "mappedBy를 적은 쪽이 주인이에요. 그래서 팀의 멤버 리스트에 add를 해야 디비에 반영되고 멤버 쪽 팀 필드는 읽기 전용이에요."
       expect: [false, false]
+    - kind: short
+      answer: "FK 있는 쪽 필드, 즉 주인 쪽만 반영되고 맵드바이 쪽 컬렉션은 건드려도 FK가 안 바뀌어요."
+      expect: [true, true]
 
 - lesson: association-owner
   question: q3
@@ -157,6 +191,9 @@
     - kind: wrong
       answer: "연관관계 편의 메서드를 안 써서 문제가 됩니다. 양방향이면 편의 메서드를 꼭 만들어야 합니다."
       expect: [false]
+    - kind: short
+      answer: "같은 트랜잭션 안에서 반대쪽 컬렉션엔 반영이 안 돼서, 메모리 객체랑 DB 상태가 안 맞아요."
+      expect: [true]
 
 - lesson: association-owner
   question: q4
@@ -170,6 +207,9 @@
     - kind: wrong
       answer: "양방향은 항상 걸어두는 게 편해서 기본으로 쓰고요, 일대다 단방향은 조인 테이블이 무조건 생겨서 조회가 느려지니까 피해요."
       expect: [false, false]
+    - kind: short
+      answer: "기본은 다대일 단방향, 반대로 탈 일 생기면 양방향을 더해요. 일대다 단방향은 FK가 남의 테이블이라 인서트 뒤 업데이트가 더 나가요."
+      expect: [true, true]
 
 - lesson: proxy-lazy-loading
   question: q1
@@ -183,6 +223,9 @@
     - kind: wrong
       answer: "지연 로딩이면 아직 안 가져왔으니까 필드에 null이 들어 있어요. 그러다 getter를 부르면 그때 값이 채워져요."
       expect: [false, false]
+    - kind: short
+      answer: "진짜 객체 말고 프록시가 들어 있는데, 아이디만 알고 나머지 필드는 아직 비어 있어요."
+      expect: [true, true]
 
 - lesson: proxy-lazy-loading
   question: q2
@@ -196,6 +239,9 @@
     - kind: wrong
       answer: "프록시가 초기화될 때 보냅니다."
       expect: [false]
+    - kind: short
+      answer: "프록시에서 이름 같은 값을 처음 읽는 순간에 한 번 나가요."
+      expect: [true]
 
 - lesson: proxy-lazy-loading
   question: q3
@@ -209,6 +255,9 @@
     - kind: wrong
       answer: "지연 로딩 때문에 나는 예외입니다. 페치 타입이 레이지면 발생합니다."
       expect: [false]
+    - kind: short
+      answer: "트랜잭션 끝나서 영속성 컨텍스트가 닫혔는데 아직 로딩 안 된 프록시를 건드려서 나요."
+      expect: [true]
 
 - lesson: proxy-lazy-loading
   question: q4
@@ -222,6 +271,9 @@
     - kind: wrong
       answer: "그건 프록시 초기화 문제라서요, 하이버네이트 쪽 설정을 잘 잡아주면 해결됩니다."
       expect: [false]
+    - kind: short
+      answer: "조회 쿼리에서 연관까지 조인으로 같이 끌어오면 안 터져요."
+      expect: [true]
 
 - lesson: jpa-n-plus-1
   question: q1
@@ -235,6 +287,9 @@
     - kind: wrong
       answer: "지연 로딩 쓰면 생기는 JPA의 유명한 성능 문제입니다."
       expect: [false]
+    - kind: short
+      answer: "목록을 한 번 조회했는데 각 행의 연관을 가져오느라 쿼리가 건마다 하나씩 더 나가는 거예요."
+      expect: [true]
 
 - lesson: jpa-n-plus-1
   question: q2
@@ -248,6 +303,9 @@
     - kind: wrong
       answer: "EAGER로 바꾸면 항상 조인으로 한 번에 가져오니까 N+1은 해결돼요. 다만 조인이 무거워서 안 쓰는 거지 해결이 안 되는 건 아니에요."
       expect: [false, false]
+    - kind: short
+      answer: "EAGER는 로딩 시점만 당길 뿐이고, 건마다 따로 셀렉트하는 건 그대로라 쿼리 수가 똑같아요."
+      expect: [true, true]
 
 - lesson: jpa-n-plus-1
   question: q3
@@ -261,6 +319,9 @@
     - kind: wrong
       answer: "그건 fetch join 쓰면 됩니다."
       expect: [false]
+    - kind: short
+      answer: "건마다 따로 말고, 조인을 걸어서 쿼리 한 방에 연관까지 같이 가져오면 돼요."
+      expect: [true]
 
 - lesson: jpa-n-plus-1
   question: q4
@@ -274,6 +335,9 @@
     - kind: wrong
       answer: "컬렉션을 fetch join하고 Pageable을 넘기면 돼요. 하이버네이트가 limit을 알아서 SQL에 붙여주니까 그냥 쓰면 됩니다."
       expect: [false, false]
+    - kind: short
+      answer: "컬렉션까지 페이징하면 배치 사이즈를 써요. 컬렉션을 페치 조인하면 DB에서 못 자르고 다 퍼 와서 메모리에서 잘라서요."
+      expect: [true, true]
 
 - lesson: osiv
   question: q1
@@ -287,6 +351,9 @@
     - kind: wrong
       answer: "음 HTTP 세션이요. 로그인 정보 같은 게 담긴 세션을 요청이 끝날 때까지 열어 두는 설정이라서 이름도 오픈 세션이죠."
       expect: [false]
+    - kind: short
+      answer: "영속성 컨텍스트를 응답 나갈 때까지 안 닫고 열어 둬요."
+      expect: [true]
 
 - lesson: osiv
   question: q2
@@ -300,6 +367,9 @@
     - kind: wrong
       answer: "오픈 세션 인 뷰가 되는 거죠. 스프링 부트는 기본이 켜져 있어요."
       expect: [false]
+    - kind: short
+      answer: "서비스 트랜잭션이 끝났어도 컨트롤러에서 레이지 로딩이 정상적으로 돼요."
+      expect: [true]
 
 - lesson: osiv
   question: q3
@@ -313,6 +383,9 @@
     - kind: wrong
       answer: "지연 로딩을 못 쓰게 돼요. 켜 두면 컨트롤러에서 연관 엔티티를 읽을 때 예외가 나서 전부 DTO로 바꿔야 해요."
       expect: [false, false]
+    - kind: short
+      answer: "요청 끝날 때까지 DB 커넥션을 물고 있어서, 풀이 금방 바닥나 동시에 받을 수 있는 요청이 줄어요."
+      expect: [true, true]
 
 - lesson: osiv
   question: q4
@@ -326,6 +399,9 @@
     - kind: wrong
       answer: "컨트롤러는 트랜잭션 밖이니까 엔티티가 준영속이 돼서 뭘 바꿔도 절대 디비에 안 들어가요. OSIV랑은 상관없어요."
       expect: [false, false]
+    - kind: short
+      answer: "여전히 영속 상태라서, 그 요청에서 뒤에 다른 트랜잭션이 커밋되면 같이 업데이트돼 버려요."
+      expect: [true, true]
 
 - lesson: osiv
   question: q5
@@ -339,6 +415,9 @@
     - kind: wrong
       answer: "끄면 지연 로딩을 아예 못 쓰니까 연관관계를 다 EAGER로 바꿔서 조회할 때 한 번에 끝내야 해요."
       expect: [false, false]
+    - kind: short
+      answer: "서비스 트랜잭션 안에서 다 로딩하고, 컨트롤러엔 엔티티 말고 필요한 것만 담은 DTO로 넘겨요."
+      expect: [true, true]
 
 - lesson: cascade-orphan
   question: q1
@@ -352,6 +431,9 @@
     - kind: wrong
       answer: "연관관계로 묶여 있으니까 아무 설정 없이도 부모를 저장하면 JPA가 컬렉션을 보고 자식까지 자동으로 저장해줘요."
       expect: [false, false]
+    - kind: short
+      answer: "캐스케이드를 안 걸었으면 부모만 저장되고, 걸어 두면 자식도 같이 저장돼요."
+      expect: [true, true]
 
 - lesson: cascade-orphan
   question: q2
@@ -365,6 +447,9 @@
     - kind: wrong
       answer: "설정이 없으면 부모만 지워지고 자식은 외래 키가 자동으로 null이 돼서 남아요. cascade를 걸어도 자식은 안 지워지고 orphanRemoval까지 켜야 지워져요."
       expect: [false, false]
+    - kind: short
+      answer: "리무브 전이가 없으면 자식이 FK로 물고 있어서 삭제가 안 되고, 있으면 자식부터 지우고 부모를 지워요."
+      expect: [true, true]
 
 - lesson: cascade-orphan
   question: q3
@@ -378,6 +463,9 @@
     - kind: wrong
       answer: "컬렉션에서 빼면 옵션이랑 상관없이 자식의 외래 키가 null로 업데이트돼요. 행은 남고 부모랑 연결만 끊어져요."
       expect: [false, false]
+    - kind: short
+      answer: "고아 제거를 켰으면 뺀 자식 행이 삭제되고, 안 켰으면 디비엔 아무 변화 없어요."
+      expect: [true, true]
 
 - lesson: cascade-orphan
   question: q4
@@ -391,6 +479,9 @@
     - kind: wrong
       answer: "원투매니에 캐스케이드 올이랑 오펀 리무벌 트루를 같이 주는 식으로 씁니다."
       expect: [false]
+    - kind: short
+      answer: "자식이 그 부모 하나한테만 딸려서 같이 생기고 같이 없어지는 관계일 때만 써요."
+      expect: [true]
 
 - lesson: jpa-bulk-update
   question: q1
@@ -404,6 +495,9 @@
     - kind: wrong
       answer: "둘 다 결국 쿼리는 똑같이 나가는데 벌크 연산은 JDBC 배치로 묶어서 네트워크만 아끼는 거예요. 변경 감지를 배치로 보내는 게 벌크 연산이에요."
       expect: [false, false]
+    - kind: short
+      answer: "더티 체킹은 엔티티 하나당 업데이트가 하나씩 나가고, 벌크는 조건 맞는 걸 쿼리 한 방에 바꿔요."
+      expect: [true, true]
 
 - lesson: jpa-bulk-update
   question: q2
@@ -417,6 +511,9 @@
     - kind: wrong
       answer: "벌크 연산이 아직 커밋이 안 돼서 그래요. 트랜잭션 격리 수준 때문에 같은 트랜잭션에서도 커밋 전에는 바뀐 값을 못 읽어요."
       expect: [false, false]
+    - kind: short
+      answer: "벌크는 영속성 컨텍스트를 건너뛰고 DB만 바꾸니까, 캐시에 있던 옛 객체가 다시 조회해도 그대로 나와요."
+      expect: [true, true]
 
 - lesson: jpa-bulk-update
   question: q3
@@ -430,6 +527,9 @@
     - kind: wrong
       answer: "모디파잉 어노테이션을 붙이면 됩니다."
       expect: [false]
+    - kind: short
+      answer: "벌크 쿼리 날린 직후에 영속성 컨텍스트를 한 번 비워 줘요."
+      expect: [true]
 
 - lesson: jpa-bulk-update
   question: q4
@@ -443,6 +543,9 @@
     - kind: wrong
       answer: "영속성 컨텍스트 관련된 기능들이 빠집니다."
       expect: [false]
+    - kind: short
+      answer: "버전 칼럼이 안 올라가고, 엔티티 콜백도 안 불려서 수정 시각 같은 게 안 바뀌어요."
+      expect: [true]
 
 - lesson: id-generation
   question: q1
@@ -456,6 +559,9 @@
     - kind: wrong
       answer: "둘 다 persist할 때 애플리케이션에서 UUID처럼 직접 만들어서 넣어요. 차이는 숫자 증가 폭뿐이에요."
       expect: [false, false]
+    - kind: short
+      answer: "아이덴티티는 인서트를 해야 DB가 번호를 줘서 그때 알고, 시퀀스는 인서트 전에 미리 받아 와요."
+      expect: [true, true]
 
 - lesson: id-generation
   question: q2
@@ -469,6 +575,9 @@
     - kind: wrong
       answer: "디스크 공간을 아껴요. 아이디 컬럼에 할당되는 바이트 크기를 정하는 옵션이에요."
       expect: [false, false]
+    - kind: short
+      answer: "번호를 한 번에 여러 개 받아 놓고 메모리에서 꺼내 써서, 시퀀스 조회하러 가는 횟수가 줄어요."
+      expect: [true, true]
 
 - lesson: id-generation
   question: q3
@@ -482,6 +591,9 @@
     - kind: wrong
       answer: "시퀀스는 디비 객체를 따로 호출해야 해서 IDENTITY보다 느려요. 그래서 대량으로 넣을 때는 IDENTITY가 배치로 묶여서 훨씬 빠릅니다."
       expect: [false, false]
+    - kind: short
+      answer: "시퀀스는 아이디를 먼저 받아 놔서 인서트를 배치로 묶을 수 있는데, 아이덴티티는 매번 키를 받아야 해서 한 건씩 나가요."
+      expect: [true, true]
 
 - lesson: id-generation
   question: q4
@@ -495,6 +607,9 @@
     - kind: wrong
       answer: "그건 디비 시퀀스 설정에 따라 다릅니다."
       expect: [false]
+    - kind: short
+      answer: "아니요 안 돌아와요, 롤백돼도 이미 나간 번호는 다시 안 줘요."
+      expect: [true]
 
 - lesson: inheritance-embedded
   question: q1
@@ -508,6 +623,9 @@
     - kind: wrong
       answer: "상속은 테이블로 못 옮겨요. 그래서 MappedSuperclass로 공통 필드만 물려주거나 Embedded로 풀어서 써야 해요."
       expect: [false, false, false]
+    - kind: short
+      answer: "싱글 테이블로 한 테이블에 다 넣거나, 조인드로 부모 자식 테이블을 나눠 조인하거나, 자식마다 테이블을 따로 둬요."
+      expect: [true, true, true]
 
 - lesson: inheritance-embedded
   question: q2
@@ -521,6 +639,9 @@
     - kind: wrong
       answer: "어떤 전략이든 부모 타입으로 조회하면 부모 테이블만 읽고 자식 정보는 프록시로 뒀다가 나중에 지연 로딩해요. SQL은 다 똑같아요."
       expect: [false, false, false]
+    - kind: short
+      answer: "싱글 테이블은 테이블 하나만 읽고, 조인드는 부모에 자식들을 조인하고, 클래스별 테이블은 유니온으로 합쳐 읽어요."
+      expect: [true, true, true]
 
 - lesson: inheritance-embedded
   question: q3
@@ -534,6 +655,9 @@
     - kind: wrong
       answer: "엔티티에 포함되는 자식 엔티티예요. 자기 테이블이 따로 만들어지고 부모 테이블이랑 외래 키로 일대일 연결돼요."
       expect: [false, false]
+    - kind: short
+      answer: "여러 필드를 하나의 값으로 묶은 클래스고, 테이블은 따로 안 생기고 그걸 가진 엔티티 테이블에 칼럼으로 들어가요."
+      expect: [true, true]
 
 - lesson: inheritance-embedded
   question: q4
@@ -547,6 +671,9 @@
     - kind: wrong
       answer: "값 객체는 DDD에서 원래 불변으로 만드는 게 원칙이라서 그렇습니다. 이퀄스 해시코드도 같이 구현하고요."
       expect: [false]
+    - kind: short
+      answer: "한 값 객체를 두 엔티티가 같이 참조하면 한쪽에서 고칠 때 다른 쪽도 같이 바뀌어서요."
+      expect: [true]
 
 - lesson: dynamic-query
   question: q1
@@ -560,6 +687,9 @@
     - kind: wrong
       answer: "JPQL은 문자열로 만들면 쿼리 플랜 캐시를 못 타서 성능이 느려지는 게 문제예요. 그거 말고는 딱히 문제는 없어요."
       expect: [false, false]
+    - kind: short
+      answer: "웨어랑 앤드, 띄어쓰기를 직접 맞춰야 해서 잘 깨지고, 컴파일 땐 모르고 그 조합으로 돌려 봐야 터져요."
+      expect: [true, true]
 
 - lesson: dynamic-query
   question: q2
@@ -573,6 +703,9 @@
     - kind: wrong
       answer: "메서드 이름에 조건을 And로 길게 이어 적으면 스프링 데이터가 null인 파라미터는 알아서 빼고 쿼리를 만들어줘요. 그게 Specification이에요."
       expect: [false, false]
+    - kind: short
+      answer: "조건마다 스펙을 하나씩 만들고, 값 있는 것만 이어 붙여서 조회 메서드 하나로 다 처리해요."
+      expect: [true, true]
 
 - lesson: dynamic-query
   question: q3
@@ -586,6 +719,9 @@
     - kind: wrong
       answer: "Querydsl은 JPA를 안 거치고 SQL을 직접 XML에 쓰는 방식이라 복잡한 쿼리를 자유롭게 쓸 수 있다는 게 달라요."
       expect: [false, false]
+    - kind: short
+      answer: "엔티티로 생성된 Q 타입으로 쿼리를 자바 코드로 짜서, 필드명 틀리면 컴파일에서 걸려요."
+      expect: [true, true]
 
 - lesson: dynamic-query
   question: q4
@@ -599,4 +735,7 @@
     - kind: wrong
       answer: "스프링 데이터 쿼리 메서드로 만들어요. 조건 조합마다 파인드바이 뭐뭐 앤드 뭐뭐 이렇게 메서드를 하나씩 다 선언해 두고 서비스에서 if로 골라 부르면 됩니다."
       expect: [false]
+    - kind: short
+      answer: "음 저는 쿼리디에스엘로 만들어요, 조건 붙였다 뗐다 하기 편해서요."
+      expect: [true]
 

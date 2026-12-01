@@ -1,5 +1,6 @@
 # 채점 품질을 재는 답 세트 (운영체제와 동시성 단원). 쓰는 기준과 종류의 뜻은 oop.yaml의 머리말에 있다.
 # 2026-11-30에 모든 핵심 질문에 good, partial, wrong을 하나씩 적었다. 포인트가 1개인 질문은 partial 대신 wrong이 2개다.
+# 2026-12-01에 질문마다 short(모두 들어 있지만 짧게 말했다)를 하나씩 더했다. 한두 문장으로 핵심만 말한 정답이 통과하는지 본다.
 # 답을 쓰다가 알게 된 포인트의 약점은 notes.md에 있다.
 
 - lesson: process-and-thread
@@ -14,6 +15,9 @@
     - kind: wrong
       answer: "프로세스는 디스크에 저장된 실행 파일이고 스레드는 그걸 실행한 거예요. 스레드마다 메모리가 완전히 분리돼 있어요."
       expect: [false, false]
+    - kind: short
+      answer: "프로세스는 실행 중인 프로그램이라 OS가 메모리를 따로 주고, 스레드는 그 안의 실행 흐름이라 메모리를 같이 써요."
+      expect: [true, true]
 
 - lesson: process-and-thread
   question: q2
@@ -28,6 +32,9 @@
     - kind: partial
       answer: "코드만 같이 쓰고 메모리는 전부 스레드마다 따로 가져요. 그래서 스레드끼리는 서로 변수를 못 봐요."
       expect: [false, true]
+    - kind: short
+      answer: "객체 있는 힙은 다 같이 쓰고, 스택은 스레드별로 따로예요."
+      expect: [true, true]
 
 - lesson: process-and-thread
   question: q3
@@ -41,6 +48,9 @@
     - kind: wrong
       answer: "자바에서는 메서드에 async 키워드를 붙이면 그 메서드가 알아서 별도 스레드로 돌아요. 직접 뭘 만들 필요는 없어요."
       expect: [false, false]
+    - kind: short
+      answer: "Runnable을 넘겨서 Thread 객체 만들고 start를 불러야 새 스레드에서 돌아요."
+      expect: [true, true]
 
 - lesson: process-and-thread
   question: q4
@@ -54,6 +64,9 @@
     - kind: wrong
       answer: "메모리를 같이 쓰니까 스레드가 많아지면 메모리가 모자라서 아웃오브메모리가 나요."
       expect: [false, false]
+    - kind: short
+      answer: "둘이 같은 값을 동시에 고치면 한쪽 갱신이 날아가요. 읽고 더하고 쓰는 사이에 딴 스레드가 끼어드니까요."
+      expect: [true, true]
 
 - lesson: context-switching
   question: q1
@@ -67,6 +80,9 @@
     - kind: wrong
       answer: "그건 스케줄링 덕분이에요. OS가 알아서 해 줍니다."
       expect: [false]
+    - kind: short
+      answer: "스케줄러가 스레드를 짧게씩 번갈아 코어에 올려서 돌려요."
+      expect: [true]
 
 - lesson: context-switching
   question: q2
@@ -80,6 +96,9 @@
     - kind: wrong
       answer: "스레드가 쓰던 힙 메모리를 통째로 디스크에 내렸다가 다시 올리는 거고, 개발자가 코드에서 직접 호출했을 때만 일어나요."
       expect: [false, false]
+    - kind: short
+      answer: "지금 스레드의 레지스터랑 실행 위치를 저장하고 다음 스레드 걸 불러오는 거고, 할당된 시간이 끝나면 일어나요."
+      expect: [true, true]
 
 - lesson: context-switching
   question: q3
@@ -93,6 +112,9 @@
     - kind: wrong
       answer: "스위칭할 때마다 스레드를 새로 만들고 없애야 해서요. 스레드 생성 비용이 비싸잖아요."
       expect: [false, false]
+    - kind: short
+      answer: "바꾸는 동안엔 저장하고 복원하느라 우리 코드를 못 돌리고, 바꾼 뒤엔 캐시에 데이터가 없어서 한동안 느려요."
+      expect: [true, true]
 
 - lesson: context-switching
   question: q4
@@ -106,6 +128,9 @@
     - kind: wrong
       answer: "네, 스레드가 많을수록 동시에 하는 일이 많아지니까 그만큼 계속 빨라져요."
       expect: [false, false]
+    - kind: short
+      answer: "아뇨, 계산만 하면 코어 수 넘게 늘려도 안 빨라지고, IO 대기가 많으면 코어보다 많아도 빨라져요."
+      expect: [true, true]
 
 - lesson: synchronization
   question: q1
@@ -119,6 +144,9 @@
     - kind: wrong
       answer: "두 스레드가 서로 상대방 락을 기다리면서 영원히 멈추는 거예요. 락을 여러 개 잡는 코드에서 생겨요."
       expect: [false, false]
+    - kind: short
+      answer: "스레드 실행 순서에 따라 결과가 달라지는 거고요, 공유 값을 읽어서 그걸로 고쳐 쓰는 코드에서 생겨요."
+      expect: [true, true]
 
 - lesson: synchronization
   question: q2
@@ -132,6 +160,9 @@
     - kind: wrong
       answer: "원자성은 변수가 불변이라는 거고 가시성은 접근 제어자가 public이냐 private이냐예요. volatile은 둘 다 막아 줘요."
       expect: [false, false, false]
+    - kind: short
+      answer: "원자성은 중간에 못 끼어들게 한 번에 실행되는 거, 가시성은 다른 스레드가 쓴 값이 보이는 거고, volatile은 가시성만 돼요."
+      expect: [true, true, true]
 
 - lesson: synchronization
   question: q3
@@ -145,6 +176,9 @@
     - kind: wrong
       answer: "동기화를 해 주니까요. 스레드 세이프하게 만들어 주는 키워드잖아요."
       expect: [false]
+    - kind: short
+      answer: "같은 락을 잡은 스레드 하나만 들어가고 나머지는 락이 풀릴 때까지 기다려요."
+      expect: [true]
 
 - lesson: synchronization
   question: q4
@@ -158,6 +192,9 @@
     - kind: wrong
       answer: "안에서 volatile 변수를 쓰기 때문에 플러스플러스를 해도 값이 정확해요."
       expect: [false, false]
+    - kind: short
+      answer: "읽어 둔 값이랑 지금 값이 같을 때만 바꾸고, 다르면 다시 읽어서 재시도해요."
+      expect: [true, true]
 
 - lesson: mutex-semaphore
   question: q1
@@ -171,6 +208,9 @@
     - kind: wrong
       answer: "여러 스레드가 동시에 N개까지 들어갈 수 있게 개수를 세는 거고 자바에선 세마포어 클래스로 써요."
       expect: [false, false]
+    - kind: short
+      answer: "임계 구역에 스레드 하나만 들어가게 하는 락이고, 자바에선 synchronized로 써요."
+      expect: [true, true]
 
 - lesson: mutex-semaphore
   question: q2
@@ -184,6 +224,9 @@
     - kind: wrong
       answer: "기능이 더 많고 유연해요. 세밀하게 제어할 수 있어서 고급 기능이 필요할 때 씁니다."
       expect: [false]
+    - kind: short
+      answer: "tryLock으로 락을 못 잡으면 기다리지 않고 바로 포기할 수 있어요."
+      expect: [true]
 
 - lesson: mutex-semaphore
   question: q3
@@ -197,6 +240,9 @@
     - kind: wrong
       answer: "세마포어는 프로세스 사이에서 쓰는 락이고 뮤텍스는 스레드 사이에서 쓰는 락이에요. 그거 말고는 똑같아요."
       expect: [false, false]
+    - kind: short
+      answer: "허가를 N개 둬서 N개까지 들어가게 하는 거고, 뮤텍스와 달리 주인이 없어서 다른 스레드가 반납해도 돼요."
+      expect: [true, true]
 
 - lesson: mutex-semaphore
   question: q4
@@ -210,6 +256,9 @@
     - kind: wrong
       answer: "읽기만 할 땐 뮤텍스, 쓰기를 할 땐 세마포어를 써요. 세마포어가 더 강한 락이라서요."
       expect: [false, false]
+    - kind: short
+      answer: "공유 값 고치는 데는 뮤텍스로 하나씩, 동시에 쓰는 수를 제한할 땐 세마포어로 N개까지만 들여보내요."
+      expect: [true, true]
 
 - lesson: deadlock
   question: q1
@@ -223,6 +272,9 @@
     - kind: wrong
       answer: "교착 상태요. 락을 잘못 써서 생기는 거예요."
       expect: [false]
+    - kind: short
+      answer: "두 스레드가 락 하나씩 쥐고 서로 상대 락을 기다려서 둘 다 영원히 멈춰요."
+      expect: [true]
 
 - lesson: deadlock
   question: q2
@@ -236,6 +288,9 @@
     - kind: wrong
       answer: "스레드가 세 개 이상이어야 하고, 우선순위가 서로 달라야 하고, CPU 코어가 하나여야 생겨요."
       expect: [false, false, false, false]
+    - kind: short
+      answer: "자원을 한 번에 하나만 쓰고, 가진 채로 다른 걸 기다리고, 강제로 못 뺏고, 서로 물고 물리며 기다리는 거 네 가지요."
+      expect: [true, true, true, true]
 
 - lesson: deadlock
   question: q3
@@ -249,6 +304,9 @@
     - kind: wrong
       answer: "데드락 회피 알고리즘 쓰면 돼요. 은행원 알고리즘 같은 거요."
       expect: [false]
+    - kind: short
+      answer: "모든 코드가 락을 같은 순서로 잡게 정해요."
+      expect: [true]
 
 - lesson: deadlock
   question: q4
@@ -262,6 +320,9 @@
     - kind: wrong
       answer: "모니터링 툴로 보면 돼요. APM 같은 거요."
       expect: [false]
+    - kind: short
+      answer: "스레드 덤프 떠서 서로 상대 락을 기다리는 스레드를 찾아요."
+      expect: [true]
 
 - lesson: thread-safe-objects
   question: q1
@@ -275,6 +336,9 @@
     - kind: wrong
       answer: "스레드마다 그 객체의 복사본을 따로 받아서 쓰기 때문이에요. 각자 자기 걸 고치니까 남한테 영향이 없습니다."
       expect: [false]
+    - kind: short
+      answer: "음 생성된 다음에 값이 바뀔 일이 없잖아요. 그래서 안전해요."
+      expect: [true]
 
 - lesson: thread-safe-objects
   question: q2
@@ -288,6 +352,9 @@
     - kind: wrong
       answer: "스레드에 가둔다는 건 스레드가 락을 못 잡아서 블로킹된 상태를 말하고, 스레드로컬은 모든 스레드가 같이 보는 전역 변수예요."
       expect: [false, false]
+    - kind: short
+      answer: "가둔다는 건 객체를 한 스레드만 쓰게 해서 공유를 안 하는 거고, ThreadLocal은 같은 변수가 스레드마다 다른 값을 갖는 거예요."
+      expect: [true, true]
 
 - lesson: thread-safe-objects
   question: q3
@@ -301,6 +368,9 @@
     - kind: wrong
       answer: "스레드로컬은 작업이 끝나면 자동으로 비워져서 별일 없어요. 지우는 건 그냥 습관이에요."
       expect: [false, false]
+    - kind: short
+      answer: "풀 스레드는 다음 작업에 재사용되니까 안 지운 값이 다음 작업에서 그대로 보여요."
+      expect: [true, true]
 
 - lesson: thread-safe-objects
   question: q4
@@ -314,6 +384,9 @@
     - kind: wrong
       answer: "트리맵을 쓰면 돼요. 정렬돼 있어서 여러 스레드가 넣어도 순서가 안 꼬여요."
       expect: [false, false]
+    - kind: short
+      answer: "ConcurrentHashMap 쓰고, 읽고 고치는 건 merge처럼 한 번 호출로 해요."
+      expect: [true, true]
 
 - lesson: thread-pool
   question: q1
@@ -327,6 +400,9 @@
     - kind: wrong
       answer: "풀을 쓰면 작업이 알아서 병렬로 돌아서 처리 속도가 빨라지니까요. 그냥 스레드는 한 번에 하나밖에 못 돌리는데 풀은 코어를 다 써 줘요."
       expect: [false, false]
+    - kind: short
+      answer: "스레드를 재활용해서 매번 만드는 비용이 없고, 개수 상한이 있어서 요청이 몰려도 무한정 안 늘어요."
+      expect: [true, true]
 
 - lesson: thread-pool
   question: q2
@@ -340,6 +416,9 @@
     - kind: wrong
       answer: "코어 스레드가 다 차면 먼저 맥스까지 스레드를 늘려서 받고요, 맥스도 다 차면 그때부터 큐에 쌓아요. 큐는 계속 쌓이다가 스레드가 비면 하나씩 빠져요."
       expect: [false, false, false]
+    - kind: short
+      answer: "코어가 다 바쁘면 먼저 큐에 넣고, 큐가 차야 max까지 늘리고, 그것도 차면 거절해요."
+      expect: [true, true, true]
 
 - lesson: thread-pool
   question: q3
@@ -353,6 +432,9 @@
     - kind: wrong
       answer: "음 Executors 쓰지 말고 ThreadPoolExecutor를 직접 만들어 쓰라고 하던데요. 알리바바 컨벤션에도 있고 실무에서도 그렇게 하라고 들었어요."
       expect: [false, false]
+    - kind: short
+      answer: "fixed는 큐가 무제한이라 작업이 끝없이 쌓이고, cached는 스레드 수 제한이 없어서 끝없이 늘어요."
+      expect: [true, true]
 
 - lesson: thread-pool
   question: q4
@@ -366,6 +448,9 @@
     - kind: wrong
       answer: "풀은 넣은 작업이 다 끝나면 알아서 종료돼요. 예외는 execute든 submit이든 작업을 넣은 메인 스레드 쪽으로 전파되니까 넣는 코드를 try catch로 감싸면 잡을 수 있어요."
       expect: [false, false, false]
+    - kind: short
+      answer: "shutdown으로 끝내면 새 건 안 받고 받은 건 마저 해요. execute 예외는 바로 스택 트레이스가 찍히고 submit은 get 해야 보여요."
+      expect: [true, true, true]
 
 - lesson: completable-future
   question: q1
@@ -379,6 +464,9 @@
     - kind: wrong
       answer: "submit을 호출하면 그 리턴값이 바로 작업 결과예요. 작업이 끝나야 submit이 리턴되니까 그냥 변수에 받아서 쓰면 됩니다."
       expect: [false, false]
+    - kind: short
+      answer: "submit이 준 Future를 들고 있다가 get으로 받는데, get은 끝날 때까지 기다려요."
+      expect: [true, true]
 
 - lesson: completable-future
   question: q2
@@ -392,6 +480,9 @@
     - kind: wrong
       answer: "submit 호출을 try catch로 감싸면 거기서 잡혀요. 다른 스레드에서 나도 작업을 넘긴 쪽으로 그대로 올라오니까요."
       expect: [false, false]
+    - kind: short
+      answer: "Future가 예외를 쥐고 있다가 get 할 때 던지는데, ExecutionException으로 싸여서 나와요."
+      expect: [true, true]
 
 - lesson: completable-future
   question: q3
@@ -405,6 +496,9 @@
     - kind: wrong
       answer: "get으로 하나씩 결과를 꺼낸 다음에 그 값을 다음 작업에 인자로 넘기면 돼요. 여러 개면 리스트에 담아 놓고 for문 돌면서 get 하고요."
       expect: [false, false, false]
+    - kind: short
+      answer: "기다리지 않고 끝나면 할 일을 붙여 둬요. thenApply로 값을 바꾸고 thenCombine으로 합치고요."
+      expect: [true, true, true]
 
 - lesson: completable-future
   question: q4
@@ -418,6 +512,9 @@
     - kind: wrong
       answer: "join을 그냥 부르면 예외는 무시되고 null이 나와요. 시간 초과는 Thread.sleep으로 좀 재웠다가 isDone으로 됐는지 보면 되고요."
       expect: [false, false]
+    - kind: short
+      answer: "실패는 exceptionally로 받아 기본값으로 바꾸고, 시간 초과는 orTimeout으로 정해요."
+      expect: [true, true]
 
 - lesson: sync-async-blocking
   question: q1
@@ -431,6 +528,9 @@
     - kind: wrong
       answer: "동기는 스레드 하나로 순서대로 실행하는 거고 비동기는 스레드를 여러 개 써서 동시에 실행하는 거예요. 그래서 비동기가 더 빨라요."
       expect: [false, false]
+    - kind: short
+      answer: "동기는 부른 쪽이 끝나는 걸 챙겨서 결과 받고 넘어가고, 비동기는 맡기고 바로 넘어간 뒤 콜백으로 결과를 받아요."
+      expect: [true, true]
 
 - lesson: sync-async-blocking
   question: q2
@@ -444,6 +544,9 @@
     - kind: wrong
       answer: "블로킹은 작업을 순서대로 하나씩 처리하는 방식이고 논블로킹은 결과를 콜백으로 받는 방식입니다. 동기 비동기랑 같은 말이라고 보면 돼요."
       expect: [false, false]
+    - kind: short
+      answer: "블로킹은 준비될 때까지 안 돌아와서 스레드가 멈추고, 논블로킹은 준비 안 됐어도 바로 돌아와요."
+      expect: [true, true]
 
 - lesson: sync-async-blocking
   question: q3
@@ -457,6 +560,9 @@
     - kind: wrong
       answer: "동기면 무조건 블로킹이고 비동기면 무조건 논블로킹이에요. 그래서 조합이라고 할 게 없고 사실상 같은 걸 다르게 부르는 겁니다."
       expect: [false, false, false, false]
+    - kind: short
+      answer: "동기 블로킹은 결과 올 때까지 서 있는 보통 호출, 동기 논블로킹은 계속 끝났냐고 물어보는 거, 비동기 논블로킹은 맡기고 콜백으로 받는 거, 비동기 블로킹은 맡기고 바로 기다리는 거요."
+      expect: [true, true, true, true]
 
 - lesson: sync-async-blocking
   question: q4
@@ -470,6 +576,9 @@
     - kind: wrong
       answer: "스프링은 톰캣을 쓰고 요즘은 웹플럭스를 쓰기도 해요. 웹플럭스가 리액티브라서 더 빠르다고 알고 있습니다."
       expect: [false, false]
+    - kind: short
+      answer: "요청마다 스레드 하나가 블로킹으로 기다리는 방식이랑, 적은 스레드가 논블로킹으로 여러 연결 보다가 준비된 것만 처리하는 방식이요."
+      expect: [true, true]
 
 - lesson: virtual-memory
   question: q1
@@ -483,6 +592,9 @@
     - kind: wrong
       answer: "OS가 프로세스를 띄울 때 램을 구역별로 잘라서 하나씩 고정으로 나눠 주거든요. 각자 자기 구역의 실제 번지만 쓰니까 따로인 거예요."
       expect: [false, false]
+    - kind: short
+      answer: "프로그램이 쓰는 주소는 가짜 주소고, OS가 프로세스마다 페이지 테이블로 실제 메모리에 연결해 줘서요."
+      expect: [true, true]
 
 - lesson: virtual-memory
   question: q2
@@ -496,6 +608,9 @@
     - kind: wrong
       answer: "페이징은 램이 모자랄 때 데이터를 디스크로 옮기는 거예요. 가상 크기는 그렇게 디스크로 나간 것까지 합친 크기고 실제 사용은 램에 있는 것만 센 거라 달라요."
       expect: [false, false, false]
+    - kind: short
+      answer: "메모리를 같은 크기 페이지로 나눠 물리 메모리에 연결해요. 주소는 예약만 하고 처음 만질 때 붙여서, 가상 크기는 예약 전체, 실제 사용은 만진 만큼이에요."
+      expect: [true, true, true]
 
 - lesson: virtual-memory
   question: q3
@@ -509,6 +624,9 @@
     - kind: wrong
       answer: "바로 OutOfMemoryError가 나요. 그 전에 GC가 돌아서 안 쓰는 객체를 치워서 물리 메모리를 확보해 주고, 그래도 안 되면 에러입니다."
       expect: [false, false]
+    - kind: short
+      answer: "덜 쓰는 페이지를 디스크 스왑으로 내보냈다가 필요하면 다시 읽고, 너무 자주 오가면 디스크만 바빠져서 일을 거의 못 해요."
+      expect: [true, true]
 
 - lesson: user-kernel-mode
   question: q1
@@ -522,6 +640,9 @@
     - kind: wrong
       answer: "그건 특권 레벨 때문이죠. 링 0이랑 링 3으로 나뉘어 있잖아요."
       expect: [false]
+    - kind: short
+      answer: "프로그램이 하드웨어나 다른 프로세스 메모리를 직접 못 건드리게 막으려고요."
+      expect: [true]
 
 - lesson: user-kernel-mode
   question: q2
@@ -535,6 +656,9 @@
     - kind: wrong
       answer: "JVM이 제공하는 내장 기능을 부르는 거예요. System.currentTimeMillis나 System.gc처럼 System 클래스에 있는 메서드들을 호출하는 게 시스템 콜입니다."
       expect: [false, false, false]
+    - kind: short
+      answer: "프로그램이 커널한테 일을 부탁하는 입구예요. 부르면 커널 모드로 바뀌었다가 끝나면 돌아오고, 자바에선 파일 읽기 같은 IO에서 일어나요."
+      expect: [true, true, true]
 
 - lesson: user-kernel-mode
   question: q3
@@ -548,6 +672,9 @@
     - kind: wrong
       answer: "하드디스크가 원래 느린 장치라서 비싼 거고요, 버퍼는 한 번 읽은 데이터를 캐시해 뒀다가 같은 파일을 또 읽을 때 디스크에 안 가고 바로 돌려줘서 빠른 거예요."
       expect: [false, false]
+    - kind: short
+      answer: "시스템 콜마다 고정 비용이 있어서 자주 부르면 쌓이고, 버퍼는 한 번에 많이 읽어서 호출 수를 줄여요."
+      expect: [true, true]
 
 - lesson: virtual-thread
   question: q1
@@ -561,6 +688,9 @@
     - kind: wrong
       answer: "가상 스레드는 운영체제가 새로 지원하는 가벼운 스레드예요. 코어를 더 효율적으로 나눠 써서 같은 계산도 플랫폼 스레드보다 빨리 끝나요."
       expect: [false, false]
+    - kind: short
+      answer: "JVM이 관리하면서 적은 플랫폼 스레드 위에 번갈아 올라타 돌고, OS 스레드를 따로 안 가져서 싸게 많이 만들 수 있어요."
+      expect: [true, true]
 
 - lesson: virtual-thread
   question: q2
@@ -574,6 +704,9 @@
     - kind: wrong
       answer: "밑에 있는 OS 스레드가 같이 블로킹돼 버려요. 그래서 가상 스레드에서는 블로킹 호출을 쓰면 안 되고 전부 논블로킹 API로 바꿔 줘야 합니다."
       expect: [false, false]
+    - kind: short
+      answer: "캐리어 스레드에서 내려와서 기다리고, 그동안 캐리어는 다른 가상 스레드를 돌려요."
+      expect: [true, true]
 
 - lesson: virtual-thread
   question: q3
@@ -587,3 +720,6 @@
     - kind: wrong
       answer: "이미지 인코딩 같은 무거운 계산에 맞아요. 스레드를 많이 만들수록 병렬로 돌아서 빨라지니까요. 금방 끝나는 간단한 요청에는 굳이 쓸 필요가 없고요."
       expect: [false, false]
+    - kind: short
+      answer: "IO 대기가 긴 일엔 맞고, 계산만 하는 일은 코어 수가 그대로라 안 빨라져요."
+      expect: [true, true]
