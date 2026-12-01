@@ -152,7 +152,7 @@ function todayTasks({ home, concepts, lessons }: TodayData): TodayTasks {
   };
 }
 
-/** 오늘 할 일: 복습과 새 레슨. 끝낸 줄은 체크로 채워지고, 버튼은 남은 것 가운데 첫 번째로 간다 */
+/** 오늘 할 일: 복습과 새 레슨. 복습은 남은 개수를 보이고, 다 끝내면 오늘 답한 개수를 보인다. 끝낸 줄은 체크로 채워지고, 버튼은 남은 것 가운데 첫 번째로 간다 */
 function Tasks({ tasks, onHelp }: { tasks: TodayTasks; onHelp: () => void }) {
   const { reviewTotal, reviewLeft, lessonsToday, hasNewLesson, allDone } = tasks;
   const reviewDone = reviewTotal - reviewLeft;
@@ -174,12 +174,12 @@ function Tasks({ tasks, onHelp }: { tasks: TodayTasks; onHelp: () => void }) {
         {reviewTotal > 0 ? (
           <Task
             done={reviewLeft === 0}
-            title={`복습 ${reviewTotal}개`}
+            title={`복습 ${reviewLeft > 0 ? reviewLeft : reviewTotal}개`}
             note={
               reviewLeft === 0
                 ? "오늘 복습할 질문에 다 답했어요"
                 : reviewDone > 0
-                  ? `${reviewDone}개 답했어요. 남은 ${reviewLeft}개는 약 ${minutesFor(reviewLeft)}분`
+                  ? `${reviewDone}개 답했어요. 남은 복습은 약 ${minutesFor(reviewLeft)}분`
                   : `전에 배운 질문을 다시 꺼내요. 약 ${minutesFor(reviewLeft)}분`
             }
           />
