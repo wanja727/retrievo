@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository;
 /**
  * 사용자별 핵심 질문의 복습 일정(core_question_progress)과 복습 기록(review_check). 단계 계산은 {@link CoreQuestionSchedule}이 한다.
  * 같은 질문에 답이 동시에 와도 단계가 두 번 바뀌지 않도록 일정 행을 잠그고 바꾼다.
+ * 놓친 것으로 기록된 복습을 학습자의 인정으로 바로잡을 때는 바꾸기 전의 값을 review_check_correction에 남긴다.
  */
 @Repository
 class CoreQuestionProgresses {
@@ -125,6 +126,120 @@ class CoreQuestionProgresses {
     }
 
     /**
+     * 설명 답이 일정에 반영된 복습. stageBefore는 확인 전 단계, serviceDate는 답한 날.
+     * latest: 그 질문의 가장 최근 복습인지. 그 뒤에 또 복습했으면 일정은 이미 다음으로 넘어가서 이 복습으로는 바꿀 수 없다
+     */
+    record Check(long id, int stageBefore, boolean passed, LocalDate serviceDate, boolean latest) {
+    }
+
+    /**
+     * 설명 답이 일정에 반영된 복습이면 그 질문의 일정을 잠그고 돌려준다. 연습으로 남은 답이면 빈 값이다.
+     * 일정 행을 먼저 잠가서, 같은 질문의 다른 답이 동시에 일정을 바꾸지 못하게 한다
+     */
+    Optional<Check> lockCheck(long userId, long coreQuestionId, long explanationAnswerId) {
+        jdbc.sql("select 1 from core_question_progress where user_id = ? and core_question_id = ? for update")
+                .params(userId, coreQuestionId).query(Integer.class).optional();
+        return jdbc.sql("""
+                        select r.id, r.stage_before, r.passed, r.service_date,
+                               r.id = (select max(l.id) from review_check l
+                                       where l.user_id = r.user_id and l.core_question_id = r.core_question_id)
+                                   as latest
+                        from review_check r
+                        where r.user_id = ? and r.core_question_id = ? and r.explanation_answer_id = ?
+                        """)
+                .params(userId, coreQuestionId, explanationAnswerId)
+                .query((rs, n) -> new Check(rs.getLong("id"), rs.getInt("stage_before"), rs.getBoolean("passed"),
+                        rs.getObject("service_date", LocalDate.class), rs.getBoolean("latest")))
+                .optional();
+    }
+
+    /** 지금의 일정. 복습을 반영한 뒤의 상태와 같은 모양으로 돌려준다 */
+    Applied current(long userId, long coreQuestionId) {
+        return jdbc.sql("""
+                        select stage, misses, due_date from core_question_progress
+                        where user_id = ? and core_question_id = ?
+                        """)
+                .params(userId, coreQuestionId)
+                .query((rs, n) -> new Applied(
+                        new Next(rs.getInt("stage"), rs.getObject("due_date", LocalDate.class)), rs.getInt("misses")))
+                .single();
+    }
+
+    /**
+     * 놓친 것으로 기록된 복습을 통과로 바로잡는다. 학습자가 빠졌다는 판정을 "맞게 말했어요"로 인정해 모든 포인트가 통과가 되었을 때다.
+     * 일정과 복습 기록을 그 복습이 처음부터 통과였을 때의 값으로 바꾼다. 다음 복습 날은 답한 날부터 센다.
+     * 바꾸기 전의 값은 review_check_correction에 남겨 두어, 인정을 되돌리면 {@link #revertCheck}가 그대로 돌려놓는다.
+     * check는 놓친 것으로 남아 있는, 그 질문의 가장 최근 복습이어야 한다
+     */
+    void correctCheck(long userId, long coreQuestionId, Check check, LocalDate today, Instant now) {
+        jdbc.sql("""
+                        insert into review_check_correction
+                            (review_check_id, stage, best_stage, misses, due_date, lesson_before, created_at)
+                        select ?, p.stage, p.best_stage, p.misses, p.due_date,
+                               coalesce((select jsonb_agg(jsonb_build_object('concept_id', cp.concept_id,
+                                                'best_stage', cp.best_stage, 'graduated_at', cp.graduated_at))
+                                         from core_question me
+                                         join concept c on c.lesson_id = me.lesson_id
+                                         join concept_progress cp on cp.concept_id = c.id and cp.user_id = p.user_id
+                                         where me.id = p.core_question_id), '[]'::jsonb),
+                               ?::timestamptz
+                        from core_question_progress p
+                        where p.user_id = ? and p.core_question_id = ?
+                        """)
+                .params(check.id(), Timestamp.from(now), userId, coreQuestionId)
+                .update();
+        Next next = CoreQuestionSchedule.afterCheck(check.stageBefore(), true, check.serviceDate());
+        jdbc.sql("""
+                        update core_question_progress
+                        set stage = ?, best_stage = greatest(best_stage, ?), misses = 0, due_date = ?, updated_at = ?,
+                            graduated_at = case when ? then ? else graduated_at end
+                        where user_id = ? and core_question_id = ?
+                        """)
+                .params(next.stage(), next.stage(), next.dueDate(), Timestamp.from(now),
+                        next.graduated(), Timestamp.from(now), userId, coreQuestionId)
+                .update();
+        jdbc.sql("update review_check set passed = true, stage_after = ? where id = ?")
+                .params(next.stage(), check.id()).update();
+        syncLesson(userId, coreQuestionId, today, now);
+    }
+
+    /**
+     * {@link #correctCheck}로 바로잡은 복습을 놓친 것으로 되돌린다. 일정과 복습 기록은 바로잡기 전의 값으로 돌아간다.
+     * 레슨의 가장 높이 도달한 단계와 졸업 시각도 바로잡기 전의 값으로 돌린다 (평소에는 줄지 않는 값이지만, 잘못 누른 인정으로 오른 것은 기록이 아니다).
+     * check는 바로잡은 적이 있는, 그 질문의 가장 최근 복습이어야 한다
+     */
+    void revertCheck(long userId, long coreQuestionId, Check check, LocalDate today, Instant now) {
+        jdbc.sql("""
+                        update core_question_progress p
+                        set stage = c.stage, best_stage = c.best_stage, misses = c.misses, due_date = c.due_date,
+                            graduated_at = null, updated_at = ?
+                        from review_check_correction c
+                        where c.review_check_id = ? and p.user_id = ? and p.core_question_id = ?
+                        """)
+                .params(Timestamp.from(now), check.id(), userId, coreQuestionId)
+                .update();
+        jdbc.sql("""
+                        update review_check r set passed = false, stage_after = c.stage
+                        from review_check_correction c
+                        where c.review_check_id = r.id and r.id = ?
+                        """)
+                .param(check.id()).update();
+        // 레슨의 단계를 먼저 내린 뒤에 가장 높이 도달한 단계를 돌린다 (best_stage는 stage보다 낮을 수 없다)
+        syncLesson(userId, coreQuestionId, today, now);
+        jdbc.sql("""
+                        update concept_progress cp
+                        set best_stage = greatest(b.best_stage, cp.stage),
+                            graduated_at = case when cp.stage = 4 then cp.graduated_at else b.graduated_at end
+                        from review_check_correction c,
+                             jsonb_to_recordset(c.lesson_before)
+                                 as b(concept_id bigint, best_stage int, graduated_at timestamptz)
+                        where c.review_check_id = ? and cp.user_id = ? and cp.concept_id = b.concept_id
+                        """)
+                .params(check.id(), userId).update();
+        jdbc.sql("delete from review_check_correction where review_check_id = ?").param(check.id()).update();
+    }
+
+    /**
      * 레슨 단위의 진행 상태(concept_progress)를 핵심 질문의 일정에 맞춘다.
      * 레슨 목록, 오늘 화면의 로드맵, 기록 화면은 레슨이 어디까지 왔는지를 이 표에서 읽는다.
      * 레슨의 단계는 가장 덜 나아간 질문을 따른다: 3일 확인까지 모두 통과하면 "3일 뒤에도 기억"(2),
@@ -167,6 +282,12 @@ class CoreQuestionProgresses {
                 .params(userId, coreQuestionId, today, today.plusDays(1), Timestamp.from(now), Timestamp.from(now),
                         userId)
                 .update();
+    }
+
+    /** 질문이 속한 레슨. 꺼진 질문도 찾는다 */
+    long lessonId(long coreQuestionId) {
+        return jdbc.sql("select lesson_id from core_question where id = ?")
+                .param(coreQuestionId).query(Long.class).single();
     }
 
     /** 레슨의 기억 기록: 레슨의 개념들이 도달한 가장 높은 단계 가운데 가장 낮은 값. 풀어 본 적이 없으면 0 */

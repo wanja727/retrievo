@@ -84,12 +84,15 @@ export interface ExplanationRequest {
   selfChecks?: boolean[];
 }
 
-/** 설명 답의 결과. 모든 포인트가 들어 있어야 통과다 */
+/** 설명 답의 결과. 모든 포인트가 들어 있거나, 빠졌어도 내가 맞게 말했다고 인정했어야 통과다 */
 export interface ExplanationResult {
   id: number;
   passed: boolean;
   method: "AI" | "SELF";
+  /** 채점한 그대로의 판정 */
   points: PointView[];
+  /** 빠졌다고 판정됐지만 내가 "맞게 말했어요"라고 인정한 포인트의 자리(0부터). 화면에 보일 값은 lib/verdict.ts */
+  accepted: number[];
   modelAnswer: string;
   lessonKey: string;
   lessonTitle: string;
@@ -215,6 +218,13 @@ export interface RetrievoApi {
   todayReviews(): Promise<TodayReviews>;
   /** 핵심 질문에 직접 답한 것을 채점한다. 채점할 수 없으면 ApiError 503, 하루 한도를 넘으면 429 */
   explain(request: ExplanationRequest): Promise<ExplanationResult>;
+  /**
+   * 모델이 빠졌다고 판정한 포인트를 "맞게 말했어요"라고 인정한다. 그래서 모든 포인트가 통과가 되면 놓친 복습도 통과로 바뀐다.
+   * 바뀐 결과를 돌려준다. answerId는 결과의 id, pointIndex는 points에서의 자리
+   */
+  acceptPoint(answerId: number, pointIndex: number): Promise<ExplanationResult>;
+  /** 인정을 되돌린다. 그 뒤에 같은 질문을 다시 복습했으면 ApiError 409 */
+  withdrawPoint(answerId: number, pointIndex: number): Promise<ExplanationResult>;
   /** 스스로 체크할 때 보는 포인트와 모범 답 */
   answerKey(coreQuestionId: number): Promise<AnswerKey>;
   lessons(): Promise<LessonSummary[]>;

@@ -7,6 +7,7 @@ import { RecordUp } from "@/components/ui/Record";
 import { MicButton, SpokenInput, useSpokenDraft } from "@/components/ui/SpokenInput";
 import { api, ApiError, type AnswerKey, type ExplanationResult, type ReviewItem } from "@/lib/api";
 import { nextReviewLine, serviceDate } from "@/lib/schedule";
+import { pointVerdicts, verdictHeadline } from "@/lib/verdict";
 import { LessonPeek } from "./LessonPeek";
 
 /** 모델이 채점하는 답의 길이. 백엔드 AnswerGrader.MAX_ANSWER_LENGTH와 같다 */
@@ -18,6 +19,8 @@ type Step = "answer" | "self" | "result";
  * 핵심 질문에 직접 답하는 흐름 (ADR-027): 답하기 → 포인트별 결과.
  * 글이나 말로 답하면 모델이 포인트마다 들어 있는지를 판정한다. 머릿속으로 답했으면 포인트를 스스로 체크한다.
  * 모델이 채점할 수 없을 때도 스스로 체크하기로 넘어간다. 포인트와 모범 답은 답을 낸 뒤에만 보인다 (답 먼저).
+ * 모델이 빠졌다고 판정한 포인트는 결과 화면에서 "맞게 말했어요"라고 인정할 수 있고, 되돌릴 수 있다.
+ * 포인트 문장이 여러 사실을 묶어 요구하면 맞게 말한 답도 떨어지기 때문이다. 인정한 포인트는 통과로 세고 서버가 일정을 바로잡는다.
  * 다음 질문으로 넘어갈 때는 key를 바꿔 새로 만든다.
  */
 export function ExplainFlow({
@@ -36,6 +39,7 @@ export function ExplainFlow({
   nextLabel: string;
   /** 결과 화면에서 버튼 아래에 붙이는 안내 */
   nextHint?: string;
+  /** 답을 냈을 때 부른다. 결과 화면에서 판정을 바로잡아 결과가 바뀌면 바뀐 결과로 다시 부른다 */
   onAnswered: (result: ExplanationResult) => void;
   onNext: () => void;
 }) {
@@ -49,6 +53,9 @@ export function ExplainFlow({
   /** 모델이 채점하지 못해 스스로 체크하기로 넘어온 이유 */
   const [fallback, setFallback] = useState<string | null>(null);
   const [peeking, setPeeking] = useState(false);
+  /** 판정을 바로잡는 요청을 보내고 있는 포인트의 자리 */
+  const [overriding, setOverriding] = useState<number | null>(null);
+  const [overrideError, setOverrideError] = useState<string | null>(null);
   const speech = useSpokenDraft(draft, setDraft);
   /**
    * 제출마다 한 번 만들고 다시 쓴다. 응답을 못 받아 다시 보내도 서버가 처음 결과를 돌려준다.
@@ -121,6 +128,24 @@ export function ExplainFlow({
     }
   };
 
+  /** 빠졌다고 판정된 포인트를 맞게 말했다고 인정하거나, 그 인정을 되돌린다 */
+  const overridePoint = async (pointIndex: number, accept: boolean) => {
+    if (!result || overriding !== null) return;
+    setOverriding(pointIndex);
+    setOverrideError(null);
+    try {
+      const changed = accept
+        ? await api.acceptPoint(result.id, pointIndex)
+        : await api.withdrawPoint(result.id, pointIndex);
+      setResult(changed);
+      onAnswered(changed);
+    } catch (e) {
+      setOverrideError(e instanceof Error ? e.message : "바꾸지 못했어요");
+    } finally {
+      setOverriding(null);
+    }
+  };
+
   const peek = peeking && (
     <LessonPeek
       lessonKey={item.lessonKey}
@@ -134,7 +159,14 @@ export function ExplainFlow({
     return (
       <main className="app-frame">
         {topBar}
-        <ExplainResultView question={item.text} result={result} answer={result.method === "AI" ? draft.trim() : ""} />
+        <ExplainResultView
+          question={item.text}
+          result={result}
+          answer={result.method === "AI" ? draft.trim() : ""}
+          overriding={overriding}
+          overrideError={overrideError}
+          onOverride={overridePoint}
+        />
         <BottomActions>
           {result.passed ? (
             <PrimaryButton onClick={onNext}>{nextLabel}</PrimaryButton>
@@ -256,29 +288,32 @@ export function ExplainFlow({
  * 내 답과 나란히 보게 한다. 모범 답은 라벤더 바탕으로 따로 둔다.
  * 포인트를 모두 보여 주고, 들어 있는 것과 빠진 것을 가른다.
  * 맞힌 포인트에도 어떤 말이 인정됐는지 한 줄을 달아서 채점을 믿을 수 있게 한다.
+ * 모델이 빠졌다고 판정한 포인트에는 "맞게 말했어요" 버튼을 둔다. 누르면 말한 포인트로 바뀌고, 같은 자리의 버튼으로 되돌린다.
+ * 스스로 체크한 답에는 바로잡을 판정이 없어서 버튼이 없다.
  * 다음 일정은 언제 다시 묻는지만 말하고 단계 숫자는 보여 주지 않는다.
  */
 function ExplainResultView({
   question,
   result,
   answer,
+  overriding,
+  overrideError,
+  onOverride,
 }: {
   question: string;
   result: ExplanationResult;
   /** 글이나 말로 낸 답. 스스로 체크했으면 빈 글 */
   answer: string;
+  overriding: number | null;
+  overrideError: string | null;
+  onOverride: (pointIndex: number, accept: boolean) => void;
 }) {
-  const total = result.points.length;
-  const hit = result.points.filter((p) => p.included).length;
+  const verdicts = pointVerdicts(result);
   return (
     <div className="fade-up pb-4">
       <div className="px-6 pt-8 text-[13px] text-muted">{question}</div>
-      <h1 className="mx-6 mt-2.5 text-[22px] leading-[1.42] font-semibold tracking-[-0.5px]">
-        {result.passed
-          ? total === 1
-            ? "포인트를 말했어요"
-            : `포인트 ${total}개를 모두 말했어요`
-          : `포인트 ${total}개 가운데 ${hit}개를 말했어요`}
+      <h1 className="mx-6 mt-2.5 text-[22px] leading-[1.42] font-semibold tracking-[-0.5px]" aria-live="polite">
+        {verdictHeadline(result)}
       </h1>
       <p className="mx-6 mt-2 text-[15px] leading-relaxed text-muted">{nextReviewLine(result.review, serviceDate())}</p>
 
@@ -298,25 +333,52 @@ function ExplainResultView({
       )}
 
       <ul className={`mx-6 rounded-2xl border border-line ${answer ? "mt-3" : "mt-6"}`} aria-label="포인트별 결과">
-        {result.points.map((p, i) => (
-          <li key={p.point} className={`px-4 py-3.5 ${i > 0 ? "border-t border-line" : ""}`}>
-            <span
-              className={`pop inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold ${
-                p.included ? "bg-ok-soft text-ok-ink" : "bg-wrong-soft text-wrong-ink"
-              }`}
-            >
-              {p.included ? (
-                <CheckIcon size={12} strokeWidth={3} aria-hidden="true" />
+        {result.points.map((p, i) => {
+          const verdict = verdicts[i];
+          const said = verdict !== "missing";
+          return (
+            <li key={p.point} className={`px-4 py-3.5 ${i > 0 ? "border-t border-line" : ""}`}>
+              <span
+                key={verdict}
+                className={`pop inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold ${
+                  said ? "bg-ok-soft text-ok-ink" : "bg-wrong-soft text-wrong-ink"
+                }`}
+              >
+                {said ? (
+                  <CheckIcon size={12} strokeWidth={3} aria-hidden="true" />
+                ) : (
+                  <CloseIcon size={11} strokeWidth={3} aria-hidden="true" />
+                )}
+                {said ? "말했어요" : "빠졌어요"}
+              </span>
+              <p className="mt-2 text-[15px] leading-relaxed font-semibold text-ink">{p.point}</p>
+              {verdict === "accepted" ? (
+                <p className="mt-1 text-[13px] leading-relaxed text-muted">채점과 달리 내가 맞게 말했다고 표시했어요.</p>
               ) : (
-                <CloseIcon size={11} strokeWidth={3} aria-hidden="true" />
+                p.comment && <p className="mt-1 text-[13px] leading-relaxed text-muted">{p.comment}</p>
               )}
-              {p.included ? "말했어요" : "빠졌어요"}
-            </span>
-            <p className="mt-2 text-[15px] leading-relaxed font-semibold text-ink">{p.point}</p>
-            {p.comment && <p className="mt-1 text-[13px] leading-relaxed text-muted">{p.comment}</p>}
-          </li>
-        ))}
+              {result.method === "AI" && verdict !== "said" && (
+                <button
+                  type="button"
+                  onClick={() => onOverride(i, verdict === "missing")}
+                  // disabled로 막으면 요청하는 동안 초점을 잃는다. 누른 버튼에 초점이 남아야 바로 되돌릴 수 있다
+                  aria-disabled={overriding !== null}
+                  className={`relative mt-2.5 inline-flex h-9 items-center rounded-full border px-3.5 text-[13px] font-semibold transition-[background-color,opacity] duration-150 before:absolute before:inset-x-0 before:-inset-y-1 active:bg-accent-soft aria-disabled:opacity-60 ${
+                    verdict === "missing" ? "border-accent-line text-accent-ink" : "border-line-strong text-muted"
+                  }`}
+                >
+                  {verdict === "missing" ? "맞게 말했어요" : "되돌리기"}
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
+      {overrideError && (
+        <p className="mx-6 mt-2 text-[13px] leading-relaxed text-wrong-ink" role="alert">
+          {overrideError}
+        </p>
+      )}
 
       <section className="mx-6 mt-3 rounded-2xl bg-accent-soft px-4 py-3.5" aria-labelledby="result-model-title">
         <h2 id="result-model-title" className="text-[13px] font-medium text-accent-ink">

@@ -42,7 +42,9 @@ class ExplanationAnswers {
             LocalDate serviceDate, Instant createdAt) {
     }
 
-    record Saved(long id, long coreQuestionId, Method method, List<PointView> points, boolean passed) {
+    /** 저장된 답. points와 passed는 채점한 그대로다. 학습자가 인정한 포인트({@link PointOverrides})는 들어 있지 않다 */
+    record Saved(long id, long coreQuestionId, Method method, String answerText, List<PointView> points,
+            boolean passed) {
     }
 
     /** 같은 제출이 이미 있으면 유니크 제약에 걸린다 (부르는 쪽이 처음 결과를 다시 읽는다) */
@@ -63,16 +65,28 @@ class ExplanationAnswers {
     }
 
     Optional<Saved> find(long userId, UUID clientSubmissionId) {
-        return jdbc.sql("""
-                        select id, core_question_id, method, point_results, passed
-                        from explanation_answer
-                        where user_id = ? and client_submission_id = ?
-                        """)
+        return jdbc.sql(SAVED_SELECT + "where user_id = ? and client_submission_id = ?")
                 .params(userId, clientSubmissionId)
-                .query((rs, n) -> new Saved(rs.getLong("id"), rs.getLong("core_question_id"),
-                        Method.valueOf(rs.getString("method")), read(rs.getString("point_results")),
-                        rs.getBoolean("passed")))
+                .query(this::toSaved)
                 .optional();
+    }
+
+    /** 판정을 바로잡는 동안 답을 잠근다. 같은 답의 인정이 동시에 와도 일정을 두 번 바꾸지 않는다 */
+    Optional<Saved> lock(long userId, long id) {
+        return jdbc.sql(SAVED_SELECT + "where user_id = ? and id = ? for update")
+                .params(userId, id)
+                .query(this::toSaved)
+                .optional();
+    }
+
+    private static final String SAVED_SELECT = """
+            select id, core_question_id, method, answer_text, point_results, passed
+            from explanation_answer
+            """;
+
+    private Saved toSaved(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        return new Saved(rs.getLong("id"), rs.getLong("core_question_id"), Method.valueOf(rs.getString("method")),
+                rs.getString("answer_text"), read(rs.getString("point_results")), rs.getBoolean("passed"));
     }
 
     /** 오늘 모델로 채점한 답 수. 하루 한도를 넘으면 스스로 체크하게 한다 */

@@ -15,9 +15,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -76,6 +78,24 @@ public class ReviewController {
     @PostMapping("/api/me/reviews/explanations")
     public ExplanationService.Result explain(@CurrentUser long userId, @Valid @RequestBody ExplanationRequest request) {
         return explanations.submit(userId, request);
+    }
+
+    /**
+     * 모델이 빠졌다고 판정한 포인트를 "맞게 말했어요"라고 인정한다. pointIndex는 결과의 points에서 그 포인트의 자리(0부터).
+     * 인정한 포인트는 통과로 세고, 그래서 모든 포인트가 통과가 되면 놓친 것으로 반영된 복습도 통과로 바로잡는다.
+     * 바뀐 결과를 돌려준다. 같은 요청을 다시 보내도 결과는 같다
+     */
+    @PutMapping("/api/me/reviews/explanations/{answerId}/points/{pointIndex}/override")
+    public ExplanationService.Result acceptPoint(@CurrentUser long userId, @PathVariable long answerId,
+            @PathVariable int pointIndex) {
+        return explanations.accept(userId, answerId, pointIndex);
+    }
+
+    /** 인정을 되돌린다. 인정으로 통과가 되었던 복습은 다시 놓친 것이 된다 */
+    @DeleteMapping("/api/me/reviews/explanations/{answerId}/points/{pointIndex}/override")
+    public ExplanationService.Result withdrawPoint(@CurrentUser long userId, @PathVariable long answerId,
+            @PathVariable int pointIndex) {
+        return explanations.withdraw(userId, answerId, pointIndex);
     }
 
     /** 머릿속으로 답한 뒤 스스로 체크할 때 보는 포인트와 모범 답. 배운 질문만 볼 수 있다 */
