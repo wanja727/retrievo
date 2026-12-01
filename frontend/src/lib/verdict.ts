@@ -12,7 +12,9 @@ export type PointVerdict = "said" | "accepted" | "missing";
 type Graded = Pick<ExplanationResult, "points" | "accepted">;
 
 export function pointVerdicts(result: Graded): PointVerdict[] {
-  return result.points.map((p, i) => (p.included ? "said" : result.accepted.includes(i) ? "accepted" : "missing"));
+  // 프런트가 백엔드보다 먼저 배포되는 동안에는 accepted가 없는 응답이 온다. 그때는 인정한 것이 없는 것으로 본다
+  const accepted: number[] = result.accepted ?? [];
+  return result.points.map((p, i) => (p.included ? "said" : accepted.includes(i) ? "accepted" : "missing"));
 }
 
 /** 결과 화면의 제목. 인정한 포인트도 말한 것으로 센다 */

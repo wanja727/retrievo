@@ -9,6 +9,11 @@ describe("pointVerdicts", () => {
     expect(pointVerdicts(result)).toEqual(["said", "missing", "accepted"]);
   });
 
+  it("인정 목록이 없는 응답(백엔드가 아직 옛 버전)은 인정한 것이 없는 것으로 본다", () => {
+    const old = { points: [point(true), point(false)] } as unknown as Parameters<typeof pointVerdicts>[0];
+    expect(pointVerdicts(old)).toEqual(["said", "missing"]);
+  });
+
   it("들어 있다고 판정된 포인트는 인정 목록에 있어도 말한 것이다", () => {
     expect(pointVerdicts({ points: [point(true)], accepted: [0] })).toEqual(["said"]);
   });
