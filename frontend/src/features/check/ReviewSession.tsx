@@ -26,7 +26,7 @@ interface Outcome {
  * 오늘의 복습 (ADR-027). 복습할 때가 된 핵심 질문을 하나씩 묻는다.
  * 질문마다 전에 푼 것과 다른 문제를 풀거나, 질문에 직접 답한다. 어느 쪽인지는 서버가 정한다.
  * 두 번 연속 놓친 질문은 묻기 전에 레슨의 그 구간을 다시 읽게 한다.
- * 놓친 질문은 오늘 복습을 다 마친 뒤 한 번 더 묻는다. 그것은 연습으로만 남고 일정은 바뀌지 않는다.
+ * 놓친 질문은 오늘 복습을 다 마친 뒤 맞힐 때까지 다시 묻는다. 그것은 연습으로만 남고 일정은 바뀌지 않는다.
  * 레슨의 모든 질문이 마지막 복습까지 통과하면 졸업 화면을 보여 준다.
  */
 export function ReviewSession() {
@@ -150,7 +150,7 @@ export function ReviewSession() {
     }
   };
   const missedNow = outcome?.passed === false;
-  const nextHint = missedNow ? "놓친 질문은 오늘 복습을 마친 뒤 한 번 더 물어요." : undefined;
+  const nextHint = missedNow ? "놓친 질문은 오늘 복습을 마친 뒤 맞힐 때까지 다시 물어요." : undefined;
   const context = `${item.lessonTitle}, ${item.last ? "마지막 복습" : item.kind === "PROBLEM" ? "전에 푼 것과 다른 문제" : "직접 답하기"}`;
 
   if (item.kind === "PROBLEM" && item.problem) {
@@ -188,47 +188,76 @@ export function ReviewSession() {
 }
 
 /**
- * 오늘 놓친 질문을 복습을 다 마친 뒤 한 번씩 더 묻는다.
+ * 오늘 놓친 질문을 복습을 다 마친 뒤 맞힐 때까지 다시 묻는다.
  * 그날 안에 스스로 꺼내는 데 한 번은 성공하고 끝내려는 것이다. 틀린 직후가 아니라 다른 질문을 거친 뒤에 물어야
- * 방금 본 답을 옮겨 적는 것이 되지 않는다. 연습으로만 남고 일정은 바뀌지 않는다.
+ * 방금 본 답을 옮겨 적는 것이 되지 않는다. 그래서 한 바퀴를 다 돈 뒤에, 그 바퀴에서도 놓친 질문만 모아 다시 돈다.
+ * 연습으로만 남고 일정은 바뀌지 않는다.
  */
 function RetryRound({ items, onDone }: { items: ReviewItem[]; onDone: () => void }) {
+  const [round, setRound] = useState({ number: 1, items });
   const [index, setIndex] = useState(0);
-  const item = items[index];
+  /** 이번 바퀴에서 답한 결과. 낼 문제가 없어 건너뛴 질문은 통과로 친다 */
+  const [passed, setPassed] = useState<boolean[]>([]);
+  const item = round.items[index];
+  const answered = passed[index];
+  const isLastInRound = index + 1 >= round.items.length;
+  const stillMissed = round.items.filter((_, i) => passed[i] === false);
+
+  const answer = (ok: boolean) =>
+    setPassed((all) => {
+      const copy = [...all];
+      copy[index] = ok;
+      return copy;
+    });
   const next = () => {
-    if (index + 1 >= items.length) {
+    if (!isLastInRound) {
+      setIndex(index + 1);
+    } else if (stillMissed.length === 0) {
       onDone();
       return;
+    } else {
+      setRound({ number: round.number + 1, items: stillMissed });
+      setIndex(0);
+      setPassed([]);
     }
-    setIndex(index + 1);
     window.scrollTo(0, 0);
   };
+
   const topBar = (
-    <SessionTopBar title={`놓친 질문 ${index + 1} / ${items.length}`} current={index + 1} total={items.length} />
+    <SessionTopBar
+      title={`놓친 질문 ${index + 1} / ${round.items.length}`}
+      current={index + 1}
+      total={round.items.length}
+    />
   );
-  const nextLabel = index + 1 < items.length ? "다음 질문" : "마치기";
+  const nextLabel = !isLastInRound ? "다음 질문" : stillMissed.length > 0 ? "놓친 질문 다시 답하기" : "마치기";
+  const nextHint = answered === false ? "맞힐 때까지 다시 물어요. 다음 복습 날은 그대로예요." : undefined;
   const context = `${item.lessonTitle}, 놓친 질문 다시`;
+  const key = `${round.number}-${item.coreQuestionId}`;
 
   if (item.kind === "PROBLEM" && item.problem) {
     return (
       <RetryProblem
-        key={item.coreQuestionId}
+        key={key}
         conceptId={item.problem.conceptId}
         context={context}
         topBar={topBar}
         nextLabel={nextLabel}
+        nextHint={nextHint}
+        onAnswered={answer}
         onNext={next}
       />
     );
   }
   return (
     <ExplainFlow
-      key={item.coreQuestionId}
+      key={key}
       item={item}
       context={context}
       topBar={topBar}
       nextLabel={nextLabel}
-      onAnswered={() => {}}
+      nextHint={nextHint}
+      onAnswered={(result) => answer(result.passed)}
       onNext={next}
     />
   );
@@ -240,12 +269,16 @@ function RetryProblem({
   context,
   topBar,
   nextLabel,
+  nextHint,
+  onAnswered,
   onNext,
 }: {
   conceptId: number;
   context: string;
   topBar: React.ReactNode;
   nextLabel: string;
+  nextHint?: string;
+  onAnswered: (passed: boolean) => void;
   onNext: () => void;
 }) {
   const fetchQuestion = useCallback(() => api.practiceQuestion(conceptId), [conceptId]);
@@ -274,8 +307,8 @@ function RetryProblem({
       mode="PRACTICE"
       topBar={topBar}
       nextLabel={nextLabel}
-      nextHint="다시 푼 것은 연습으로만 남아요. 다음 복습 날은 그대로예요."
-      onAnswered={() => {}}
+      nextHint={nextHint ?? "다시 푼 것은 연습으로만 남아요. 다음 복습 날은 그대로예요."}
+      onAnswered={(result) => onAnswered(result.correct)}
       onNext={onNext}
     />
   );

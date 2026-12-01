@@ -25,7 +25,7 @@ export function DoneView({
 }: {
   total: number;
   correct: number;
-  /** 놓쳐서 끝에 한 번 더 답해 본 질문 수 */
+  /** 놓쳐서 끝에 맞힐 때까지 다시 답한 질문 수 */
   relearned?: number;
   /** 하루 한도를 넘어 다음 날로 넘긴 질문 수 */
   later?: number;
@@ -99,7 +99,7 @@ export function DoneView({
 
         {relearned > 0 && (
           <p className="mt-6 text-[15px] leading-relaxed text-ink">
-            놓친 질문 {relearned}개는 한 번 더 답해 봤어요.
+            놓친 질문 {relearned}개는 맞힐 때까지 다시 답해 봤어요.
           </p>
         )}
         <p className={`${relearned > 0 ? "mt-2" : "mt-6"} text-[15px] leading-relaxed text-muted`}>
