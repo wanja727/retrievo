@@ -58,6 +58,10 @@
     - kind: short
       answer: "스프링 데이터가 런타임에 구현 프록시를 만들어서 빈으로 등록하고, 쿼리는 메서드 이름 보고 만들어요."
       expect: [true, true]
+    - kind: short
+      note: 앱에서 받은 실제 답. 빈으로 넣어 준다는 말은 없지만 괄호의 덧붙일 내용이다
+      answer: "스프링 데이터 jpa가 인터페이스에 기반으로 실제 구현체를 만들어 준다 인터페이스의 작성한 메서드명으로 실제 쿼리를 작성해 준다"
+      expect: [true, true]
 
 - lesson: jpa-basics
   question: q4
