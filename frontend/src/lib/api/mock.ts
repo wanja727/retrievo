@@ -316,6 +316,11 @@ function recordReview(target: MockReview, passed: boolean): ReviewNext {
   target.done = true;
   checksDoneToday += 1;
   if (passed) checksCorrectToday += 1;
+  return reviewNext(target, passed);
+}
+
+/** 복습 뒤의 일정. 마지막 복습을 통과하면 그 개념을 장기 기억으로 올린다 */
+function reviewNext(target: MockReview, passed: boolean): ReviewNext {
   const graduated = passed && target.item.last;
   if (graduated && target.conceptId !== undefined && progress[target.conceptId]) {
     progress[target.conceptId] = { ...progress[target.conceptId], stage: 4, best: 4 };
@@ -331,6 +336,49 @@ function recordReview(target: MockReview, passed: boolean): ReviewNext {
 /** 같은 clientSubmissionId로 다시 보낸 설명 답은 처음 결과를 돌려준다 */
 const explained = new Map<string, ExplanationResult>();
 let nextExplanationId = 1;
+
+/** 인정으로 놓친 복습을 통과로 바로잡기 전의 개념 진행 상태. 인정을 되돌리면 이 값으로 돌아간다 (백엔드의 review_check_correction) */
+const beforeCorrection = new Map<number, (typeof progress)[number] | undefined>();
+
+/**
+ * 빠졌다고 판정된 포인트를 인정하거나 그 인정을 되돌린다 (백엔드 ExplanationService.accept, withdraw와 같은 방향).
+ * 통과 여부가 바뀌고 그 답이 일정에 반영된 복습이었으면 일정도 바꾼다
+ */
+async function overridePoint(answerId: number, pointIndex: number, accept: boolean): Promise<ExplanationResult> {
+  const entry = [...explained.entries()].find(([, r]) => r.id === answerId);
+  if (!entry) throw new ApiError(404, "없는 답이다");
+  const [clientSubmissionId, before] = entry;
+  if (before.method !== "AI" || before.points[pointIndex]?.included !== false) {
+    throw new ApiError(409, "바로잡을 판정이 없다");
+  }
+  const accepted = before.accepted.filter((i) => i !== pointIndex);
+  if (accept) accepted.push(pointIndex);
+  accepted.sort((a, b) => a - b);
+  const passed = before.points.every((p, i) => p.included || accepted.includes(i));
+
+  let { review } = before;
+  let record: ExplanationResult["record"] = null;
+  const target = reviews.find((r) => r.item.lessonKey === before.lessonKey && r.item.anchor === before.anchor);
+  if (review && target && passed !== before.passed) {
+    checksCorrectToday += passed ? 1 : -1;
+    const conceptId = target.conceptId;
+    if (passed) {
+      if (conceptId !== undefined) beforeCorrection.set(answerId, progress[conceptId]);
+      const best = conceptId === undefined ? 0 : (progress[conceptId]?.best ?? 0);
+      review = reviewNext(target, true);
+      const after = conceptId === undefined ? 0 : (progress[conceptId]?.best ?? 0);
+      record = after > best ? { before: best, after } : null;
+    } else {
+      const saved = beforeCorrection.get(answerId);
+      if (conceptId !== undefined && saved) progress[conceptId] = saved;
+      beforeCorrection.delete(answerId);
+      review = reviewNext(target, false);
+    }
+  }
+  const result: ExplanationResult = { ...before, accepted, passed, review, record };
+  explained.set(clientSubmissionId, result);
+  return delay(result);
+}
 
 /** 오늘 레슨에서 맞힌 문제. 개념의 레슨 문제를 모두 맞히면 배운 날 기준을 통과한다 (백엔드와 같은 규칙, ADR-021) */
 const lessonCorrectToday: Record<number, Set<number>> = {};
@@ -427,6 +475,7 @@ export const mockApi: RetrievoApi = {
       passed,
       method: request.selfChecks ? "SELF" : "AI",
       points,
+      accepted: [],
       modelAnswer: target.modelAnswer,
       lessonKey: target.item.lessonKey,
       lessonTitle: target.item.lessonTitle,
@@ -438,6 +487,10 @@ export const mockApi: RetrievoApi = {
     // 모델이 채점하는 데 걸리는 시간을 흉내 낸다
     return new Promise((resolve) => setTimeout(() => resolve(result), request.selfChecks ? 150 : 1200));
   },
+
+  acceptPoint: (answerId, pointIndex) => overridePoint(answerId, pointIndex, true),
+
+  withdrawPoint: (answerId, pointIndex) => overridePoint(answerId, pointIndex, false),
 
   lessons: () => delay(lessons),
 

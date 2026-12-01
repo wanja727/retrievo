@@ -32,8 +32,8 @@ interface Outcome {
 export function ReviewSession() {
   const [load, retry] = useRemote(fetchToday);
   const [index, setIndex] = useState(0);
+  /** 질문마다의 결과. 결과 화면에서 판정을 바로잡으면 그 질문의 결과가 바뀐다 */
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
-  const [gains, setGains] = useState<RecordGain[]>([]);
   /** 다시 읽기 안내를 지나온 질문의 자리 */
   const [readied, setReadied] = useState<number | null>(null);
   const [peeking, setPeeking] = useState(false);
@@ -49,6 +49,10 @@ export function ReviewSession() {
 
   const { items, later } = load.data;
   const missed = items.filter((_, i) => outcomes[i]?.passed === false);
+  const gains: RecordGain[] = items.flatMap((it, i) => {
+    const gained = outcomes[i]?.record;
+    return gained ? [{ conceptName: it.lessonTitle, ...gained }] : [];
+  });
 
   if (index >= items.length) {
     if (missed.length > 0 && !retried) {
@@ -129,17 +133,12 @@ export function ReviewSession() {
     );
   }
 
-  const record = (answered: Outcome) => {
+  const record = (answered: Outcome) =>
     setOutcomes((all) => {
       const copy = [...all];
       copy[index] = answered;
       return copy;
     });
-    if (answered.record) {
-      const gain = { conceptName: item.lessonTitle, ...answered.record };
-      setGains((all) => [...all, gain]);
-    }
-  };
   /** 이 답으로 레슨이 장기 기억이 되었으면 졸업 화면을 거친다 */
   const leave = () => {
     if (outcome?.record && outcome.record.after >= LONG_TERM) {

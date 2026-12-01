@@ -64,6 +64,14 @@ export const httpApi: RetrievoApi = {
   todayReviews: () => request<TodayReviews>("/api/me/reviews/today"),
   explain: (body: ExplanationRequest) =>
     request<ExplanationResult>("/api/me/reviews/explanations", { method: "POST", body: JSON.stringify(body) }),
+  acceptPoint: (answerId: number, pointIndex: number) =>
+    request<ExplanationResult>(`/api/me/reviews/explanations/${answerId}/points/${pointIndex}/override`, {
+      method: "PUT",
+    }),
+  withdrawPoint: (answerId: number, pointIndex: number) =>
+    request<ExplanationResult>(`/api/me/reviews/explanations/${answerId}/points/${pointIndex}/override`, {
+      method: "DELETE",
+    }),
   answerKey: (coreQuestionId: number) => request<AnswerKey>(`/api/me/core-questions/${coreQuestionId}/answer-key`),
   lessons: () => request<LessonSummary[]>("/api/lessons"),
   lesson: (lessonId: number) => request<LessonDetail>(`/api/lessons/${lessonId}`),
