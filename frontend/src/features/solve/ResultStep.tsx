@@ -1,7 +1,51 @@
+import { Fragment } from "react";
 import { CodeBlock, type LineMark } from "@/components/ui/CodeBlock";
 import { RecordUp } from "@/components/ui/Record";
 import type { QuestionView, SubmissionResult } from "@/lib/api";
+import { type Inline, parseExplanation } from "@/lib/explanation";
 import { describeAnswer, parseLines } from "@/lib/grading";
+
+function Inlines({ inlines }: { inlines: Inline[] }) {
+  return inlines.map((t, i) => {
+    const node =
+      t.kind === "code" ? (
+        <code className="rounded-md bg-code px-1.5 py-0.5 font-mono text-[13px] text-ink [overflow-wrap:anywhere]">
+          {t.text}
+        </code>
+      ) : (
+        t.text
+      );
+    return t.strong ? (
+      <strong key={i} className="font-semibold text-ink">
+        {node}
+      </strong>
+    ) : (
+      <Fragment key={i}>{node}</Fragment>
+    );
+  });
+}
+
+function Explanation({ source }: { source: string }) {
+  return (
+    <div className="mt-2 space-y-3 text-[15px] leading-[1.7] text-ink-2">
+      {parseExplanation(source).map((b, i) =>
+        b.kind === "p" ? (
+          <p key={i}>
+            <Inlines inlines={b.inlines} />
+          </p>
+        ) : (
+          <ul key={i} className="list-disc space-y-1.5 pl-5 marker:text-faint">
+            {b.items.map((item, j) => (
+              <li key={j}>
+                <Inlines inlines={item} />
+              </li>
+            ))}
+          </ul>
+        ),
+      )}
+    </div>
+  );
+}
 
 export function ResultStep({ question: q, result }: { question: QuestionView; result: SubmissionResult }) {
   const answer = describeAnswer(q.type, result.answer, q.choices);
@@ -52,7 +96,7 @@ export function ResultStep({ question: q, result }: { question: QuestionView; re
         <h2 id="explanation-title" className="text-[13px] font-medium text-soft">
           해설
         </h2>
-        <p className="mt-2 text-[15px] leading-[1.7] text-ink-2">{result.explanation}</p>
+        <Explanation source={result.explanation} />
         {q.type === "LINE_PICK" && q.code && (
           <div className="mt-5">
             <CodeBlock code={q.code} marks={marks} />

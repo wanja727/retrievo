@@ -45,7 +45,7 @@ const questions: MockQuestion[] = [
     choices: ["1번", "2번", "10번", "11번"],
     answer: "4",
     explanation:
-      "팀 목록을 가져오는 SELECT 1번에, 팀마다 members를 읽는 SELECT가 10번 더 나가요. 목록 1번에 항목마다 N번, 그래서 N+1이에요.",
+      "**SELECT는 11번 나가요.** 팀 목록을 가져오는 SELECT 1번에, 팀마다 `members`를 읽는 SELECT가 10번 더 나가요.\n\n- 목록 1번에 항목마다 N번, 그래서 N+1이에요\n- `t.getMembers().size()`가 LAZY 컬렉션을 초기화하는 순간이에요",
     sourceUrl: HIBERNATE_FETCHING,
   },
   {
@@ -98,7 +98,7 @@ const questions: MockQuestion[] = [
     choices: null,
     answer: "4",
     explanation:
-      "this::issue는 같은 클래스 안의 호출이라 프록시를 거치지 않아요. 그래서 issue()의 @Transactional이 적용되지 않아요.",
+      "**4번째 줄의 `issue()`에는 트랜잭션이 걸리지 않아요.** `this::issue`는 같은 클래스 안의 호출이라 프록시를 거치지 않아요.\n\n- 그래서 `issue()`의 `@Transactional`이 적용되지 않아요\n- 걸리게 하려면 다른 빈으로 옮겨 프록시를 거치게 해요",
     sourceUrl: "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html",
   },
   {
