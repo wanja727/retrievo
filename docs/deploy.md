@@ -289,7 +289,7 @@ gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 
 ### 방문 통계 (PostHog)
 
 가입하지 않고 떠나는 사람이 어디서 나가는지 본다. 코드는 `frontend/src/lib/analytics.ts`, 정한 이유는 `docs/roadmap.md`의 "운영".
-**2027-01-02 00:00(KST)부터 수집한다.** 그 전에는 키를 넣어도 아무것도 보내지 않는다 (처리방침의 30일 예고).
+Vercel에 키가 있는 배포에서만 수집한다. 키가 없으면 아무것도 보내지 않는다.
 
 켜는 법
 

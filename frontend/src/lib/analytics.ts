@@ -8,14 +8,11 @@ import type { PostHog } from "posthog-js";
  * - 회원을 알아볼 값(회원번호, 닉네임)과 학습자가 쓴 답을 보내지 않는다. identify를 부르지 않는다
  * - 화면 녹화, 자동 수집(누른 곳과 입력), 설문, 기능 플래그는 끈다. 화면 이동과 아래 track으로 보낸 것만 간다
  * - 관리자 화면(/admin)에서는 보내지 않는다
- * - 처리방침에 30일 전에 알린 날(START)부터 보낸다. 그 전에는 라이브러리도 받지 않는다
+ * - 키(NEXT_PUBLIC_POSTHOG_KEY)가 있는 운영 배포에서만 보낸다. 없으면 라이브러리도 받지 않는다
  */
 
 const KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 const HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
-
-/** 수집을 시작하는 때: 2027-01-02 00:00 KST. 처리방침의 변경 예고(2026-12-03)에서 30일이 지난 뒤다 */
-export const ANALYTICS_START = Date.parse("2027-01-02T00:00:00+09:00");
 
 /** 깔때기를 이루는 이벤트. 이름을 바꾸면 PostHog에 만든 깔때기도 고쳐야 한다 */
 export type AnalyticsEvent =
@@ -34,9 +31,9 @@ export type AnalyticsEvent =
 
 type Props = Record<string, string | number | boolean>;
 
-/** 지금 이 브라우저에서 수집을 하는가. 키가 없거나(로컬, 미리보기) 시작일 전이면 아무것도 하지 않는다 */
-export function analyticsEnabled(now = Date.now(), key = KEY): boolean {
-  return key !== "" && now >= ANALYTICS_START;
+/** 지금 이 브라우저에서 수집을 하는가. 키가 없으면(로컬, 미리보기) 아무것도 하지 않는다 */
+export function analyticsEnabled(key = KEY): boolean {
+  return key !== "";
 }
 
 /** 관리자 화면에서 생긴 것은 보내지 않는다 */
@@ -61,6 +58,11 @@ function load(): Promise<PostHog | null> {
         disable_session_recording: true,
         disable_surveys: true,
         advanced_disable_flags: true,
+        // 아래는 PostHog 프로젝트 설정으로도 켤 수 있는 것들이다. 설정이 바뀌어도 보내지 않게 여기서도 끈다
+        capture_heatmaps: false,
+        capture_performance: false,
+        capture_exceptions: false,
+        capture_dead_clicks: false,
         before_send: (event) => (isPrivatePath(window.location.pathname) ? null : event),
       });
       return posthog;
