@@ -43,3 +43,6 @@ next-env.d.ts
 # env
 .env*
 !.env.example
+
+# 빌드 전에 dev-lessons에서 가져오는 레슨 자료 (scripts/lessons.mjs)
+/.lessons/

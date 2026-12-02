@@ -8,6 +8,12 @@ const nextConfig: NextConfig = {
   // "나" 화면의 버전. pnpm 스크립트로 실행하면 package.json의 version이 들어온다
   env: { NEXT_PUBLIC_APP_VERSION: process.env.npm_package_version ?? "" },
   partialPrefetching: true,
+  // 레슨 본문 자료(scripts/lessons.mjs가 빌드 전에 적는다). 페이지는 빌드 때 만들지만, 메타데이터를 head에 받아야 하는
+  // 봇(카카오톡 미리보기 같은 것)에는 요청 때 다시 그려서 서버 함수에도 실어 둔다
+  outputFileTracingIncludes: {
+    "/lessons/*": ["./.lessons/**/*"],
+    "/sitemap.xml": ["./.lessons/index.json"],
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -15,6 +21,11 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async redirects() {
+    // 로그인 없이 둘러보기: 레슨 하나를 읽고 본문 끝의 "문제로 확인하기"로 푼다. 어느 레슨에서나 같은 흐름이다.
+    // 로그인 화면과 스토어 심사 안내가 /try를 가리킨다
+    return [{ source: "/try", destination: "/lessons/jpa-n-plus-1", permanent: false }];
   },
   async rewrites() {
     // 카카오 로그인도 백엔드가 처리한다. 브라우저에는 이 도메인 하나로 보여서 세션 쿠키가 단순하다

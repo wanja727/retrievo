@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter_Tight, JetBrains_Mono, Noto_Sans_KR } from "next/font/google";
 import { apiMode } from "@/lib/api";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // 숫자·영문은 Inter Tight, 한글은 Noto Sans KR, 코드는 JetBrains Mono (ADR-018)
@@ -24,8 +25,12 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Retrievo",
   description: "꺼낼수록 지식이 쌓이는 인출 효과 기반 학습 서비스",
+  // 로그인 뒤의 앱 화면은 사람마다 다르고 검색에 나올 것이 없다. 기본은 검색엔진에 내보내지 않고,
+  // 공개 페이지(레슨 본문, 로그인, 약관과 개인정보처리방침)만 각자 index로 연다
+  robots: { index: false, follow: true },
 };
 
 export const viewport: Viewport = {

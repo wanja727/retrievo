@@ -211,6 +211,26 @@ dev-lessons main에 문제 파일이 들어가면 자동으로 다시 배포하�
    - dev-lessons Actions의 `Check questions`에서 `notify-retrievo`가 통과한다.
    - 이 저장소 Actions에 `repository_dispatch`로 시작한 Backend 실행이 생긴다.
 
+## 7. 레슨 본문 자동 배포 (dev-lessons → Vercel)
+
+레슨 본문(`/lessons/[slug]`)은 프론트가 빌드할 때 dev-lessons main을 내려받아 정적 페이지로 만든다 (`frontend/scripts/lessons.mjs`).
+레슨이 바뀌면 프론트를 다시 빌드해야 반영된다.
+- dev-lessons의 `Deploy site` 워크플로가 main을 배포한 뒤 이 저장소에 `lessons-updated` 신호를 보낸다. 토큰은 6단계의 `RETRIEVO_DISPATCH_TOKEN`을 같이 쓴다.
+- 이 저장소의 `Frontend redeploy` 워크플로가 신호를 받아 Vercel Deploy Hook을 부른다. 훅이 없으면 건너뛴다.
+
+1. Vercel → retrievo 프로젝트 → Settings → Git → **Deploy Hooks**
+   - Name: `dev-lessons`, Branch: `main` → Create Hook. 나온 주소를 복사한다 (이 주소를 아는 사람은 누구나 배포를 시작할 수 있으니 비밀로 둔다)
+2. 이 저장소 → Settings → Secrets and variables → Actions → **Secrets** 탭 → New repository secret
+   - Name: `VERCEL_DEPLOY_HOOK_URL`
+   - Secret: 1번의 주소
+3. 확인: Actions → Frontend redeploy → Run workflow. Vercel Deployments에 새 배포가 생긴다.
+
+로컬에서 레슨을 고치면서 앱으로 볼 때는 `LESSONS_DIR`에 dev-lessons 경로를 준다. 이 저장소 옆(`../dev-lessons`)에 있으면 주지 않아도 그것을 쓴다.
+
+```powershell
+$env:LESSONS_DIR = "C:\side-project\dev-lessons"; pnpm --dir frontend dev
+```
+
 ## 운영 메모
 
 - **콜드 스타트:** 한동안 요청이 없다가 처음 들어온 요청은 서버가 켜지는 동안 10초 안팎 기다린다. 한국 시간 6시~밤 12시에는 Cloud Scheduler가 깨워 두어 거의 겪지 않는다. 비용 0원을 위해 고른 부분이다. 최소 1대를 켜 두면 월 수천 원이 든다.

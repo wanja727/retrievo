@@ -4,6 +4,9 @@ import { Bullets, CONTACT_EMAIL, FactCard, LegalPage, OPERATOR, Section } from "
 
 export const metadata: Metadata = {
   title: "개인정보처리방침 | Retrievo",
+  // 공개 페이지라 검색엔진에 내보낸다 (나머지 화면은 layout의 noindex)
+  robots: { index: true, follow: true },
+  alternates: { canonical: "/legal/privacy" },
 };
 
 /**

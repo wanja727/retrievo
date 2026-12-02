@@ -1,0 +1,25 @@
+name: Frontend redeploy
+
+# 레슨 본문은 빌드 때 dev-lessons에서 가져와 정적 페이지로 만든다 (frontend/scripts/lessons.mjs).
+# 그래서 레슨이 바뀌면 프론트를 다시 빌드해야 한다. dev-lessons의 사이트 워크플로(pages.yml)가 main에 배포한 뒤
+# lessons-updated 신호를 보내면, 여기서 Vercel Deploy Hook을 불러 운영 배포를 다시 만든다.
+# 훅 주소 만드는 법: docs/deploy.md "7. 레슨 본문 자동 배포"
+on:
+  repository_dispatch:
+    types: [lessons-updated]
+  workflow_dispatch:
+
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    env:
+      HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+    steps:
+      - name: Vercel 다시 빌드 요청
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::VERCEL_DEPLOY_HOOK_URL이 없어서 건너뛴다. Vercel에서 Redeploy를 손으로 눌러야 새 레슨이 반영된다."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo "Vercel에 다시 빌드를 요청했다 (dev-lessons ${{ github.event.client_payload.sha || 'manual' }})"

@@ -32,7 +32,7 @@ function csrfToken(): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, { loginOn401 = true } = {}): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set("Accept", "application/json");
   if (init?.body) headers.set("Content-Type", "application/json");
@@ -44,7 +44,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
-  if (response.status === 401 && window.location.pathname !== "/login") {
+  if (response.status === 401 && loginOn401 && window.location.pathname !== "/login") {
     // 로그인이 필요하다. 로그인 화면으로 보낸다 (React 밖이라 라우터 대신 주소를 바꾼다)
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 클라이언트 상태를 버리려고 전체를 새로 불러온다
     window.location.href = "/login";
@@ -84,6 +84,14 @@ export const httpApi: RetrievoApi = {
   report: () => request<Report>("/api/me/report"),
   home: () => request<Home>("/api/me/home"),
   me: () => request<Me>("/api/me"),
+  session: async () => {
+    try {
+      return await request<Me>("/api/me", undefined, { loginOn401: false });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return null;
+      throw e;
+    }
+  },
   plan: () => request<MyPlan>("/api/me/plan"),
   playConfig: () => request<PlayConfig>("/api/play/config"),
   claimPlayPurchase: (body) =>

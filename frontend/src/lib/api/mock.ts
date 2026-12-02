@@ -567,6 +567,14 @@ export const mockApi: RetrievoApi = {
 
   me: () => delay({ id: 1, nickname: "완자", joinedOn: daysFromToday(-30), days: 31 }),
 
+  // 목은 늘 로그인한 상태다. 로그인하지 않은 화면(레슨의 "문제로 확인하기")을 보려면 주소에 ?guest를 붙인다
+  session: () =>
+    delay(
+      new URLSearchParams(window.location.search).has("guest")
+        ? null
+        : { id: 1, nickname: "완자", joinedOn: daysFromToday(-30), days: 31 },
+    ),
+
   // 목에는 Play가 없다. 화면은 "Android 앱에서 결제" 안내를 보인다
   playConfig: () =>
     delay({
