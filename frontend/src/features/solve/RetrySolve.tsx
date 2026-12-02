@@ -29,6 +29,7 @@ export function RetrySolve({
   questions,
   context,
   mode,
+  guest = false,
   topBar,
   finishLabel,
   onFinish,
@@ -36,6 +37,8 @@ export function RetrySolve({
   questions: QuestionView[];
   context: string;
   mode: SubmissionMode;
+  /** 로그인 없이 둘러보는 중. 채점만 하고 기록하지 않는다 */
+  guest?: boolean;
   /** 맞힌 문제 수와 전체 수로 상단 막대를 만든다 */
   topBar: (solved: number, total: number) => ReactNode;
   finishLabel: string;
@@ -64,6 +67,7 @@ export function RetrySolve({
       question={question}
       context={retry ? `${context}, 틀렸던 문제 다시` : context}
       mode={mode}
+      guest={guest}
       topBar={topBar(solvedCount(queue), questions.length)}
       nextLabel={nextLabel}
       nextHint={nextHint}

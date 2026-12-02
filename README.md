@@ -311,6 +311,8 @@ cd backend && ./gradlew gradeEval
 | `GET /api/me/home` | 오늘 화면: 오늘 할 일, 연속 학습, 배운 개념 수 등 쌓이기만 하는 값 |
 | `GET /api/me/report` | 기록 화면: 단계별 정답률, 단계 분포, 최근 26주 학습한 날 |
 | `GET /api/me` | 내 프로필 |
+| `DELETE /api/me` | 계정 삭제 (204). 학습 기록과 모든 로그인 세션까지 지운다 |
+| `POST /api/try/answers` | 로그인 없이 둘러보기. 레슨의 배운 날 문제를 채점만 하고 저장하지 않는다 |
 | `POST /api/logout` | 로그아웃 (204) |
 | `GET /oauth2/authorization/kakao` | 카카오 로그인 시작 |
 

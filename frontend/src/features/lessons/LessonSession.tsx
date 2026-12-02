@@ -39,17 +39,28 @@ function isMark(m: unknown): m is Mark {
  * 이미 배운 레슨(1단계 이상)은 다시 풀어도 연습으로만 기록되고 일정은 바뀌지 않는다.
  * 순서: 레슨 사이트의 본문을 앱 안에 띄움 → 문제 풀기 → 결과 (ADR-024)
  */
-export function LessonSession({ lessonId, at }: { lessonId: number; at?: LessonSection }) {
+export function LessonSession({
+  lessonId,
+  at,
+  guest = false,
+}: {
+  lessonId: number;
+  at?: LessonSection;
+  /** 로그인 없이 둘러보는 중. 채점만 하고 기록하지 않으며, 닫으면 로그인 화면으로 돌아간다 */
+  guest?: boolean;
+}) {
+  const closeHref = guest ? "/login" : "/lessons";
   const fetchLesson = useCallback(async () => {
     const [lesson, questions, concepts] = await Promise.all([
       api.lesson(lessonId),
       api.lessonQuestions(lessonId),
-      api.concepts(),
+      // 둘러보기는 로그인하지 않아서 진행 상태가 없다
+      guest ? Promise.resolve([]) : api.concepts(),
     ]);
     // 배운 날 기준을 이미 넘은 레슨이면 다시 풀어도 연습이다
     const learned = concepts.some((c) => c.lessonId === lessonId && c.stage >= 1);
     return { lesson, questions, learned };
-  }, [lessonId]);
+  }, [lessonId, guest]);
   const [load, retry] = useRemote(fetchLesson);
   const [phaseState, setPhase] = useState<Phase | null>(null);
   const [round, setRound] = useState(0);
@@ -172,7 +183,7 @@ export function LessonSession({ lessonId, at }: { lessonId: number; at?: LessonS
           {/* 넓은 화면에서도 버튼은 가운데에 손에 닿는 폭으로 둔다 */}
           <div className="mx-auto flex w-full max-w-[560px] items-center gap-2">
             <Link
-              href="/lessons"
+              href={closeHref}
               aria-label="닫기"
               className="tile flex size-12 shrink-0 items-center justify-center rounded-full text-sub"
             >
@@ -192,7 +203,11 @@ export function LessonSession({ lessonId, at }: { lessonId: number; at?: LessonS
   }
 
   if (phase === "done" && summary) {
-    return <LessonDone lessonId={lesson.id} summary={summary} onAgain={start} />;
+    return guest ? (
+      <TryDone summary={summary} />
+    ) : (
+      <LessonDone lessonId={lesson.id} summary={summary} onAgain={start} />
+    );
   }
 
   return (
@@ -201,8 +216,9 @@ export function LessonSession({ lessonId, at }: { lessonId: number; at?: LessonS
       questions={questions}
       context={`${lesson.unit} ${lesson.title}`}
       mode="LESSON"
+      guest={guest}
       topBar={(solved, total) => (
-        <SessionTopBar title={`${solved} / ${total} 맞힘`} current={solved} total={total} closeHref="/lessons" />
+        <SessionTopBar title={`${solved} / ${total} 맞힘`} current={solved} total={total} closeHref={closeHref} />
       )}
       finishLabel="마치기"
       onFinish={(done) => {
@@ -263,6 +279,35 @@ function LessonDone({
       <BottomActions>
         <PrimaryButton href="/lessons">레슨 목록으로</PrimaryButton>
         {learning && <TextButton onClick={onAgain}>한 번 더 풀기</TextButton>}
+      </BottomActions>
+    </main>
+  );
+}
+
+/** 둘러보기로 레슨을 마친 뒤. 기록은 남지 않았으니, 로그인하면 무엇이 달라지는지 말하고 로그인으로 보낸다 */
+function TryDone({ summary }: { summary: RetrySummary }) {
+  const { total, firstCorrect: correct } = summary;
+  return (
+    <main className="app-frame celebrate">
+      <div className="fade-up px-6 pt-24">
+        <div className="text-[13px] text-muted">처음에 맞힌 문제</div>
+        <div className="mt-2 flex items-baseline gap-2">
+          <span className="text-[88px] leading-[0.95] font-semibold tracking-[-5px]">{correct}</span>
+          <span className="text-[17px] text-soft">/ {total}</span>
+        </div>
+        <div className="mt-6 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(total, 1)}, minmax(0, 1fr))` }}>
+          {Array.from({ length: total }, (_, i) => (
+            <span key={i} className={`h-2 rounded-full ${i < correct ? "bar-fill" : "bg-line-strong"}`} />
+          ))}
+        </div>
+        <p className="mt-6 text-[15px] leading-relaxed text-ink">
+          방금 꺼낸 답도 하루가 지나면 많이 잊혀요. 로그인하면 이 질문들을 1일, 3일, 7일, 18일 뒤에 다시 물어서 오래
+          남게 해요.
+        </p>
+        <p className="mt-2 text-[13px] leading-relaxed text-soft">둘러보기에서 푼 기록은 저장되지 않아요.</p>
+      </div>
+      <BottomActions>
+        <PrimaryButton href="/login">로그인하고 시작하기</PrimaryButton>
       </BottomActions>
     </main>
   );

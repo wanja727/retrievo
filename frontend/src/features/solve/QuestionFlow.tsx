@@ -20,6 +20,7 @@ export function QuestionFlow({
   question,
   context,
   mode,
+  guest = false,
   topBar,
   nextLabel,
   nextHint,
@@ -30,6 +31,8 @@ export function QuestionFlow({
   question: QuestionView;
   context: string;
   mode: SubmissionMode;
+  /** 로그인 없이 둘러보는 중. 채점만 하고 기록하지 않는다 */
+  guest?: boolean;
   topBar: ReactNode;
   nextLabel: string;
   /** 해설 화면에서 다음 버튼 아래에 붙이는 안내 (예: 틀린 문제는 뒤에서 다시 나온다) */
@@ -64,12 +67,14 @@ export function QuestionFlow({
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const answered = await api.submit({
-        clientSubmissionId: id,
-        questionVersionId: question.questionVersionId,
-        selected,
-        mode,
-      });
+      const answered = guest
+        ? await api.tryAnswer({ questionVersionId: question.questionVersionId, selected })
+        : await api.submit({
+            clientSubmissionId: id,
+            questionVersionId: question.questionVersionId,
+            selected,
+            mode,
+          });
       setResult(answered);
       onAnswered(answered);
       setStep("result");

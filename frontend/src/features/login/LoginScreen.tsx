@@ -1,13 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import { TextButton } from "@/components/ui/buttons";
 import { apiMode } from "@/lib/api";
 import { useClientValue } from "@/lib/useRemote";
 
 const KAKAO_LOGIN = "/oauth2/authorization/kakao";
 
-function loginFailed(): boolean {
-  return new URLSearchParams(window.location.search).has("error");
+type Notice = "error" | "deleted" | null;
+
+/** 로그인에 실패했거나(?error) 계정을 지우고 돌아왔으면(?deleted) 그 안내를 보인다 */
+function readNotice(): Notice {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has("error")) return "error";
+  if (params.has("deleted")) return "deleted";
+  return null;
 }
 
 /**
@@ -15,7 +22,7 @@ function loginFailed(): boolean {
  * 카카오 로그인 버튼은 카카오 디자인 가이드(노란 배경, 말풍선 심볼)를 따른다. 화면의 나머지는 파스텔 테마다 (ADR-023).
  */
 export function LoginScreen() {
-  const failed = useClientValue(loginFailed, false);
+  const notice = useClientValue<Notice>(readNotice, null);
 
   return (
     <main className="app-frame celebrate">
@@ -40,9 +47,14 @@ export function LoginScreen() {
       </section>
 
       <div className="px-6 pb-8">
-        {failed && (
+        {notice === "error" && (
           <p role="alert" className="mb-3 text-center text-[13px] text-wrong">
             로그인하지 못했어요. 다시 시도해 주세요.
+          </p>
+        )}
+        {notice === "deleted" && (
+          <p role="status" className="mb-3 text-center text-[13px] text-muted">
+            계정과 학습 기록을 모두 지웠어요.
           </p>
         )}
         {apiMode === "mock" ? (
@@ -64,6 +76,9 @@ export function LoginScreen() {
         <p className="mt-3 text-center text-[13px] leading-relaxed text-soft">
           비밀번호는 받지 않아요. 카카오에서 닉네임만 받아 와요.
         </p>
+        <TextButton href="/try" className="mt-2">
+          로그인 없이 레슨 하나 풀어 보기
+        </TextButton>
       </div>
     </main>
   );

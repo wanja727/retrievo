@@ -538,6 +538,26 @@ export const mockApi: RetrievoApi = {
 
   logout: () => delay(undefined),
 
+  deleteAccount: () => delay(undefined),
+
+  tryAnswer: async (request) => {
+    // 둘러보기는 기록을 남기지 않는다. 채점만 한다
+    const q = questions.find((it) => it.questionVersionId === request.questionVersionId);
+    if (!q) throw new ApiError(404, "둘러보기에서 풀 수 있는 문제가 아니다");
+    return delay<SubmissionResult>({
+      submissionId: 0,
+      correct: isCorrect(q.type, request.selected, q.answer),
+      selected: request.selected,
+      answer: q.answer,
+      explanation: q.explanation,
+      sourceUrl: q.sourceUrl,
+      delayedCheck: false,
+      record: null,
+      retrievals: 0,
+      review: null,
+    });
+  },
+
   me: () => delay({ id: 1, nickname: "완자", joinedOn: daysFromToday(-30), days: 31 }),
 
   home: () => {

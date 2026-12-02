@@ -81,7 +81,10 @@ export function ResultStep({ question: q, result }: { question: QuestionView; re
           </h1>
           <div className={`text-[15px] leading-relaxed text-muted ${big ? "pb-2" : ""}`}>
             내 답 {result.correct ? mine : <s className="text-faint">{mine}</s>}
-            <span className="mt-0.5 block text-soft">{result.retrievals.toLocaleString("ko-KR")}번째로 꺼낸 답</span>
+            {/* 둘러보기는 답을 기록하지 않아 retrievals가 0이다. 그때는 세지 않는다 */}
+            {result.retrievals > 0 && (
+              <span className="mt-0.5 block text-soft">{result.retrievals.toLocaleString("ko-KR")}번째로 꺼낸 답</span>
+            )}
           </div>
         </div>
       </div>

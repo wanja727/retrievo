@@ -240,7 +240,16 @@ export interface RetrievoApi {
   home(): Promise<Home>;
   me(): Promise<Me>;
   logout(): Promise<void>;
+  /** 계정과 학습 기록을 모두 지운다. 되돌릴 수 없다 */
+  deleteAccount(): Promise<void>;
   submit(request: SubmitRequest): Promise<SubmissionResult>;
+  /** 로그인 없이 둘러보기: 레슨의 배운 날 문제를 채점만 하고 저장하지 않는다 (learning/TryController.java) */
+  tryAnswer(request: TryRequest): Promise<SubmissionResult>;
+}
+
+export interface TryRequest {
+  questionVersionId: number;
+  selected: string;
 }
 
 export class ApiError extends Error {

@@ -10,6 +10,7 @@ import {
   type RetrievoApi,
   type SubmissionResult,
   type SubmitRequest,
+  type TryRequest,
   type AnswerKey,
   type ExplanationRequest,
   type ExplanationResult,
@@ -82,6 +83,9 @@ export const httpApi: RetrievoApi = {
   home: () => request<Home>("/api/me/home"),
   me: () => request<Me>("/api/me"),
   logout: () => request<void>("/api/logout", { method: "POST" }),
+  deleteAccount: () => request<void>("/api/me", { method: "DELETE" }),
   submit: (body: SubmitRequest) =>
     request<SubmissionResult>("/api/submissions", { method: "POST", body: JSON.stringify(body) }),
+  tryAnswer: (body: TryRequest) =>
+    request<SubmissionResult>("/api/try/answers", { method: "POST", body: JSON.stringify(body) }),
 };

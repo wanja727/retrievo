@@ -22,6 +22,23 @@ export function MeScreen() {
   const [state, retry] = useRemote(fetchMe);
   const [helpOpen, setHelpOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  /** 계정 삭제는 한 번 더 확인한다: idle → confirm → deleting. 실패하면 confirm으로 돌아가 오류를 보인다 */
+  const [deletion, setDeletion] = useState<"idle" | "confirm" | "deleting">("idle");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const deleteAccount = async () => {
+    setDeletion("deleting");
+    setDeleteError(null);
+    try {
+      await api.deleteAccount();
+      // 계정이 없어졌으니 화면에 남은 내 데이터를 버리고 로그인 화면으로
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 클라이언트 상태를 버리려고 전체를 새로 불러온다
+      window.location.href = "/login?deleted";
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : "지우지 못했어요");
+      setDeletion("confirm");
+    }
+  };
 
   const logout = async () => {
     setLoggingOut(true);
@@ -107,6 +124,54 @@ export function MeScreen() {
           </button>
         </section>
       )}
+
+      <section id="delete" className="mx-4 mt-3" aria-label="계정 삭제">
+        {deletion === "idle" ? (
+          <button
+            type="button"
+            onClick={() => setDeletion("confirm")}
+            className="flex h-11 w-full items-center px-4 text-left text-[13px] text-soft underline-offset-2 hover:underline"
+          >
+            계정 삭제
+          </button>
+        ) : (
+          <div className="card px-4 py-4" role="group" aria-labelledby="delete-title">
+            <h2 id="delete-title" className="text-[15px] font-semibold">
+              계정을 지울까요?
+            </h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted">
+              푼 문제, 복습 일정, 설명한 답과 채점 결과까지 모두 지워요. 되돌릴 수 없어요. 같은 카카오 계정으로 다시
+              로그인하면 처음부터 시작해요.
+            </p>
+            {deleteError && (
+              <p role="alert" className="mt-2 text-[13px] text-wrong">
+                {deleteError}
+              </p>
+            )}
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeletion("idle");
+                  setDeleteError(null);
+                }}
+                disabled={deletion === "deleting"}
+                className="tile h-11 flex-1 rounded-full text-[15px] font-medium text-sub"
+              >
+                그만두기
+              </button>
+              <button
+                type="button"
+                onClick={deleteAccount}
+                disabled={deletion === "deleting"}
+                className="h-11 flex-1 rounded-full border border-line-strong text-[15px] font-semibold text-ink disabled:text-faint"
+              >
+                {deletion === "deleting" ? "지우는 중" : "모두 지우기"}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
 
       <div className="mt-auto pt-8" />
       <BottomNav active="나" />
