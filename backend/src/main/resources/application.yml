@@ -76,6 +76,9 @@ retrievo:
       # Pub/Sub 푸시 구독의 인증에 정한 대상(audience)과 서비스 계정. 비어 있으면 알림을 모두 거부한다
       audience: ${PLAY_RTDN_AUDIENCE:}
       service-account: ${PLAY_RTDN_SERVICE_ACCOUNT:}
+  admin:
+    # 운영 지표 화면(/admin)을 볼 수 있는 사용자 id. 쉼표로 나눈다. 비어 있으면 아무도 못 본다 (docs/deploy.md)
+    user-ids: ${RETRIEVO_ADMIN_USER_IDS:}
   auth:
     # 개발용 임시 로그인: X-Dev-User-Id 헤더로 사용자를 정한다. 로컬과 테스트에서만 켠다
     dev-header: false

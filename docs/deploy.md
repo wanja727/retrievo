@@ -171,6 +171,7 @@ echo projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/prov
 | `DATABASE_URL` | 1단계 JDBC URL |
 | `DATABASE_USERNAME` | `postgres.<프로젝트 ref>` |
 | `KAKAO_CLIENT_ID` | 카카오 앱 REST API 키 (공개되는 값) |
+| `RETRIEVO_ADMIN_USER_IDS` | 운영 지표 화면(`/admin`)을 볼 사용자 id. 여러 명이면 공백으로 나눈다 (쉼표는 `--set-env-vars`가 나눠 버린다). 없으면 아무도 못 본다. 정하는 법은 아래 운영 메모의 "운영 지표 화면" |
 
 `GCP_PROJECT_ID`가 없으면 배포 단계를 건너뛴다. 그래서 설정이 끝나기 전에도 CI는 그대로 돈다.
 
@@ -259,6 +260,21 @@ gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 
     insert into retrievo.plan_grant (user_id, plan, source, starts_at, expires_at, note)
     values (<사용자 id>, 'GRANT', 'MANUAL', now(), now() + interval '90 days', '비공개 테스트');
     ```
+- **운영 지표 화면 (`/admin`):** 가입자, 답을 낸 사용자(오늘, 이번 주), 1일과 7일 재방문율, 레슨과 복습, AI 채점 비용, 최근 채점 정정을 읽기 전용으로 보여 준다. 쓰기 기능은 없다. 관리자는 DB 칸 대신 GitHub 변수 `RETRIEVO_ADMIN_USER_IDS`로 정한다. 관리자가 아니거나 로그인하지 않았으면 화면도 API(`/api/admin/**`)도 없는 주소와 같은 404다.
+  1. 관리자로 쓸 카카오 계정으로 retrievo.kr에 로그인한 뒤, 같은 브라우저에서 `https://retrievo.kr/api/me`를 연다. `"id"`가 내 사용자 id다. 또는 Supabase SQL 편집기에서 찾는다. 가입한 때와 닉네임으로 내 줄을 고른다
+
+     ```sql
+     select u.id, u.nickname, u.created_at, i.provider
+     from retrievo.users u join retrievo.user_identity i on i.user_id = u.id
+     order by u.created_at;
+     ```
+  2. GitHub 저장소 → Settings → Secrets and variables → Actions → Variables에 `RETRIEVO_ADMIN_USER_IDS` = 그 id를 넣는다. 여러 명이면 `3 12`처럼 공백으로 나눈다
+  3. Actions → **Backend** → Run workflow로 다시 배포한다. 배포 워크플로가 `--set-env-vars`로 넣는다. 값을 바꿀 때도 다시 배포해야 반영된다
+  4. `https://retrievo.kr/admin`을 연다. 로그아웃한 브라우저(시크릿 창)에서는 404여야 한다
+  - 숫자가 아닌 값을 넣으면 서버가 뜨지 않는다. 배포가 실패하고 전 버전이 그대로 돈다. 조용히 무시하면 왜 404인지 찾기 어려워서다
+  - 화면을 열 때 Vercel의 proxy(`frontend/src/proxy.ts`)가 백엔드 `/api/admin/access`에 관리자인지 묻는다. 아니면 화면을 그리지 않고 404를 준다. 데이터는 백엔드가 따로 막는다. Vercel에 더 넣을 변수는 없다 (`RETRIEVO_API_ORIGIN`을 쓴다)
+  - 사용자와 학습 지표에서는 관리자 계정을 뺀다. AI 채점 비용과 채점 정정은 모두 센다. 비용은 `GradingPrices`의 단가와 1달러 1,400원으로 어림한 값이다
+  - "채점하지 못한 답"(모델 실패, 한도 초과)은 DB에 남지 않아 서버가 켜진 뒤부터 메모리에서 센다. 다시 배포하거나 0대로 내려가면 0부터 다시 센다. 그 전의 실패는 Cloud Run 로그에서 "채점하지 못했다"로 찾는다
 - **DB 스키마:** 앱 테이블은 Supabase의 `retrievo` 스키마에 있다. Supabase 대시보드 Table Editor에서는 스키마 선택을 `retrievo`로 바꿔야 보인다.
 - **비용 상한:**
   - Cloud Run은 최대 1대만 띄운다.

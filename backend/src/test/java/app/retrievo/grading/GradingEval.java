@@ -44,12 +44,6 @@ public final class GradingEval {
             List.of("oop", "java", "ds", "os", "network", "db", "spring", "jpa", "system", "ops");
     private static final int THREADS = 4;
 
-    /** 100만 토큰당 달러 (입력, 출력). 2026-11 기준 */
-    private static final Map<String, double[]> PRICES = Map.of(
-            "claude-haiku-5-5", new double[] {0.10, 0.50},
-            "claude-sonnet-5-5", new double[] {2.00, 10.00});
-    private static final double WON_PER_DOLLAR = 1400;
-
     private GradingEval() {
     }
 
@@ -259,9 +253,8 @@ public final class GradingEval {
             System.out.printf("응답 시간 중앙값 %dms, 90%% %dms, 최대 %dms%n",
                     millis.get(millis.size() / 2), millis.get(millis.size() * 9 / 10), millis.get(millis.size() - 1));
         }
-        double[] price = PRICES.get(model);
-        if (price != null && answers > 0) {
-            double won = (inputTokens * price[0] + outputTokens * price[1]) / 1_000_000 * WON_PER_DOLLAR;
+        Double won = GradingPrices.won(model, inputTokens, outputTokens).orElse(null);
+        if (won != null && answers > 0) {
             System.out.printf("토큰 입력 %d, 출력 %d. 모두 약 %.0f원, 답 하나에 약 %.2f원%n",
                     inputTokens, outputTokens, won, won / answers);
         } else {

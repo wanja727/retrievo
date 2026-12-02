@@ -54,10 +54,11 @@ class ExplanationService {
     private final Clock clock;
     private final String model;
     private final Plans plans;
+    private final GradingIncidents incidents;
 
     ExplanationService(CoreQuestionProgresses progresses, ExplanationAnswers answers, PointOverrides overrides,
             AnswerGrader grader, TransactionTemplate transaction, Clock clock,
-            @Value("${retrievo.grading.model}") String model, Plans plans) {
+            @Value("${retrievo.grading.model}") String model, Plans plans, GradingIncidents incidents) {
         this.progresses = progresses;
         this.answers = answers;
         this.overrides = overrides;
@@ -66,6 +67,7 @@ class ExplanationService {
         this.clock = clock;
         this.model = model;
         this.plans = plans;
+        this.incidents = incidents;
     }
 
     /**
@@ -246,6 +248,7 @@ class ExplanationService {
             text = text.substring(0, AnswerGrader.MAX_ANSWER_LENGTH);
         }
         if (answers.gradedToday(userId, today) >= plans.access(userId).dailyGrading()) {
+            incidents.limited();
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "오늘 채점할 수 있는 횟수를 넘었다");
         }
         Grade grade;
@@ -253,6 +256,7 @@ class ExplanationService {
             grade = grader.grade(core.text(), core.points(), text);
         } catch (GradingFailedException e) {
             log.warn("채점하지 못했다 (질문 {}): {}", core.id(), e.getMessage());
+            incidents.failed();
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 채점할 수 없다");
         }
         List<PointView> points = new ArrayList<>();

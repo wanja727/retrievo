@@ -1,5 +1,7 @@
 package app.retrievo.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
@@ -41,24 +43,32 @@ public class CurrentUserResolver implements HandlerMethodArgumentResolver {
     @Override
     public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
             NativeWebRequest request, WebDataBinderFactory binderFactory) {
+        return find(request.getHeader(HEADER))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요하다"));
+    }
+
+    /**
+     * 로그인한 사용자 id. 로그인하지 않았으면 비어 있다.
+     * 401 대신 다른 응답을 줄 곳(관리자 화면은 404)에서 쓴다
+     */
+    public Optional<Long> find(HttpServletRequest request) {
+        return find(request.getHeader(HEADER));
+    }
+
+    private Optional<Long> find(String devHeader) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof RetrievoUser user && exists(user.userId())) {
-            return user.userId();
+            return Optional.of(user.userId());
         }
-        if (!devHeaderEnabled) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요하다");
+        if (!devHeaderEnabled || devHeader == null) {
+            return Optional.empty();
         }
-        String raw = request.getHeader(HEADER);
-        long userId;
         try {
-            userId = Long.parseLong(raw);
+            long userId = Long.parseLong(devHeader);
+            return exists(userId) ? Optional.of(userId) : Optional.empty();
         } catch (NumberFormatException e) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요하다");
+            return Optional.empty();
         }
-        if (!exists(userId)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "없는 사용자다");
-        }
-        return userId;
     }
 
     private boolean exists(long userId) {

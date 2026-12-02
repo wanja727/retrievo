@@ -24,4 +24,9 @@ public final class ServiceDates {
     public static LocalDate today(Clock clock) {
         return of(clock.instant());
     }
+
+    /** 서비스 날짜 date가 시작하는 시각 (그날 한국 시간 4시) */
+    public static Instant startOf(LocalDate date) {
+        return date.atTime(DAY_START_HOUR, 0).atZone(ZONE).toInstant();
+    }
 }

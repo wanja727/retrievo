@@ -1,6 +1,7 @@
 import { isCorrect } from "../grading";
 import { weekDates } from "../memory";
 import { serviceDate } from "../schedule";
+import { mockAdminMetrics, mockAdminOverrides } from "./mockAdmin";
 import {
   ApiError,
   type ConceptStatus,
@@ -672,5 +673,10 @@ export const mockApi: RetrievoApi = {
     };
     submitted.set(request.clientSubmissionId, result);
     return delay(result);
+  },
+  adminMetrics: () => delay(mockAdminMetrics),
+  adminOverride: (id: number) => {
+    const detail = mockAdminOverrides[id];
+    return detail ? delay(detail) : Promise.reject(new ApiError(404, "Not Found"));
   },
 };

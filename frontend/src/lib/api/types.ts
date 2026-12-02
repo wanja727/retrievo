@@ -9,6 +9,7 @@
  * - Home: learning/HomeController.Home. 오늘 화면의 값이다. 계산은 lib/home.ts, 성장 값의 뜻은 lib/memory.ts (ADR-025)
  * - Me: auth/MeController.Me
  * - SubmitRequest / SubmissionResult: learning/SubmitRequest.java, learning/SubmissionResult.java
+ * - AdminMetrics, AdminOverrideDetail: admin/AdminMetrics.java. 운영 지표 화면(/admin)만 쓴다
  */
 
 export type QuestionType = "MULTIPLE_CHOICE" | "OX" | "CODE_PREDICT" | "LINE_PICK" | "DESCRIPTIVE";
@@ -215,6 +216,82 @@ export interface SubmissionResult {
   review: ReviewNext | null;
 }
 
+/** 전체와 최근 7일(오늘 포함) */
+export interface AdminCount {
+  total: number;
+  recent: number;
+}
+
+/** eligible: 잴 수 있는 사람(확인할 날이 지났다). returned: 그 가운데 다시 답을 낸 사람 */
+export interface AdminRate {
+  returned: number;
+  eligible: number;
+}
+
+/** 처음 배운 날이 weekStart(월요일)부터 한 주 안인 사람들 */
+export interface AdminCohort {
+  weekStart: string;
+  learners: number;
+  day1: AdminRate;
+  day7: AdminRate;
+}
+
+export interface AdminModelUsage {
+  model: string;
+  answers: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** 단가를 모르는 모델이면 null */
+  costWon: number | null;
+}
+
+/** 채점 정정 한 건. 학습자의 닉네임과 답은 담지 않는다 (adminOverride로 따로 연다) */
+export interface AdminOverrideRow {
+  id: number;
+  createdAt: string;
+  questionKey: string;
+  questionText: string;
+  pointIndex: number;
+  pointText: string;
+  graderComment: string;
+}
+
+/** 운영 지표 (admin/AdminMetrics.Metrics). 날짜는 서비스 날짜(KST 04시 경계) */
+export interface AdminMetrics {
+  generatedAt: string;
+  today: string;
+  /** 이번 주 월요일 */
+  weekStart: string;
+  /** "최근 7일"의 첫날 */
+  recentFrom: string;
+  /** 학습 지표에서 뺀 관리자 계정 수 */
+  excludedAdmins: number;
+  users: { total: number; joinedRecent: number; today: number; thisWeek: number };
+  retention: { day1: AdminRate; day7: AdminRate; cohorts: AdminCohort[] };
+  learning: { lessons: AdminCount; reviews: AdminCount; reviewsPassed: AdminCount; graduated: AdminCount };
+  grading: {
+    answers: AdminCount;
+    today: number;
+    inputTokens: number;
+    outputTokens: number;
+    costWon: number;
+    costWonRecent: number;
+    models: AdminModelUsage[];
+    /** 하루 채점 한도까지 쓴 날(사용자×날) */
+    limitReachedDays: AdminCount;
+    /** 서버가 켜진 뒤(since)부터 채점하지 못한 답. failed: 모델을 부를 수 없었다. limited: 하루 한도를 넘었다 */
+    incidents: { since: string; failed: number; limited: number };
+  };
+  overrides: { count: AdminCount; recent: AdminOverrideRow[] };
+}
+
+/** 가려 둔 학습자의 닉네임과 답 */
+export interface AdminOverrideDetail {
+  id: number;
+  nickname: string;
+  answerText: string;
+}
+
 export interface RetrievoApi {
   /** 오늘 복습할 핵심 질문 */
   todayReviews(): Promise<TodayReviews>;
@@ -255,6 +332,10 @@ export interface RetrievoApi {
   submit(request: SubmitRequest): Promise<SubmissionResult>;
   /** 로그인 없이 둘러보기: 레슨의 배운 날 문제를 채점만 하고 저장하지 않는다 (learning/TryController.java) */
   tryAnswer(request: TryRequest): Promise<SubmissionResult>;
+  /** 운영 지표. 관리자가 아니면 ApiError 404 (admin/AdminController.java) */
+  adminMetrics(): Promise<AdminMetrics>;
+  /** 채점 정정 한 건의 가려 둔 닉네임과 답. 관리자가 아니면 ApiError 404 */
+  adminOverride(id: number): Promise<AdminOverrideDetail>;
 }
 
 /**
