@@ -277,10 +277,10 @@ export interface AdminMetrics {
     costWon: number;
     costWonRecent: number;
     models: AdminModelUsage[];
-    /** 하루 채점 한도까지 쓴 날(사용자×날) */
-    limitReachedDays: AdminCount;
-    /** 서버가 켜진 뒤(since)부터 채점하지 못한 답. failed: 모델을 부를 수 없었다. limited: 하루 한도를 넘었다 */
-    incidents: { since: string; failed: number; limited: number };
+    /** 모델을 부를 수 없어 채점하지 못한 답 */
+    failed: AdminCount;
+    /** 하루 채점 한도를 넘어 막은 답 */
+    limited: AdminCount;
   };
   overrides: { count: AdminCount; recent: AdminOverrideRow[] };
 }

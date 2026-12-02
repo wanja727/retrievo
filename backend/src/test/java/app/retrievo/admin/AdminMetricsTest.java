@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.retrievo.auth.RetrievoUser;
 import app.retrievo.common.ServiceDates;
 import app.retrievo.content.ContentImporter;
-import app.retrievo.learning.GradingIncidents;
 import app.retrievo.support.IntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -54,9 +53,6 @@ class AdminMetricsTest extends IntegrationTest {
 
     @Autowired
     ContentImporter importer;
-
-    @Autowired
-    GradingIncidents incidents;
 
     long admin;
     long a;
@@ -186,11 +182,11 @@ class AdminMetricsTest extends IntegrationTest {
     }
 
     @Test
-    void AI_채점은_모든_사용자의_토큰으로_비용을_어림하고_한도까지_쓴_날을_센다() throws Exception {
+    void AI_채점은_모든_사용자의_토큰으로_비용을_어림한다() throws Exception {
         givenHistory();
         JsonNode g = metrics().get("grading");
 
-        // 마바와 사아의 오늘 답, 가나의 11-19 답, 운영자의 오늘 답, 마바가 11-30에 한도(60)까지 쓴 답, 사아가 12-01에 쓴 59개
+        // 마바와 사아의 오늘 답, 가나의 11-19 답, 운영자의 오늘 답, 마바가 11-30에 쓴 60개, 사아가 12-01에 쓴 59개
         assertThat(count(g.get("answers"))).containsExactly(123L, 122L);
         assertThat(g.get("today").asLong()).isEqualTo(3);
         assertThat(g.get("inputTokens").asLong()).isEqualTo(1_003_500);
@@ -203,27 +199,48 @@ class AdminMetricsTest extends IntegrationTest {
         assertThat(g.at("/models/0/answers").asLong()).isEqualTo(122);
         assertThat(g.at("/models/1/model").asText()).isEqualTo("claude-old-model");
         assertThat(g.at("/models/1/costWon").isNull()).isTrue();
-        assertThat(count(g.get("limitReachedDays"))).containsExactly(1L, 1L);
     }
 
     @Test
-    void 채점하지_못한_답과_한도를_넘은_답은_서버가_켜진_뒤부터_센다() throws Exception {
-        long failedBefore = incidents.snapshot().failed();
+    void 채점하지_못한_답과_한도를_넘어_막은_답을_남기고_센다() throws Exception {
         jdbc.update("""
                 insert into core_question_progress (user_id, core_question_id, stage, best_stage, learned_on, due_date, updated_at)
                 values (?, ?, 1, 1, ?, ?, now())
                 """, a, coreQuestion("q1"), TODAY.minusDays(1), TODAY);
+        // 최근 7일보다 전의 실패 하나
+        jdbc.update("""
+                insert into grading_incident (user_id, core_question_id, kind, service_date, created_at)
+                values (?, ?, 'FAILED', ?, now())
+                """, admin, coreQuestion("q1"), LocalDate.of(2026, 11, 20));
         clock.set(ServiceDates.startOf(TODAY).plus(Duration.ofHours(6)));
+
         grader.fail();
-        mvc.perform(post("/api/me/reviews/explanations").header("X-Dev-User-Id", a).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("clientSubmissionId", UUID.randomUUID(),
-                                "coreQuestionId", coreQuestion("q1"), "answer", "포인트1"))))
-                .andExpect(status().isServiceUnavailable());
+        explainAs(a, "포인트1 비밀스러운 답").andExpect(status().isServiceUnavailable());
+        grader.reset();
+        aiAnswers(a, TODAY, 60);
+        explainAs(a, "포인트1").andExpect(status().isTooManyRequests());
+
+        assertThat(jdbc.queryForList("""
+                select kind, detail, service_date from grading_incident where user_id = ? order by id
+                """, a)).satisfiesExactly(
+                failed -> assertThat(failed).containsEntry("kind", "FAILED")
+                        .containsEntry("detail", "테스트: 채점 모델을 부를 수 없다")
+                        .containsEntry("service_date", java.sql.Date.valueOf(TODAY)),
+                limited -> assertThat(limited).containsEntry("kind", "LIMITED").containsEntry("detail", null));
+        // 학습자의 답은 남기지 않는다
+        assertThat(jdbc.queryForObject("select count(*) from grading_incident where detail like '%비밀스러운%'",
+                Integer.class)).isZero();
 
         JsonNode g = metrics().get("grading");
-        assertThat(g.at("/incidents/failed").asLong()).isEqualTo(failedBefore + 1);
-        assertThat(g.at("/incidents/since").asText()).isNotBlank();
+        assertThat(count(g.get("failed"))).containsExactly(2L, 1L);
+        assertThat(count(g.get("limited"))).containsExactly(1L, 1L);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions explainAs(long userId, String answer) throws Exception {
+        return mvc.perform(post("/api/me/reviews/explanations").header("X-Dev-User-Id", userId).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("clientSubmissionId", UUID.randomUUID(),
+                        "coreQuestionId", coreQuestion("q1"), "answer", answer))));
     }
 
     @Test
