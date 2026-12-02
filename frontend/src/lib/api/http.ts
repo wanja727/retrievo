@@ -4,6 +4,7 @@ import {
   type Home,
   type LessonDetail,
   type Me,
+  type MyPlan,
   type LessonSummary,
   type QuestionView,
   type Report,
@@ -82,6 +83,7 @@ export const httpApi: RetrievoApi = {
   report: () => request<Report>("/api/me/report"),
   home: () => request<Home>("/api/me/home"),
   me: () => request<Me>("/api/me"),
+  plan: () => request<MyPlan>("/api/me/plan"),
   logout: () => request<void>("/api/logout", { method: "POST" }),
   deleteAccount: () => request<void>("/api/me", { method: "DELETE" }),
   submit: (body: SubmitRequest) =>

@@ -225,6 +225,12 @@ gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 
   - 키를 바꿀 때는 `gcloud secrets versions add retrievo-anthropic-key --data-file=-`로 새 버전을 넣고 다시 배포한다. 키에 만료일이 있으면 그 전에 바꾼다. 만료되면 오류 없이 채점만 꺼진다 (서버 기록에 "채점하지 못했다"가 남는다)
   - 모델, 응답 제한 시간, 하루 채점 한도는 `application.yml`의 `retrievo.grading`에 있다
 - **문제 파일이 바뀌었을 때:** dev-lessons main에 들어가면 자동으로 다시 배포한다(6단계). 토큰이 만료됐거나 급할 때는 Actions → Backend → Run workflow로 손으로 배포한다.
+- **요금제:** 무료 제한은 `application.yml`의 `retrievo.plans.enforce`로 켠다. 결제를 붙이기 전에는 `false`라 모두에게 열려 있다. 테스터에게 이용권을 줄 때는 Supabase SQL 편집기에서 한 줄을 넣는다.
+
+    ```sql
+    insert into retrievo.plan_grant (user_id, plan, source, starts_at, expires_at, note)
+    values (<사용자 id>, 'GRANT', 'MANUAL', now(), now() + interval '90 days', '비공개 테스트');
+    ```
 - **DB 스키마:** 앱 테이블은 Supabase의 `retrievo` 스키마에 있다. Supabase 대시보드 Table Editor에서는 스키마 선택을 `retrievo`로 바꿔야 보인다.
 - **비용 상한:**
   - Cloud Run은 최대 1대만 띄운다.

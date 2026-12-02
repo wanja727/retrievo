@@ -53,8 +53,15 @@ retrievo:
     model: claude-haiku-5-5
     # 사용자가 화면 앞에서 기다리는 호출이다. 넘으면 끊고 스스로 체크하게 한다
     timeout: 20s
-    # 한 사용자가 하루에 채점받을 수 있는 답 수. 하루 복습 한도(질문 20개)에 연습을 더해도 넉넉한 값이다
+    # 유료(또는 제한을 적용하지 않을 때) 사용자가 하루에 채점받을 수 있는 답 수. 하루 복습 한도(질문 20개)에 연습을 더해도 넉넉한 값이다
     daily-limit: 60
+  plans:
+    # 무료 요금제 제한을 적용할지. 결제를 붙이기 전에는 끄고 모두에게 유료 범위를 연다 (plan/Plans.java)
+    enforce: false
+    # 무료 요금제가 과정(unit)마다 복습하는 앞쪽 레슨 수. 레슨 당일 문제는 모두 무료다
+    free-lessons-per-unit: 2
+    # 무료 요금제의 하루 채점 한도
+    free-daily-grading: 3
   auth:
     # 개발용 임시 로그인: X-Dev-User-Id 헤더로 사용자를 정한다. 로컬과 테스트에서만 켠다
     dev-header: false

@@ -132,6 +132,8 @@ export interface LessonSummary {
   unit: string;
   title: string;
   questionCount: number;
+  /** 과정(unit) 안에서 이 레슨의 순서(1부터). 무료 요금제는 앞쪽 몇 레슨만 복습한다 */
+  orderInUnit: number;
 }
 
 /** 레슨 하나. 본문은 레슨 사이트(dev-lessons)에 있고 앱은 그 페이지를 안에 띄운다. 서버가 주는 steps는 쓰지 않는다 */
@@ -239,12 +241,29 @@ export interface RetrievoApi {
   /** 오늘 화면의 진행과 쌓인 값 */
   home(): Promise<Home>;
   me(): Promise<Me>;
+  /** 내 요금제와 무료 범위 (plan/PlanController.java) */
+  plan(): Promise<MyPlan>;
   logout(): Promise<void>;
   /** 계정과 학습 기록을 모두 지운다. 되돌릴 수 없다 */
   deleteAccount(): Promise<void>;
   submit(request: SubmitRequest): Promise<SubmissionResult>;
   /** 로그인 없이 둘러보기: 레슨의 배운 날 문제를 채점만 하고 저장하지 않는다 (learning/TryController.java) */
   tryAnswer(request: TryRequest): Promise<SubmissionResult>;
+}
+
+/**
+ * 내 요금제. plan: 유효한 이용권 종류, 없으면 FREE. until: 이용권이 끝나는 때.
+ * enforced: 무료 제한을 적용하는지 (결제를 붙이기 전에는 false라 모두 열려 있다).
+ * full: 모든 레슨을 복습할 수 있는지. freeLessonsPerUnit: full이 아닐 때 과정마다 복습하는 앞쪽 레슨 수.
+ * dailyGrading: 하루 채점 한도
+ */
+export interface MyPlan {
+  plan: "FREE" | "MONTHLY" | "YEARLY" | "PASS_3M" | "GRANT";
+  until: string | null;
+  enforced: boolean;
+  full: boolean;
+  freeLessonsPerUnit: number;
+  dailyGrading: number;
 }
 
 export interface TryRequest {

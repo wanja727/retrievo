@@ -2,6 +2,7 @@ package app.retrievo.learning;
 
 import app.retrievo.auth.CurrentUser;
 import app.retrievo.common.ServiceDates;
+import app.retrievo.plan.Plans;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -21,9 +22,11 @@ public class HomeController {
 
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final Plans plans;
 
-    HomeController(JdbcClient jdbc, Clock clock) {
+    HomeController(JdbcClient jdbc, Clock clock, Plans plans) {
         this.jdbc = jdbc;
+        this.plans = plans;
         this.clock = clock;
     }
 
@@ -54,7 +57,7 @@ public class HomeController {
                         select count(*)
                         from core_question_progress p join core_question c on c.id = p.core_question_id
                         where p.user_id = ? and p.due_date <= ? and c.active
-                        """)
+                        """ + ReviewScope.of(plans.access(userId)).filter("c.id"))
                 .params(userId, today).query(Integer.class).single();
         int due = Math.min(waiting, Math.max(0, CoreQuestionSchedule.DAILY_LIMIT - done));
 

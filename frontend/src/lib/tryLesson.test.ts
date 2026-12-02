@@ -8,6 +8,7 @@ const lesson = (id: number, key: string, questionCount = 3): LessonSummary => ({
   unit: "JPA",
   title: `레슨 ${id}`,
   questionCount,
+  orderInUnit: id,
 });
 
 describe("pickTryLesson", () => {

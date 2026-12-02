@@ -10,6 +10,7 @@ import app.retrievo.learning.ExplanationAnswers.Method;
 import app.retrievo.learning.ExplanationAnswers.NewAnswer;
 import app.retrievo.learning.ExplanationAnswers.PointView;
 import app.retrievo.learning.ExplanationAnswers.Saved;
+import app.retrievo.plan.Plans;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -52,12 +53,11 @@ class ExplanationService {
     private final TransactionTemplate transaction;
     private final Clock clock;
     private final String model;
-    private final int dailyLimit;
+    private final Plans plans;
 
     ExplanationService(CoreQuestionProgresses progresses, ExplanationAnswers answers, PointOverrides overrides,
             AnswerGrader grader, TransactionTemplate transaction, Clock clock,
-            @Value("${retrievo.grading.model}") String model,
-            @Value("${retrievo.grading.daily-limit}") int dailyLimit) {
+            @Value("${retrievo.grading.model}") String model, Plans plans) {
         this.progresses = progresses;
         this.answers = answers;
         this.overrides = overrides;
@@ -65,7 +65,7 @@ class ExplanationService {
         this.transaction = transaction;
         this.clock = clock;
         this.model = model;
-        this.dailyLimit = dailyLimit;
+        this.plans = plans;
     }
 
     /**
@@ -107,8 +107,9 @@ class ExplanationService {
             return transaction.execute(status -> {
                 // 답 기록을 먼저 넣는다. 같은 제출이 동시에 오면 여기서 유니크 제약에 걸려 일정을 두 번 바꾸지 않는다
                 long id = answers.insert(answer);
+                // 요금제 범위는 explainable에서 이미 확인했다
                 int bestBefore = progresses.lessonBestStage(userId, core.lessonId());
-                ReviewNext review = progresses.lockDue(userId, core.id(), today)
+                ReviewNext review = progresses.lockDue(userId, core.id(), today, ReviewScope.ALL)
                         .map(scheduled -> ReviewNext.of(progresses.recordCheck(userId, core.id(), scheduled,
                                 answer.passed(), CoreQuestionSchedule.Kind.EXPLAIN, null, id, today, now)))
                         .orElse(null);
@@ -217,6 +218,9 @@ class ExplanationService {
         if (!progresses.learned(userId, coreQuestionId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "아직 배우지 않은 질문은 레슨에서 먼저 배운다");
         }
+        if (!progresses.inScope(coreQuestionId, ReviewScope.of(plans.access(userId)))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "유료 요금제에서 복습하는 질문이다");
+        }
         return core;
     }
 
@@ -241,7 +245,7 @@ class ExplanationService {
         if (text.length() > AnswerGrader.MAX_ANSWER_LENGTH) {
             text = text.substring(0, AnswerGrader.MAX_ANSWER_LENGTH);
         }
-        if (answers.gradedToday(userId, today) >= dailyLimit) {
+        if (answers.gradedToday(userId, today) >= plans.access(userId).dailyGrading()) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "오늘 채점할 수 있는 횟수를 넘었다");
         }
         Grade grade;

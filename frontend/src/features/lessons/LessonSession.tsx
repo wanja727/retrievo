@@ -18,6 +18,7 @@ import {
   type LessonProgress,
   type LessonSection,
 } from "@/lib/lessonProgress";
+import { reviewsLesson } from "@/lib/plan";
 import { serviceDate } from "@/lib/schedule";
 import { useIframeResync } from "@/lib/useIframeResync";
 import { useRemote } from "@/lib/useRemote";
@@ -244,11 +245,13 @@ function LessonDone({
   const retried = total - correct;
   // 제출할 때 서버가 진행 상태를 바꿨으니 다시 불러온다
   const fetchProgress = useCallback(async () => {
-    const [lessons, concepts] = await Promise.all([api.lessons(), api.concepts()]);
-    return lessonProgress(lessons, concepts).find((p) => p.lesson.id === lessonId) ?? null;
+    const [lessons, concepts, plan] = await Promise.all([api.lessons(), api.concepts(), api.plan()]);
+    const progress = lessonProgress(lessons, concepts).find((p) => p.lesson.id === lessonId) ?? null;
+    return { progress, reviewed: progress === null || reviewsLesson(plan, progress.lesson) };
   }, [lessonId]);
   const [load] = useRemote(fetchProgress);
-  const progress = load.status === "ready" ? load.data : null;
+  const progress = load.status === "ready" ? load.data.progress : null;
+  const reviewed = load.status === "ready" ? load.data.reviewed : true;
   const learning = progress !== null && progress.state === "managed" && progress.passed === 0;
 
   return (
@@ -273,7 +276,12 @@ function LessonDone({
           <p className="mt-6 text-[15px] leading-relaxed text-ink">틀렸던 {retried}문제도 다시 풀어 모두 맞혔어요.</p>
         )}
         <p className={`${retried > 0 ? "mt-2" : "mt-6"} min-h-[3.4em] text-[15px] leading-relaxed text-muted`}>
-          {progress && <NextStep progress={progress} />}
+          {progress &&
+            (reviewed ? (
+              <NextStep progress={progress} />
+            ) : (
+              <>이 레슨은 유료 요금제에서 복습해요. 무료로는 과정마다 앞쪽 레슨을 다시 물어요.</>
+            ))}
         </p>
       </div>
       <BottomActions>

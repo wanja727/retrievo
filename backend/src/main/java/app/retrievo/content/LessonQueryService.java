@@ -34,11 +34,13 @@ public class LessonQueryService {
     }
 
     /** key: 주제를 뺀 레슨 키. dev-lessons의 레슨 slug와 같다 (예: jpa-n-plus-1). questionCount: 배운 날에 푸는 문제 수 */
-    public record LessonSummary(long id, String key, String unit, String title, int questionCount) {
+    /** orderInUnit: 과정(unit) 안에서 이 레슨의 순서(1부터). 무료 요금제의 복습 범위를 화면이 알 때 쓴다 */
+    public record LessonSummary(long id, String key, String unit, String title, int questionCount, int orderInUnit) {
     }
 
     /** 레슨 하나와 본문 7단계. 본문이 아직 없으면 steps가 null이다 (화면이 레슨 사이트로 연결한다) */
-    public record LessonDetail(long id, String key, String unit, String title, int questionCount, JsonNode steps) {
+    public record LessonDetail(long id, String key, String unit, String title, int questionCount, int orderInUnit,
+            JsonNode steps) {
     }
 
     public LessonDetail detail(long lessonId) {
@@ -47,14 +49,16 @@ public class LessonQueryService {
                                (select count(*) from question q
                                 where q.lesson_id = l.id and q.status = 'REVIEWED' and q.purpose = 'JUDGMENT'
                                   and q.lesson_day)
-                                   as question_count
-                        from lesson l join unit u on u.id = l.unit_id
+                                   as question_count,
+                               r.rank_in_unit
+                        from lesson l join unit u on u.id = l.unit_id join lesson_rank r on r.lesson_id = l.id
                         where l.id = ?
                         """)
                 .param(lessonId)
                 .query((rs, n) -> new LessonDetail(
                         rs.getLong("id"), lessonSlug(rs.getString("external_key")), rs.getString("unit"),
-                        rs.getString("title"), rs.getInt("question_count"), readBody(rs.getString("body"))))
+                        rs.getString("title"), rs.getInt("question_count"), rs.getInt("rank_in_unit"),
+                        readBody(rs.getString("body"))))
                 .optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 레슨이다"));
     }
@@ -76,12 +80,14 @@ public class LessonQueryService {
                                (select count(*) from question q
                                 where q.lesson_id = l.id and q.status = 'REVIEWED' and q.purpose = 'JUDGMENT'
                                   and q.lesson_day)
-                                   as question_count
-                        from lesson l join unit u on u.id = l.unit_id
+                                   as question_count,
+                               r.rank_in_unit
+                        from lesson l join unit u on u.id = l.unit_id join lesson_rank r on r.lesson_id = l.id
                         order by u.sort_order, l.sort_order, l.id
                         """)
                 .query((rs, n) -> new LessonSummary(
-                        rs.getLong("id"), lessonSlug(rs.getString("external_key")), rs.getString("unit"), rs.getString("title"), rs.getInt("question_count")))
+                        rs.getLong("id"), lessonSlug(rs.getString("external_key")), rs.getString("unit"), rs.getString("title"), rs.getInt("question_count"),
+                        rs.getInt("rank_in_unit")))
                 .list();
     }
 

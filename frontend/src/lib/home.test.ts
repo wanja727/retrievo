@@ -17,7 +17,7 @@ const concept = (lessonId: number, learnedOn: string | null, conceptId = lessonI
 });
 
 const lesson = (id: number, unit: string, best: number): LessonProgress => ({
-  lesson: { id, key: `l${id}`, unit, title: "", questionCount: 1 },
+  lesson: { id, key: `l${id}`, unit, title: "", questionCount: 1, orderInUnit: 1 },
   state: best === 0 ? "new" : "managed",
   passed: 0,
   dueDate: null,

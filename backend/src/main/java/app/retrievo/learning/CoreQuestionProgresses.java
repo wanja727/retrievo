@@ -74,6 +74,17 @@ class CoreQuestionProgresses {
         syncLesson(userId, coreQuestionId, today, now);
     }
 
+    /** 이 핵심 질문이 요금제 범위 안인지. 범위 밖이면 새 복습 일정을 잡지 않고 설명 연습도 막는다 */
+    boolean inScope(long coreQuestionId, ReviewScope scope) {
+        if (scope.all()) {
+            return true;
+        }
+        return jdbc.sql("select exists (select 1 from core_question c where c.id = ?" + scope.filter("c.id") + ")")
+                .param(coreQuestionId)
+                .query(Boolean.class)
+                .single();
+    }
+
     boolean learned(long userId, long coreQuestionId) {
         return jdbc.sql("""
                         select exists (
@@ -85,11 +96,13 @@ class CoreQuestionProgresses {
                 .single();
     }
 
-    /** 오늘까지 복습이 예정된 질문이면 잠그고 현재 상태를 돌려준다 */
-    Optional<Scheduled> lockDue(long userId, long coreQuestionId, LocalDate today) {
+    /** 오늘까지 복습이 예정된 질문이고 요금제 범위 안이면 잠그고 현재 상태를 돌려준다 */
+    Optional<Scheduled> lockDue(long userId, long coreQuestionId, LocalDate today, ReviewScope scope) {
         return jdbc.sql("""
                         select stage, misses, due_date from core_question_progress
                         where user_id = ? and core_question_id = ? and due_date <= ?
+                        """ + scope.filter("core_question_id") + """
+
                         for update
                         """)
                 .params(userId, coreQuestionId, today)
@@ -306,13 +319,13 @@ class CoreQuestionProgresses {
                 .params(userId, today).query(Integer.class).single();
     }
 
-    /** 오늘까지 복습이 예정된 질문 수 (하루 한도와 상관없이) */
-    int dueCount(long userId, LocalDate today) {
+    /** 오늘까지 복습이 예정된 요금제 범위 안의 질문 수 (하루 한도와 상관없이) */
+    int dueCount(long userId, LocalDate today, ReviewScope scope) {
         return jdbc.sql("""
                         select count(*)
                         from core_question_progress p join core_question c on c.id = p.core_question_id
                         where p.user_id = ? and p.due_date <= ? and c.active
-                        """)
+                        """ + scope.filter("c.id"))
                 .params(userId, today).query(Integer.class).single();
     }
 
@@ -320,7 +333,7 @@ class CoreQuestionProgresses {
      * 오늘 복습할 질문을 limit개까지. 놓친 질문을 먼저, 그다음 오래 밀린 순으로 준다.
      * 같은 날짜면 레슨 순서와 질문 순서를 따라서, 한 레슨의 질문이 이어서 나온다
      */
-    List<Due> due(long userId, LocalDate today, int limit) {
+    List<Due> due(long userId, LocalDate today, int limit, ReviewScope scope) {
         return jdbc.sql(CORE_SELECT + """
                                , p.stage, p.misses, p.due_date
                         from core_question_progress p
@@ -328,6 +341,8 @@ class CoreQuestionProgresses {
                         join lesson l on l.id = c.lesson_id
                         join unit u on u.id = l.unit_id
                         where p.user_id = ? and p.due_date <= ? and c.active
+                        """ + scope.filter("c.id") + """
+
                         order by (p.misses > 0) desc, p.due_date, u.sort_order, l.sort_order, l.id, c.sort_order
                         limit ?
                         """)
