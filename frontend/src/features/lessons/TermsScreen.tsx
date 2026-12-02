@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { TermCard, TermPlace } from "@/lib/lessonData";
 import { appLessonHref, asLessonSection } from "@/lib/lessonProgress";
 import { inline } from "@/lib/lessonText";
@@ -11,6 +11,7 @@ import { searchTerms } from "@/lib/termsSearch";
  * 찾아보기. 용어를 찾아 짧은 요약을 보고, 그 내용이 있는 레슨의 질문(/lessons/:slug?at=q3)으로 간다.
  * 카드는 dev-lessons의 찾아보기 카드를 빌드 때 가져온 것이다. 요약은 레슨 본문을 옮긴 것이고 자세한 설명은 레슨에 둔다.
  * 찾기는 브라우저에서 한다. 주소의 ?q=로 검색어를 넘길 수 있고, 찾는 동안 주소에 남겨 둬서 결과를 링크로 나눌 수 있다.
+ * 레슨 화면의 검색 칸은 ?focus=1을 붙여 온다. 그때는 입력 칸에 커서를 두고 주소에서 focus를 지운다.
  */
 
 function placeHref(p: TermPlace): string {
@@ -20,12 +21,20 @@ function placeHref(p: TermPlace): string {
 export function TermsScreen({ units, cards }: { units: string; cards: TermCard[] }) {
   const [query, setQuery] = useState("");
   const shown = useMemo(() => searchTerms(cards, query), [cards, query]);
+  const input = useRef<HTMLInputElement>(null);
 
-  // 주소의 ?q=를 처음 한 번 읽는다. 서버가 그린 HTML은 검색어 없이 모든 카드를 보여 준다
+  // 주소의 ?q=와 ?focus=를 처음 한 번 읽는다. 서버가 그린 HTML은 검색어 없이 모든 카드를 보여 준다
   useEffect(() => {
-    const initial = new URLSearchParams(window.location.search).get("q") ?? "";
+    const url = new URL(window.location.href);
+    const initial = url.searchParams.get("q") ?? "";
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소는 브라우저에서만 읽을 수 있다
     if (initial) setQuery(initial);
+    // 레슨에 갔다가 뒤로 돌아왔을 때 키보드가 다시 뜨지 않게 focus는 한 번 쓰고 지운다
+    if (url.searchParams.has("focus")) {
+      input.current?.focus();
+      url.searchParams.delete("focus");
+      window.history.replaceState(window.history.state, "", url);
+    }
   }, []);
 
   function change(value: string) {
@@ -62,6 +71,7 @@ export function TermsScreen({ units, cards }: { units: string; cards: TermCard[]
               <path d="M20 20l-3.5-3.5" />
             </svg>
             <input
+              ref={input}
               type="search"
               value={query}
               onChange={(e) => change(e.target.value)}

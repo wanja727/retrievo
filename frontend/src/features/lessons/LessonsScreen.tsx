@@ -49,23 +49,27 @@ export function LessonsScreen() {
     <main className="app-frame">
       <header className="flex h-14 shrink-0 items-center px-6">
         <h1 className="text-[17px] font-semibold tracking-[-0.3px]">레슨</h1>
-        {/* 찾아보기: 용어를 찾아 짧게 보고 레슨으로 간다. 레슨을 고르는 화면이라 여기에 둔다 */}
-        <Link
-          href="/terms"
-          aria-label="찾아보기"
-          className="-mr-1 ml-auto flex size-10 items-center justify-center rounded-full text-sub active:bg-surface"
-        >
-          <SearchIcon />
-        </Link>
         <button
           type="button"
           onClick={() => setHelpOpen(true)}
           aria-label="숫자의 뜻"
-          className="ml-1 inline-flex size-6 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent-ink"
+          className="ml-auto inline-flex size-6 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent-ink"
         >
           ?
         </button>
       </header>
+
+      {/*
+        찾아보기: 용어를 찾아 짧게 보고 레슨으로 간다. 레슨을 고르는 화면이라 여기에 둔다.
+        아이콘만 두면 레슨 목록 안에서 찾는 것으로 읽혀서, 찾아보기의 입력 칸과 같은 모양으로 보여 준다. 누르면 그 칸에 커서가 간다
+      */}
+      <Link
+        href="/terms?focus=1"
+        className="tile mx-4 mt-1 mb-3 flex h-12 shrink-0 items-center gap-2.5 rounded-full px-4 text-[15px] text-faint active:bg-surface"
+      >
+        <SearchIcon size={18} className="shrink-0 text-muted" />
+        <span className="truncate">궁금한 용어 찾기 · 예: persist가 뭐였지?</span>
+      </Link>
 
       {state.status === "loading" ? (
         <div className="hero mx-4 mt-1 px-6 py-6" aria-busy="true" aria-label="불러오는 중">
