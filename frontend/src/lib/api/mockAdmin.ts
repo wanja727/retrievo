@@ -1,9 +1,24 @@
-import type { AdminMetrics, AdminOverrideDetail } from "./types";
+import type { AdminDay, AdminMetrics, AdminOverrideDetail } from "./types";
 
 /*
  * 운영 지표 화면(/admin)의 목 응답. 실제 응답과 형식이 같다. 숫자는 예시다.
  * 오늘은 2026-12-02(수), 이번 주는 11-30(월)부터, 최근 7일은 11-26부터다
  */
+
+/** 11-03부터 12-02까지 30일. 답한 사람, 가입, 채점 수 */
+const DAILY: [number, number, number][] = [
+  [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [1, 1, 3], [1, 1, 5], [2, 0, 9], [1, 0, 4],
+  [2, 1, 11], [1, 0, 6], [0, 0, 0], [2, 1, 12], [3, 1, 15], [2, 0, 10], [3, 1, 18], [2, 0, 9], [1, 0, 4], [3, 0, 16],
+  [4, 2, 22], [3, 1, 19], [5, 0, 27], [4, 1, 24], [3, 1, 21], [2, 0, 14], [5, 1, 33], [6, 1, 38], [5, 1, 29], [4, 1, 31],
+];
+
+const mockDaily: AdminDay[] = DAILY.map(([active, joined, graded], i) => ({
+  date: new Date(Date.UTC(2026, 10, 3 + i)).toISOString().slice(0, 10),
+  active,
+  joined,
+  graded,
+  costWon: Math.round(graded * 0.32 * 10) / 10,
+}));
 
 export const mockAdminMetrics: AdminMetrics = {
   generatedAt: "2026-12-02T01:12:00Z",
@@ -12,6 +27,7 @@ export const mockAdminMetrics: AdminMetrics = {
   recentFrom: "2026-11-26",
   excludedAdmins: 1,
   users: { total: 14, joinedRecent: 5, today: 4, thisWeek: 9 },
+  daily: mockDaily,
   retention: {
     day1: { returned: 7, eligible: 11 },
     day7: { returned: 3, eligible: 6 },

@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,8 @@ class AdminMetrics {
     static final int COHORT_WEEKS = 8;
     /** 최근 채점 정정 목록의 길이 */
     static final int RECENT_OVERRIDES = 20;
+    /** 날짜별 추세를 보여 줄 날 수. 오늘을 포함한다 */
+    static final int DAILY_DAYS = 30;
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -48,8 +51,15 @@ class AdminMetrics {
      * excludedAdmins: 학습 지표에서 뺀 관리자 계정 수
      */
     record Metrics(Instant generatedAt, LocalDate today, LocalDate weekStart, LocalDate recentFrom,
-            int excludedAdmins, Users users, Retention retention, Learning learning, Grading grading,
-            Overrides overrides) {
+            int excludedAdmins, Users users, List<Day> daily, Retention retention, Learning learning,
+            Grading grading, Overrides overrides) {
+    }
+
+    /**
+     * 서비스 날짜 하루의 숫자. active: 답을 낸 사용자. joined: 가입한 사용자 (둘 다 관리자는 뺀다).
+     * graded: AI 채점한 답. costWon: 그 어림 비용(원). 단가를 모르는 모델은 더하지 않는다 (둘 다 모든 사용자)
+     */
+    record Day(LocalDate date, long active, long joined, long graded, double costWon) {
     }
 
     /** total: 전체. recent: 최근 7일 */
@@ -108,8 +118,8 @@ class AdminMetrics {
         LocalDate recentFrom = today.minusDays(6);
         Window w = new Window(today, weekStart, recentFrom,
                 Timestamp.from(ServiceDates.startOf(recentFrom)), adminArray(adminIds));
-        return new Metrics(now, today, weekStart, recentFrom, adminIds.size(), users(w), retention(w), learning(w),
-                grading(w), overrides(w));
+        return new Metrics(now, today, weekStart, recentFrom, adminIds.size(), users(w), daily(w), retention(w),
+                learning(w), grading(w), overrides(w));
     }
 
     @Transactional(readOnly = true)
@@ -166,6 +176,63 @@ class AdminMetrics {
                 .query((rs, n) -> new Active(rs.getLong("today"), rs.getLong("this_week")))
                 .single();
         return new Users(joined.total(), joined.recent(), active.today(), active.thisWeek());
+    }
+
+    /** 최근 DAILY_DAYS일을 오래된 날부터 하루씩. 기록이 없는 날은 0이다 */
+    private List<Day> daily(Window w) {
+        LocalDate from = w.today().minusDays(DAILY_DAYS - 1);
+        Map<LocalDate, Long> active = new HashMap<>();
+        jdbc.sql("""
+                        with active as (
+                            select user_id, service_date from answer_submission where service_date >= :from
+                            union
+                            select user_id, service_date from explanation_answer where service_date >= :from
+                        )
+                        select service_date, count(distinct user_id) as users
+                        from active
+                        where user_id <> all (cast(:admins as bigint[]))
+                        group by service_date
+                        """)
+                .param("from", from)
+                .param("admins", w.admins())
+                .query((rs, n) -> active.put(rs.getObject("service_date", LocalDate.class), rs.getLong("users")))
+                .list();
+        // 가입한 날은 가입 시각을 서비스 날짜로 바꿔서 센다
+        Map<LocalDate, Long> joined = new HashMap<>();
+        jdbc.sql("""
+                        select created_at from users
+                        where created_at >= :start and id <> all (cast(:admins as bigint[]))
+                        """)
+                .param("start", Timestamp.from(ServiceDates.startOf(from)))
+                .param("admins", w.admins())
+                .query((rs, n) -> joined.merge(ServiceDates.of(rs.getTimestamp("created_at").toInstant()), 1L,
+                        Long::sum))
+                .list();
+        Map<LocalDate, Long> graded = new HashMap<>();
+        Map<LocalDate, Double> cost = new HashMap<>();
+        jdbc.sql("""
+                        select service_date, model, count(*) as answers,
+                               coalesce(sum(input_tokens), 0) as input_tokens,
+                               coalesce(sum(output_tokens), 0) as output_tokens
+                        from explanation_answer
+                        where method = 'AI' and service_date >= :from
+                        group by service_date, model
+                        """)
+                .param("from", from)
+                .query((rs, n) -> {
+                    LocalDate date = rs.getObject("service_date", LocalDate.class);
+                    graded.merge(date, rs.getLong("answers"), Long::sum);
+                    cost.merge(date, GradingPrices.won(rs.getString("model"), rs.getLong("input_tokens"),
+                            rs.getLong("output_tokens")).orElse(0.0), Double::sum);
+                    return date;
+                })
+                .list();
+        List<Day> days = new ArrayList<>();
+        for (LocalDate date = from; !date.isAfter(w.today()); date = date.plusDays(1)) {
+            days.add(new Day(date, active.getOrDefault(date, 0L), joined.getOrDefault(date, 0L),
+                    graded.getOrDefault(date, 0L), cost.getOrDefault(date, 0.0)));
+        }
+        return days;
     }
 
     /** 사용자 한 명의 처음 배운 날과, 다음 날과 7일 뒤(6~8일 뒤)에 답을 냈는지 */

@@ -245,6 +245,15 @@ export interface AdminModelUsage {
   costWon: number | null;
 }
 
+/** 서비스 날짜 하루의 숫자. active, joined는 관리자를 뺀 사람 수, graded와 costWon은 모든 사용자의 AI 채점 */
+export interface AdminDay {
+  date: string;
+  active: number;
+  joined: number;
+  graded: number;
+  costWon: number;
+}
+
 /** 채점 정정 한 건. 학습자의 닉네임과 답은 담지 않는다 (adminOverride로 따로 연다) */
 export interface AdminOverrideRow {
   id: number;
@@ -267,6 +276,8 @@ export interface AdminMetrics {
   /** 학습 지표에서 뺀 관리자 계정 수 */
   excludedAdmins: number;
   users: { total: number; joinedRecent: number; today: number; thisWeek: number };
+  /** 최근 30일을 오래된 날부터 하루씩 */
+  daily: AdminDay[];
   retention: { day1: AdminRate; day7: AdminRate; cohorts: AdminCohort[] };
   learning: { lessons: AdminCount; reviews: AdminCount; reviewsPassed: AdminCount; graduated: AdminCount };
   grading: {

@@ -146,6 +146,47 @@ class AdminMetricsTest extends IntegrationTest {
     }
 
     @Test
+    void 날짜별_숫자는_최근_30일을_오래된_날부터_하루씩_준다() throws Exception {
+        givenHistory();
+        JsonNode daily = metrics().get("daily");
+
+        assertThat(daily).hasSize(30);
+        assertThat(daily.get(0).get("date").asText()).isEqualTo("2026-11-03");
+        assertThat(daily.get(29).get("date").asText()).isEqualTo("2026-12-02");
+        // 오늘은 마바와 사아가 답했다. 운영자의 답은 사람 수에서 빼고, 채점 수와 비용에는 넣는다
+        assertThat(day(daily, "2026-12-02")).containsExactly(2L, 0L, 3L);
+        assertThat(day(daily, "2026-12-02", "costWon")).isCloseTo(0.84, org.assertj.core.data.Offset.offset(0.001));
+        assertThat(day(daily, "2026-12-01")).containsExactly(2L, 1L, 59L);
+        // 운영자만 답한 날이 아니라 가나가 답한 날이다. 운영자는 빠져서 1명
+        assertThat(day(daily, "2026-11-11")).containsExactly(1L, 0L, 0L);
+        // 11-26 03:59에 가입한 다라는 서비스 날짜로 11-25, 04:00에 가입한 마바는 11-26
+        assertThat(day(daily, "2026-11-25")).containsExactly(0L, 1L, 0L);
+        assertThat(day(daily, "2026-11-26")).containsExactly(0L, 1L, 0L);
+        // 기록이 없는 날은 0
+        assertThat(day(daily, "2026-11-05")).containsExactly(0L, 0L, 0L);
+        assertThat(day(daily, "2026-11-19", "costWon")).isCloseTo(210.0, org.assertj.core.data.Offset.offset(0.001));
+    }
+
+    /** 그날의 답한 사람, 가입, 채점 수 */
+    private static List<Long> day(JsonNode daily, String date) {
+        for (JsonNode d : daily) {
+            if (d.get("date").asText().equals(date)) {
+                return List.of(d.get("active").asLong(), d.get("joined").asLong(), d.get("graded").asLong());
+            }
+        }
+        throw new AssertionError(date + "이 없다");
+    }
+
+    private static double day(JsonNode daily, String date, String field) {
+        for (JsonNode d : daily) {
+            if (d.get("date").asText().equals(date)) {
+                return d.get(field).asDouble();
+            }
+        }
+        throw new AssertionError(date + "이 없다");
+    }
+
+    @Test
     void 재방문율은_처음_배운_날의_다음_날과_6에서_8일_뒤로_잰다() throws Exception {
         givenHistory();
         JsonNode r = metrics().get("retention");
