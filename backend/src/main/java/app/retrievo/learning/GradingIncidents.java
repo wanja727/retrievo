@@ -1,39 +1,43 @@
 package app.retrievo.learning;
 
-import java.time.Clock;
+import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.concurrent.atomic.AtomicLong;
-import org.springframework.stereotype.Component;
+import java.time.LocalDate;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
 
 /**
- * 채점하지 못한 답의 수. 모델을 부를 수 없었던 것(503)과 하루 한도를 넘은 것(429)을 센다.
- * 이 답들은 기록(explanation_answer)에 남지 않아서 서버가 켜진 뒤부터 메모리에서만 센다.
- * 다시 배포하거나 서버가 0대로 내려가면 0부터 다시 센다 (운영 지표 화면은 since를 함께 보여 준다)
+ * 채점하지 못한 답(grading_incident). 모델을 부를 수 없었던 답(503)과 하루 한도를 넘어 막은 답(429)은
+ * 설명 답 기록(explanation_answer)에 남지 않아서 여기에 따로 남긴다. 운영 지표 화면이 센다.
+ * 학습자의 답은 남기지 않는다
  */
-@Component
-public class GradingIncidents {
+@Repository
+class GradingIncidents {
 
-    private final Instant since;
-    private final AtomicLong failed = new AtomicLong();
-    private final AtomicLong limited = new AtomicLong();
+    private static final int DETAIL_LENGTH = 300;
 
-    GradingIncidents(Clock clock) {
-        this.since = clock.instant();
+    private final JdbcClient jdbc;
+
+    GradingIncidents(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
-    /** since: 세기 시작한 시각(서버가 켜진 때). failed: 모델을 부를 수 없었던 답. limited: 하루 한도를 넘어 막은 답 */
-    public record Snapshot(Instant since, long failed, long limited) {
+    /** reason: 실패 이유. 길면 앞부분만 남긴다 */
+    void failed(long userId, long coreQuestionId, String reason, LocalDate today, Instant now) {
+        String detail = reason == null ? null : reason.substring(0, Math.min(reason.length(), DETAIL_LENGTH));
+        insert(userId, coreQuestionId, "FAILED", detail, today, now);
     }
 
-    public Snapshot snapshot() {
-        return new Snapshot(since, failed.get(), limited.get());
+    void limited(long userId, long coreQuestionId, LocalDate today, Instant now) {
+        insert(userId, coreQuestionId, "LIMITED", null, today, now);
     }
 
-    void failed() {
-        failed.incrementAndGet();
-    }
-
-    void limited() {
-        limited.incrementAndGet();
+    private void insert(long userId, long coreQuestionId, String kind, String detail, LocalDate today, Instant now) {
+        jdbc.sql("""
+                        insert into grading_incident (user_id, core_question_id, kind, detail, service_date, created_at)
+                        values (?, ?, ?, ?, ?, ?)
+                        """)
+                .params(userId, coreQuestionId, kind, detail, today, Timestamp.from(now))
+                .update();
     }
 }

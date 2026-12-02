@@ -276,26 +276,11 @@ function GradingSection({ m }: { m: AdminMetrics }) {
       )}
       <dl className="mt-4">
         <CountRow
-          label="한도까지 쓴 날"
-          note="하루 채점 한도를 다 쓴 날(사용자 × 날). 한도는 지금 요금제로 봐요"
-          count={g.limitReachedDays}
+          label="채점 실패"
+          note="모델을 부를 수 없어 채점하지 못한 답(키 만료, 시간 초과 등). 학습자는 스스로 체크하기로 넘어가요"
+          count={g.failed}
         />
-        <div className="flex items-start justify-between gap-4 pt-3">
-          <div className="min-w-0">
-            <dt className="text-[14px] font-medium">채점하지 못한 답</dt>
-            <p className="mt-0.5 text-[12px] leading-relaxed text-soft">
-              서버가 켜진 {kstDateTime(g.incidents.since)}부터 세요. 기록에 남지 않아 다시 켜지면 0부터 세요
-            </p>
-          </div>
-          <dd className="shrink-0 text-right text-[12px] text-soft">
-            <span className="block">
-              모델 실패 <b className="text-[15px] font-semibold text-ink tabular-nums">{g.incidents.failed}</b>
-            </span>
-            <span className="block">
-              한도 초과 <b className="text-[15px] font-semibold text-ink tabular-nums">{g.incidents.limited}</b>
-            </span>
-          </dd>
-        </div>
+        <CountRow label="한도 초과" note="하루 채점 한도를 넘어 막은 답" count={g.limited} />
       </dl>
     </Section>
   );

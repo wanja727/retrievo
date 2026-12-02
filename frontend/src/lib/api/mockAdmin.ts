@@ -42,8 +42,8 @@ export const mockAdminMetrics: AdminMetrics = {
     models: [
       { model: "claude-haiku-5-5", answers: 486, inputTokens: 612_400, outputTokens: 98_300, costWon: 154.6 },
     ],
-    limitReachedDays: { total: 1, recent: 0 },
-    incidents: { since: "2026-12-01T21:00:00Z", failed: 2, limited: 0 },
+    failed: { total: 3, recent: 2 },
+    limited: { total: 1, recent: 0 },
   },
   overrides: {
     count: { total: 6, recent: 4 },

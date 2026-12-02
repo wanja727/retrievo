@@ -248,7 +248,7 @@ class ExplanationService {
             text = text.substring(0, AnswerGrader.MAX_ANSWER_LENGTH);
         }
         if (answers.gradedToday(userId, today) >= plans.access(userId).dailyGrading()) {
-            incidents.limited();
+            record(() -> incidents.limited(userId, core.id(), today, now));
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "오늘 채점할 수 있는 횟수를 넘었다");
         }
         Grade grade;
@@ -256,7 +256,7 @@ class ExplanationService {
             grade = grader.grade(core.text(), core.points(), text);
         } catch (GradingFailedException e) {
             log.warn("채점하지 못했다 (질문 {}): {}", core.id(), e.getMessage());
-            incidents.failed();
+            record(() -> incidents.failed(userId, core.id(), e.getMessage(), today, now));
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 채점할 수 없다");
         }
         List<PointView> points = new ArrayList<>();
@@ -267,6 +267,15 @@ class ExplanationService {
         return new NewAnswer(userId, core.id(), request.clientSubmissionId(), Method.AI, text, points,
                 grade.passed(), model, grade.usage().inputTokens(), grade.usage().outputTokens(),
                 grade.usage().millis(), today, now);
+    }
+
+    /** 채점하지 못한 답을 남긴다. 남기다 실패해도 사용자에게는 원래 응답(503, 429)을 준다 */
+    private void record(Runnable incident) {
+        try {
+            incident.run();
+        } catch (RuntimeException e) {
+            log.warn("채점하지 못한 답을 남기지 못했다: {}", e.getMessage());
+        }
     }
 
     /** 이미 기록된 답을 다시 돌려줄 때는 review가 null이다 (일정이 바뀐 것은 처음 한 번뿐이다) */

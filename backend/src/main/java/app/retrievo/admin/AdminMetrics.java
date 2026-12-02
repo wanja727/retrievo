@@ -2,8 +2,6 @@ package app.retrievo.admin;
 
 import app.retrievo.common.ServiceDates;
 import app.retrievo.grading.GradingPrices;
-import app.retrievo.learning.GradingIncidents;
-import app.retrievo.plan.Plans;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -16,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>날짜는 서비스 날짜(KST 04시 경계, {@link ServiceDates})다. "최근 7일"은 오늘을 포함한 7일, "이번 주"는 월요일부터다
  *   <li>"답을 낸 날"은 문제를 풀었거나(answer_submission) 핵심 질문에 직접 답한(explanation_answer) 날이다. 연속 학습과 같은 기준이다
  *   <li>사용자의 학습 지표에서는 관리자 계정을 뺀다. 운영자가 직접 써 본 기록이 실사용자 수를 부풀리지 않게 한다.
- *       AI 채점 비용과 채점 정정은 실제로 든 비용과 콘텐츠의 문제라서 모두 센다
+ *       AI 채점(비용, 채점하지 못한 답)과 채점 정정은 실제로 든 비용과 콘텐츠의 문제라서 모두 센다
  * </ul>
  */
 @Service
@@ -40,18 +37,10 @@ class AdminMetrics {
 
     private final JdbcClient jdbc;
     private final Clock clock;
-    private final Plans plans;
-    private final GradingIncidents incidents;
-    private final int lowestDailyGrading;
 
-    AdminMetrics(JdbcClient jdbc, Clock clock, Plans plans, GradingIncidents incidents,
-            @Value("${retrievo.plans.free-daily-grading}") int freeDailyGrading,
-            @Value("${retrievo.grading.daily-limit}") int paidDailyGrading) {
+    AdminMetrics(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
         this.clock = clock;
-        this.plans = plans;
-        this.incidents = incidents;
-        this.lowestDailyGrading = Math.min(freeDailyGrading, paidDailyGrading);
     }
 
     /**
@@ -93,11 +82,10 @@ class AdminMetrics {
 
     /**
      * answers: AI 채점한 답. today: 오늘 채점한 답. costWon, costWonRecent: 단가를 아는 모델만 더한 어림 비용(원).
-     * limitReachedDays: 하루 채점 한도까지 쓴 날(사용자×날). incidents: 서버가 켜진 뒤 채점하지 못한 답
+     * failed: 모델을 부를 수 없어 채점하지 못한 답. limited: 하루 채점 한도를 넘어 막은 답 (grading_incident)
      */
     record Grading(Count answers, long today, long inputTokens, long outputTokens, double costWon,
-            double costWonRecent, List<ModelUsage> models, Count limitReachedDays,
-            GradingIncidents.Snapshot incidents) {
+            double costWonRecent, List<ModelUsage> models, Count failed, Count limited) {
     }
 
     /** 채점 정정 한 건. 학습자의 닉네임과 답은 담지 않는다 (따로 열어 본다) */
@@ -310,32 +298,19 @@ class AdminMetrics {
                 new Count(rows.stream().mapToLong(Row::answers).sum(), rows.stream().mapToLong(Row::recent).sum()),
                 rows.stream().mapToLong(Row::today).sum(),
                 rows.stream().mapToLong(Row::in).sum(), rows.stream().mapToLong(Row::out).sum(),
-                cost, costRecent, models, limitReachedDays(w), incidents.snapshot());
+                cost, costRecent, models, incidents("FAILED", w), incidents("LIMITED", w));
     }
 
-    /**
-     * 하루 채점 한도까지 쓴 날. 한도는 사용자의 지금 요금제로 본다 (그날의 요금제는 남지 않는다).
-     * 한도를 넘어 막힌 답은 기록에 남지 않아서, 한도에 닿은 날을 센다
-     */
-    private Count limitReachedDays(Window w) {
-        record Day(long userId, LocalDate date, long graded) {
-        }
-        List<Day> days = jdbc.sql("""
-                        select user_id, service_date, count(*) as graded
-                        from explanation_answer
-                        where method = 'AI'
-                        group by user_id, service_date
-                        having count(*) >= :lowest
+    /** 채점하지 못한 답. 학습자가 실제로 겪은 것이라 관리자 계정도 센다 */
+    private Count incidents(String kind, Window w) {
+        return jdbc.sql("""
+                        select count(*) as total, count(*) filter (where service_date >= :recentFrom) as recent
+                        from grading_incident where kind = :kind
                         """)
-                .param("lowest", lowestDailyGrading)
-                .query((rs, n) -> new Day(rs.getLong("user_id"), rs.getObject("service_date", LocalDate.class),
-                        rs.getLong("graded")))
-                .list();
-        Map<Long, Integer> limits = new LinkedHashMap<>();
-        List<Day> reached = days.stream()
-                .filter(d -> d.graded() >= limits.computeIfAbsent(d.userId(), id -> plans.access(id).dailyGrading()))
-                .toList();
-        return new Count(reached.size(), reached.stream().filter(d -> !d.date().isBefore(w.recentFrom())).count());
+                .param("recentFrom", w.recentFrom())
+                .param("kind", kind)
+                .query((rs, n) -> new Count(rs.getLong("total"), rs.getLong("recent")))
+                .single();
     }
 
     private Overrides overrides(Window w) {

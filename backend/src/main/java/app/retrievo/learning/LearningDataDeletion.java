@@ -21,6 +21,7 @@ class LearningDataDeletion implements UserDataOwner {
                 where review_check_id in (select id from review_check where user_id = ?)
                 """, userId);
         delete("delete from point_override where user_id = ?", userId);
+        delete("delete from grading_incident where user_id = ?", userId);
         delete("delete from review_check where user_id = ?", userId);
         delete("delete from explanation_answer where user_id = ?", userId);
         delete("delete from core_question_progress where user_id = ?", userId);

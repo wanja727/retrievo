@@ -274,7 +274,13 @@ gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 
   - 숫자가 아닌 값을 넣으면 서버가 뜨지 않는다. 배포가 실패하고 전 버전이 그대로 돈다. 조용히 무시하면 왜 404인지 찾기 어려워서다
   - 화면을 열 때 Vercel의 proxy(`frontend/src/proxy.ts`)가 백엔드 `/api/admin/access`에 관리자인지 묻는다. 아니면 화면을 그리지 않고 404를 준다. 데이터는 백엔드가 따로 막는다. Vercel에 더 넣을 변수는 없다 (`RETRIEVO_API_ORIGIN`을 쓴다)
   - 사용자와 학습 지표에서는 관리자 계정을 뺀다. AI 채점 비용과 채점 정정은 모두 센다. 비용은 `GradingPrices`의 단가와 1달러 1,400원으로 어림한 값이다
-  - "채점하지 못한 답"(모델 실패, 한도 초과)은 DB에 남지 않아 서버가 켜진 뒤부터 메모리에서 센다. 다시 배포하거나 0대로 내려가면 0부터 다시 센다. 그 전의 실패는 Cloud Run 로그에서 "채점하지 못했다"로 찾는다
+  - 채점 실패(모델을 부를 수 없음)와 한도 초과(하루 한도를 넘어 막음)는 `grading_incident` 표에 남겨 센다 (V14, 2026-12-02부터). 그 전의 실패는 Cloud Run 로그에서 "채점하지 못했다"로 찾는다. 실패 이유는 `detail` 칸에 있다
+
+    ```sql
+    select service_date, kind, detail, count(*)
+    from retrievo.grading_incident
+    group by 1, 2, 3 order by 1 desc;
+    ```
 - **DB 스키마:** 앱 테이블은 Supabase의 `retrievo` 스키마에 있다. Supabase 대시보드 Table Editor에서는 스키마 선택을 `retrievo`로 바꿔야 보인다.
 - **비용 상한:**
   - Cloud Run은 최대 1대만 띄운다.
