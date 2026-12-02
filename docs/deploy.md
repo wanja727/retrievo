@@ -306,6 +306,7 @@ Vercel에 키가 있는 배포에서만 수집한다. 키가 없으면 아무것
    - `NEXT_PUBLIC_POSTHOG_HOST` = `https://us.i.posthog.com` (EU면 `https://eu.i.posthog.com`). 비우면 US
 3. 다시 배포한다 (`NEXT_PUBLIC_` 값은 빌드할 때 들어간다).
 4. PostHog의 Settings → Project → **Discard client IP data**를 켠다. 처리방침에 IP를 저장하지 않는다고 적었다.
+   - Data management → Transformations의 **GeoIP는 멈춰 둔다**(Pause). 켜 두면 IP를 버리기 전에 도시, 우편번호, 위도와 경도를 이벤트에 붙인다. 처리방침에 위치를 받는다고 적지 않았다 (2026-12-03에 멈춤)
 5. EU 지역을 골랐으면 처리방침 5조 PostHog 카드의 "이전 국가"를 고친다. 지금은 미국으로 적혀 있다.
 
 보내는 것
