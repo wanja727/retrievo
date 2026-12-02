@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
 import { CloseIcon } from "@/components/ui/icons";
 import { SessionTopBar } from "@/components/ui/SessionTopBar";
-import { track } from "@/lib/analytics";
+import { newReadDepths, track } from "@/lib/analytics";
 import { api, type LessonSummary, type QuestionView } from "@/lib/api";
 import type { SectionMark } from "@/lib/lessonData";
 import { asLessonSection, isDueToday, lessonProgress, nextCheckLabel, type LessonProgress } from "@/lib/lessonProgress";
@@ -70,6 +70,8 @@ export function LessonScreen({
   const [where, setWhere] = useState("");
   const [barHidden, setBarHidden] = useState(false);
   const progressRef = useRef<HTMLSpanElement>(null);
+  // 방문 통계에 이미 보낸 읽기 깊이. 레슨을 한 번 여는 동안 깊이마다 한 번만 보낸다
+  const readSent = useRef(new Set<number>());
   const ready = load.status === "ready" ? load.data : null;
   const member = ready?.member ?? false;
   const phase = phaseState;
@@ -88,6 +90,10 @@ export function LessonScreen({
       const y = window.scrollY;
       const max = document.documentElement.scrollHeight - window.innerHeight;
       if (progressRef.current) progressRef.current.style.width = `${max > 0 ? Math.min(100, (y / max) * 100) : 0}%`;
+      for (const depth of newReadDepths(y, max, readSent.current)) {
+        readSent.current.add(depth);
+        track("lesson_read", { lesson: slug, depth });
+      }
       let label = "";
       for (const m of marks) {
         const el = document.getElementById(m.id);
@@ -106,7 +112,7 @@ export function LessonScreen({
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, [marks, phase]);
+  }, [marks, phase, slug]);
 
   const start = useCallback(() => {
     track(member ? "lesson_quiz_started" : "try_started", { lesson: slug });

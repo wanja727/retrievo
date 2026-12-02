@@ -311,11 +311,12 @@ Vercel에 키가 있는 배포에서만 수집한다. 키가 없으면 아무것
 
 보내는 것
 
-- 화면 이동(`$pageview`, `$pageleave`)과 아래 이벤트 6개뿐이다. 자동 수집, 화면 녹화, 설문, 기능 플래그는 꺼 두었다.
+- 화면 이동(`$pageview`, `$pageleave`)과 아래 이벤트 7개뿐이다. 자동 수집, 화면 녹화, 설문, 기능 플래그는 꺼 두었다.
 - 회원번호, 닉네임, 학습자가 쓴 답은 보내지 않는다. `/admin`에서는 보내지 않는다.
 
 | 이벤트 | 언제 |
 |---|---|
+| `lesson_read` | 레슨 본문을 25, 50, 75, 100%까지 읽음 (`depth`). 레슨을 한 번 여는 동안 깊이마다 한 번 |
 | `try_started` | 로그인하지 않은 사람이 레슨 끝의 "문제로 확인하기"를 누름 |
 | `try_completed` | 그 문제를 끝까지 풂 |
 | `login_clicked` | 카카오 로그인 버튼을 누름 |
@@ -324,6 +325,16 @@ Vercel에 키가 있는 배포에서만 수집한다. 키가 없으면 아무것
 | `lesson_completed` | 로그인한 사람이 레슨 문제를 끝냄 |
 
 가입 깔때기는 PostHog의 Product analytics → New insight → Funnel에서 이 순서로 만든다:
-`$pageview` → `try_started` → `try_completed` → `login_clicked` → `member_session_started`(`joined_today = true`) → `lesson_completed`.
+`$pageview` → `lesson_read`(`depth = 100`) → `try_started` → `try_completed` → `login_clicked` → `member_session_started`(`joined_today = true`) → `lesson_completed`.
 
 방문을 잇는 값은 탭마다 따로라서, 같은 사람이 다음 날 다시 오면 새 방문자로 세어진다. 가입 전 이탈을 보는 데는 문제가 없다.
+
+유입 경로 (어느 글에서 온 사람이 가입까지 가는가)
+
+밖에 올리는 링크에는 `utm_source`와 `utm_campaign`을 붙인다. PostHog가 주소에서 읽어 그 방문의 이벤트에 붙이므로 코드는 고치지 않는다.
+깔때기에서 Breakdown을 `UTM source`로 두면 글마다 어디까지 갔는지 보인다.
+
+- `utm_source`: 올린 곳. 소문자로 정해 둔 것만 쓴다: `velog`, `tistory`, `geeknews`, `okky`, `careerly`, `kakao`(직접 보낸 링크)
+- `utm_campaign`: 글이나 묶음의 이름. 짧은 영문과 하이픈으로 쓴다. 예) `llm-grading`, `cold-start`
+- 예) `https://retrievo.kr/lessons/jpa-n-plus-1?utm_source=velog&utm_campaign=llm-grading`
+- 이름, 이메일처럼 사람을 알아볼 값은 주소에 넣지 않는다.

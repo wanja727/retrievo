@@ -16,6 +16,8 @@ const HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
 
 /** 깔때기를 이루는 이벤트. 이름을 바꾸면 PostHog에 만든 깔때기도 고쳐야 한다 */
 export type AnalyticsEvent =
+  /** 레슨 본문을 depth(25, 50, 75, 100)%까지 읽었다. 레슨을 한 번 여는 동안 깊이마다 한 번만 보낸다 */
+  | "lesson_read"
   /** 로그인하지 않은 사람이 레슨 끝의 "문제로 확인하기"를 눌렀다 */
   | "try_started"
   /** 로그인하지 않은 사람이 그 문제를 끝까지 풀었다 */
@@ -30,6 +32,19 @@ export type AnalyticsEvent =
   | "lesson_completed";
 
 type Props = Record<string, string | number | boolean>;
+
+/** 읽기 깊이를 재는 눈금(%) */
+export const READ_DEPTHS = [25, 50, 75, 100] as const;
+
+/**
+ * 스크롤 위치에서 새로 넘은 눈금을 고른다. sent는 이미 보낸 눈금이다.
+ * 끝(100)은 맨 아래 조금 앞에서도 닿은 것으로 본다: 화면 높이의 차이로 마지막 몇 픽셀을 못 내리는 일이 있다
+ */
+export function newReadDepths(scrollY: number, maxScroll: number, sent: ReadonlySet<number>): number[] {
+  if (maxScroll <= 0) return [];
+  const percent = (scrollY / maxScroll) * 100;
+  return READ_DEPTHS.filter((depth) => percent >= (depth === 100 ? 97 : depth) && !sent.has(depth));
+}
 
 /** 지금 이 브라우저에서 수집을 하는가. 키가 없으면(로컬, 미리보기) 아무것도 하지 않는다 */
 export function analyticsEnabled(key = KEY): boolean {
