@@ -14,13 +14,14 @@ import {
   nextCheckLabel,
   type LessonProgress,
 } from "@/lib/lessonProgress";
+import { reviewsLesson } from "@/lib/plan";
 import { serviceDate } from "@/lib/schedule";
 import { useClientValue, useRemote } from "@/lib/useRemote";
 import { FirstRunSheet } from "../today/FirstRunSheet";
 
 const fetchLessons = async () => {
-  const [lessons, concepts] = await Promise.all([api.lessons(), api.concepts()]);
-  return lessonProgress(lessons, concepts);
+  const [lessons, concepts, plan] = await Promise.all([api.lessons(), api.concepts(), api.plan()]);
+  return { progress: lessonProgress(lessons, concepts), plan };
 };
 
 /**
@@ -37,7 +38,8 @@ export function LessonsScreen() {
     return <LoadError what="레슨을" message={state.message} onRetry={retry} />;
   }
 
-  const all = state.status === "ready" ? state.data : [];
+  const all = state.status === "ready" ? state.data.progress : [];
+  const plan = state.status === "ready" ? state.data.plan : null;
   const managed = all.filter((p) => p.state === "managed").sort(byNextCheck);
   const graduated = all.filter((p) => p.state === "graduated");
   const fresh = all.filter((p) => p.state === "new");
@@ -95,7 +97,11 @@ export function LessonsScreen() {
             >
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] font-medium tracking-[-0.2px]">{p.lesson.title}</div>
-                <div className="mt-0.5 text-[13px] text-soft">{p.lesson.unit}</div>
+                <div className="mt-0.5 text-[13px] text-soft">
+                  {p.lesson.unit}
+                  {/* 무료 범위 밖 레슨은 당일 문제만 풀고 복습은 하지 않는다 */}
+                  {plan && !reviewsLesson(plan, p.lesson) && " · 복습은 유료 요금제"}
+                </div>
               </div>
               <ArrowRightIcon size={16} className="text-faint" />
             </Link>

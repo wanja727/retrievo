@@ -11,7 +11,7 @@ import {
 } from "./lessonProgress";
 import { serviceDate } from "./schedule";
 
-const lesson = (id: number): LessonSummary => ({ id, key: `l${id}`, unit: "JPA", title: `레슨 ${id}`, questionCount: 8 });
+const lesson = (id: number): LessonSummary => ({ id, key: `l${id}`, unit: "JPA", title: `레슨 ${id}`, questionCount: 8, orderInUnit: 1 });
 
 function concept(lessonId: number, patch: Partial<ConceptStatus>): ConceptStatus {
   return {

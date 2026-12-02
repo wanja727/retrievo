@@ -7,6 +7,7 @@ import {
   type ExplanationResult,
   type Home,
   type LessonSummary,
+  type MyPlan,
   type QuestionView,
   type RetrievoApi,
   type ReviewItem,
@@ -129,7 +130,7 @@ const questions: MockQuestion[] = [
   },
 ];
 
-const lessons: LessonSummary[] = [
+const lessonRows: Omit<LessonSummary, "orderInUnit">[] = [
   { id: 1, key: "jpa-n-plus-1", unit: "JPA", title: "N+1 문제", questionCount: 3 },
   { id: 2, key: "transactional-proxy", unit: "Spring", title: "@Transactional 자기 호출", questionCount: 1 },
   { id: 3, key: "isolation-level", unit: "DB", title: "격리 수준과 팬텀 리드", questionCount: 1 },
@@ -145,6 +146,12 @@ const lessons: LessonSummary[] = [
   { id: 13, key: "java-concurrency", unit: "Java", title: "동시성과 synchronized", questionCount: 0 },
   { id: 14, key: "redis-cache", unit: "설계", title: "캐시 전략", questionCount: 0 },
 ];
+
+/** 과정 안 순서는 목록에 나온 순서로 매긴다 (서버의 lesson_rank와 같은 규칙) */
+const lessons: LessonSummary[] = lessonRows.map((l, i) => ({
+  ...l,
+  orderInUnit: lessonRows.slice(0, i + 1).filter((o) => o.unit === l.unit).length,
+}));
 
 const conceptNames: Record<number, string> = {
   11: "JPA · N+1 문제",
@@ -559,6 +566,10 @@ export const mockApi: RetrievoApi = {
   },
 
   me: () => delay({ id: 1, nickname: "완자", joinedOn: daysFromToday(-30), days: 31 }),
+
+  // 결제를 붙이기 전처럼 제한을 적용하지 않는 상태
+  plan: () =>
+    delay<MyPlan>({ plan: "FREE", until: null, enforced: false, full: true, freeLessonsPerUnit: 2, dailyGrading: 60 }),
 
   home: () => {
     const today = daysFromToday(0);

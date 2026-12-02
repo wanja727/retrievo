@@ -6,10 +6,14 @@ import { BottomNav } from "@/components/ui/BottomNav";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { LoadError } from "@/components/ui/LoadError";
 import { api, apiMode } from "@/lib/api";
+import { planSummary } from "@/lib/plan";
 import { useRemote } from "@/lib/useRemote";
 import { FirstRunSheet } from "../today/FirstRunSheet";
 
-const fetchMe = () => api.me();
+const fetchMe = async () => {
+  const [me, plan] = await Promise.all([api.me(), api.plan()]);
+  return { ...me, plan };
+};
 
 const LESSON_SITE = "https://wanja727.github.io/dev-lessons/";
 const SOURCE = "https://github.com/wanja727/retrievo";
@@ -87,6 +91,20 @@ export function MeScreen() {
           </div>
         )}
       </section>
+
+      {me && (
+        <section className="mx-4 mt-6" aria-labelledby="plan-title">
+          <h2 id="plan-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">
+            요금제
+          </h2>
+          <div className="card flex min-h-16 items-center gap-3 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-[15px] font-medium tracking-[-0.2px]">{planSummary(me.plan).name}</div>
+              <div className="mt-0.5 text-[13px] text-soft">{planSummary(me.plan).note}</div>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="mx-4 mt-6" aria-labelledby="method-title">
         <h2 id="method-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">

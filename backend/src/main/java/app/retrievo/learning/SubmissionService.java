@@ -3,6 +3,7 @@ package app.retrievo.learning;
 import app.retrievo.common.ServiceDates;
 import app.retrievo.content.QuestionCatalog;
 import app.retrievo.content.QuestionCatalog.GradableQuestion;
+import app.retrievo.plan.Plans;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -27,10 +28,12 @@ class SubmissionService {
     private final QuestionCatalog catalog;
     private final ConceptProgresses progresses;
     private final CoreQuestionProgresses coreProgresses;
+    private final Plans plans;
     private final Clock clock;
 
     SubmissionService(AnswerSubmissionRepository submissions, QuestionCatalog catalog,
-            ConceptProgresses progresses, CoreQuestionProgresses coreProgresses, Clock clock) {
+            ConceptProgresses progresses, CoreQuestionProgresses coreProgresses, Plans plans, Clock clock) {
+        this.plans = plans;
         this.coreProgresses = coreProgresses;
         this.submissions = submissions;
         this.catalog = catalog;
@@ -75,7 +78,7 @@ class SubmissionService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "핵심 질문에 묶이지 않은 문제는 복습에 쓸 수 없다");
             }
             CoreQuestionProgresses.Scheduled scheduled = coreProgresses
-                    .lockDue(userId, question.coreQuestionId(), today)
+                    .lockDue(userId, question.coreQuestionId(), today, ReviewScope.of(plans.access(userId)))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                             "이 질문은 오늘 복습이 예정되어 있지 않다"));
             review = ReviewNext.of(coreProgresses.recordCheck(userId, question.coreQuestionId(), scheduled, correct,
@@ -94,7 +97,9 @@ class SubmissionService {
         } else {
             progresses.recordLessonAnswer(userId, question.conceptId(), correct, today, now);
             // 핵심 질문의 일정은 질문마다 따로 시작한다. 그 질문의 배운 날 문제를 맞히면 다음 날 첫 복습을 잡는다
-            if (correct && question.lessonDay() && question.coreQuestionId() != null) {
+            // 요금제 범위 밖 레슨은 당일 문제만 풀고 복습 일정은 잡지 않는다
+            if (correct && question.lessonDay() && question.coreQuestionId() != null
+                    && coreProgresses.inScope(question.coreQuestionId(), ReviewScope.of(plans.access(userId)))) {
                 coreProgresses.learn(userId, question.coreQuestionId(), today, now);
             }
         }

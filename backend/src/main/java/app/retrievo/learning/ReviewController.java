@@ -9,6 +9,7 @@ import app.retrievo.learning.CoreQuestionProgresses.Due;
 import app.retrievo.learning.CoreQuestionSchedule.Kind;
 import app.retrievo.learning.ExplanationService.AnswerKey;
 import app.retrievo.learning.ExplanationService.ExplanationRequest;
+import app.retrievo.plan.Plans;
 import jakarta.validation.Valid;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -33,10 +34,12 @@ public class ReviewController {
     private final CoreQuestionProgresses progresses;
     private final LessonQueryService lessons;
     private final ExplanationService explanations;
+    private final Plans plans;
     private final Clock clock;
 
     ReviewController(CoreQuestionProgresses progresses, LessonQueryService lessons, ExplanationService explanations,
-            Clock clock) {
+            Plans plans, Clock clock) {
+        this.plans = plans;
         this.progresses = progresses;
         this.lessons = lessons;
         this.explanations = explanations;
@@ -67,11 +70,13 @@ public class ReviewController {
         LocalDate today = ServiceDates.today(clock);
         int done = progresses.checkedToday(userId, today);
         int room = Math.max(0, CoreQuestionSchedule.DAILY_LIMIT - done);
+        // 요금제 범위 밖 레슨의 질문은 일정을 남겨 두고 묻지 않는다
+        ReviewScope scope = ReviewScope.of(plans.access(userId));
         List<ReviewItem> items = new ArrayList<>();
-        for (Due due : progresses.due(userId, today, room)) {
+        for (Due due : progresses.due(userId, today, room, scope)) {
             toItem(userId, due).ifPresent(items::add);
         }
-        return new TodayReviews(items, Math.max(0, progresses.dueCount(userId, today) - items.size()), done);
+        return new TodayReviews(items, Math.max(0, progresses.dueCount(userId, today, scope) - items.size()), done);
     }
 
     /** 질문에 직접 답한 것을 채점한다. 오늘 복습이 예정된 질문이면 일정에 반영하고, 아니면 연습으로 기록한다 */
