@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/lessons/*": ["./.lessons/**/*"],
     "/sitemap.xml": ["./.lessons/index.json"],
+    "/terms": ["./.lessons/terms.json"],
   },
   turbopack: {
     rules: {

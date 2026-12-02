@@ -177,3 +177,34 @@ export function sectionMarks(page: LessonPageData): SectionMark[] {
     { id: "recall", label: "마무리" },
   ];
 }
+
+/** 찾아보기 카드가 가리키는 곳: 레슨의 한 질문(q1...)이나 실무에서는 구역 */
+export interface TermPlace {
+  slug: string;
+  at: string;
+  /** 레슨 제목 */
+  lesson: string;
+  /** "질문 2", "실무에서는" */
+  where: string;
+  /** 그 질문의 제목 */
+  title: string;
+}
+
+/** 찾아보기 카드 (dev-lessons site/src/content/terms를 scripts/lessons.mjs가 풀어 둔다) */
+export interface TermCard {
+  key: string;
+  name: string;
+  aliases: string[];
+  /** 짧은 요약. **굵게**, `코드`를 쓴다 */
+  summary: string;
+  /** 아직 검수하지 않은 카드 */
+  draft: boolean;
+  main: TermPlace;
+  also: TermPlace[];
+}
+
+export interface TermsData {
+  /** 카드가 있는 과정 이름들 (예: "JPA") */
+  units: string;
+  cards: TermCard[];
+}

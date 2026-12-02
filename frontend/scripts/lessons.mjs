@@ -4,6 +4,7 @@
  * 콘텐츠는 dev-lessons 저장소에 있다 (레슨 YAML, 문제, 검증 테스트, CI). 이 앱은 그 자료로 화면만 그린다.
  *   - 레슨 목록:  site/src/content/lessons/*.md 의 머리말 (스키마는 dev-lessons site/src/content.config.ts)
  *   - 레슨 본문:  site/src/content/lesson-pages/*.yaml (형식은 dev-lessons docs/lesson-data-format.md)
+ *   - 찾아보기:   site/src/content/terms/*.yaml (같은 문서의 "찾아보기 카드")
  *
  * 어디서 가져오는지:
  *   1. LESSONS_DIR 환경 변수: dev-lessons 저장소의 로컬 경로. 레슨을 고치면서 앱에서 볼 때 쓴다
@@ -20,6 +21,8 @@
  * 내놓는 것:
  *   .lessons/index.json        본문이 있는 레슨의 목록 (order 순)
  *   .lessons/pages/<slug>.json  본문. 설계 때만 쓰는 칸(covers, claims 같은 것)은 뺀다
+ *   .lessons/terms.json        찾아보기 카드. 가리키는 레슨과 질문을 이름과 제목으로 풀어 둔다
+ *   public/lesson-pages/<slug>.json  본문과 같은 것. 복습 중 레슨 엿보기(LessonPeek)가 브라우저에서 받는다
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -30,15 +33,17 @@ import { parse } from "yaml";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const frontend = path.resolve(here, "..");
 const out = path.join(frontend, ".lessons");
+const publicPages = path.join(frontend, "public", "lesson-pages");
+const DIRS = ["lessons", "lesson-pages", "terms"];
 const REPO = "wanja727/dev-lessons";
 
-/** 파일 이름(상대 경로) → 내용. 레슨 목록과 본문 폴더의 파일만 담는다 */
+/** 파일 이름(상대 경로) → 내용. 레슨 목록, 본문, 찾아보기 폴더의 파일만 담는다 */
 async function loadFiles() {
   const local = process.env.LESSONS_DIR || path.resolve(frontend, "../../dev-lessons");
   if (existsSync(path.join(local, "site/src/content/lesson-pages"))) {
     console.log(`레슨 자료: ${local}`);
     const files = new Map();
-    for (const dir of ["lessons", "lesson-pages"]) {
+    for (const dir of DIRS) {
       const base = path.join(local, "site/src/content", dir);
       for (const name of readdirSync(base)) files.set(`${dir}/${name}`, readFileSync(path.join(base, name), "utf8"));
     }
@@ -53,7 +58,7 @@ async function loadFiles() {
   return untar(gunzipSync(Buffer.from(await res.arrayBuffer())));
 }
 
-/** tar에서 site/src/content/{lessons,lesson-pages}/ 아래 파일만 꺼낸다. GitHub 압축 파일은 맨 위에 폴더가 하나 있다 */
+/** tar에서 site/src/content/{lessons,lesson-pages,terms}/ 아래 파일만 꺼낸다. GitHub 압축 파일은 맨 위에 폴더가 하나 있다 */
 function untar(buf) {
   const files = new Map();
   const str = (b) => b.toString("utf8").replace(/\0.*$/s, "");
@@ -76,7 +81,7 @@ function untar(buf) {
     }
     if (type !== "0" && type !== "\0") continue;
     name = name.split("/").slice(1).join("/");
-    const m = /^site\/src\/content\/(lessons|lesson-pages)\/([^/]+)$/.exec(name);
+    const m = /^site\/src\/content\/(lessons|lesson-pages|terms)\/([^/]+)$/.exec(name);
     if (m) files.set(`${m[1]}/${m[2]}`, body.toString("utf8"));
   }
   return files;
@@ -176,6 +181,53 @@ function buildPage(slug, raw, listed) {
   return page;
 }
 
+/**
+ * 찾아보기 카드. dev-lessons의 terms.astro가 하던 것과 같다: 카드가 가리키는 레슨과 질문을 찾아 이름과 제목을 붙이고,
+ * 없으면 빌드를 멈춘다. 이름과 다른 이름이 두 카드에 겹쳐도 멈춘다 (어느 카드를 보여 줄지 모호하다)
+ */
+function buildTerms(files, lessons, pages) {
+  const termFiles = [...files].filter(([name]) => /^terms\/.+\.yaml$/.test(name)).sort(([a], [b]) => a.localeCompare(b));
+  const place = (key, lesson, at) => {
+    const page = pages.get(lesson);
+    const listed = lessons.find((l) => l.page === lesson);
+    if (!page || !listed) throw new Error(`찾아보기 카드 '${key}': 레슨 '${lesson}'이 없다`);
+    if (at === "practice") {
+      if (!page.practice) throw new Error(`찾아보기 카드 '${key}': 레슨 '${lesson}'에 실무에서는 구역이 없다`);
+      return { slug: lesson, at, lesson: listed.title, where: "실무에서는", title: page.practice.title ?? "" };
+    }
+    const q = page.questions.find((x) => x.id === at);
+    if (!q) throw new Error(`찾아보기 카드 '${key}': 레슨 '${lesson}'에 ${at}이 없다`);
+    return { slug: lesson, at, lesson: listed.title, where: `질문 ${at.slice(1)}`, title: q.title };
+  };
+  const seen = new Map();
+  const units = [];
+  const cards = [];
+  for (const [name, text] of termFiles) {
+    const file = parse(text);
+    if (!file?.course || !Array.isArray(file.terms) || file.terms.length === 0) throw new Error(`${name}: course와 terms가 있어야 한다`);
+    units.push(String(file.course));
+    for (const t of file.terms) {
+      if (!/^[a-z0-9-]+$/.test(t.key ?? "")) throw new Error(`${name}: 카드 key '${t.key}'는 영문 소문자, 숫자, -만 쓴다`);
+      const aliases = (t.aliases ?? []).map(String);
+      for (const n of [t.key, t.name, ...aliases].map((n) => String(n).toLowerCase())) {
+        const other = seen.get(n);
+        if (other && other !== t.key) throw new Error(`찾아보기 카드 '${t.key}': '${n}'가 카드 '${other}'와 겹친다`);
+        seen.set(n, t.key);
+      }
+      cards.push({
+        key: t.key,
+        name: String(t.name),
+        aliases,
+        summary: String(t.summary),
+        draft: t.status === "draft",
+        main: place(t.key, t.lesson, t.at),
+        also: (t.also ?? []).map((a) => place(t.key, a.lesson, a.at)),
+      });
+    }
+  }
+  return { units: units.join(", "), cards }; // 파일에 적은 순서(배우는 순서)대로 둔다
+}
+
 async function main() {
   const files = await loadFiles();
   const lessons = [];
@@ -183,9 +235,12 @@ async function main() {
     if (name.startsWith("lessons/") && name.endsWith(".md")) lessons.push(frontMatter(text, name));
   }
   rmSync(out, { recursive: true, force: true });
+  rmSync(publicPages, { recursive: true, force: true });
   mkdirSync(path.join(out, "pages"), { recursive: true });
+  mkdirSync(publicPages, { recursive: true });
 
   const index = [];
+  const pages = new Map();
   for (const [name, text] of files) {
     const m = /^lesson-pages\/(.+)\.yaml$/.exec(name);
     if (!m) continue;
@@ -196,7 +251,9 @@ async function main() {
     const listed = lessons.find((l) => l.page === slug);
     if (!listed) throw new Error(`레슨 '${slug}': site/src/content/lessons에 page가 '${slug}'인 항목이 없다`);
     const page = buildPage(slug, raw, listed);
+    pages.set(slug, page);
     writeFileSync(path.join(out, "pages", `${slug}.json`), JSON.stringify(page));
+    writeFileSync(path.join(publicPages, `${slug}.json`), JSON.stringify(page));
     index.push({
       slug,
       title: listed.title,
@@ -211,7 +268,9 @@ async function main() {
   if (index.length === 0) throw new Error("본문이 있는 레슨이 하나도 없다");
   index.sort((a, b) => a.order - b.order);
   writeFileSync(path.join(out, "index.json"), JSON.stringify(index));
-  console.log(`레슨 ${index.length}개를 .lessons/에 적었다`);
+  const terms = buildTerms(files, lessons, pages);
+  writeFileSync(path.join(out, "terms.json"), JSON.stringify(terms));
+  console.log(`레슨 ${index.length}개, 찾아보기 카드 ${terms.cards.length}개를 .lessons/에 적었다`);
 }
 
 main().catch((e) => {

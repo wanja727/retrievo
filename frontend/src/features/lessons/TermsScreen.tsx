@@ -1,61 +1,44 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
-import { appLessonHref, asLessonSection, lessonSiteOrigin, termsPageUrl } from "@/lib/lessonProgress";
-import { useIframeResync } from "@/lib/useIframeResync";
-import { useRemote } from "@/lib/useRemote";
+import { useEffect, useMemo, useState } from "react";
+import type { TermCard, TermPlace } from "@/lib/lessonData";
+import { appLessonHref, asLessonSection } from "@/lib/lessonProgress";
+import { inline } from "@/lib/lessonText";
+import { normTerm, searchTerms } from "@/lib/termsSearch";
 
 /**
- * 찾아보기. 용어를 찾아 짧은 요약을 보고, 그 내용이 있는 레슨의 질문으로 간다.
- * 카드와 찾는 칸은 레슨 사이트의 /terms/에 있고 앱은 그 페이지를 iframe으로 띄운다 (레슨 본문은 앱이 직접 그린다).
- * iframe을 화면 높이로 두고 그 안에서 스크롤한다. 찾는 칸이 위에 붙어 있어야 해서다.
- *
- * 카드의 레슨 링크를 누르면 앱의 레슨 화면(/lessons/:slug?at=q3)으로 간다.
- * 1. 페이지가 준비되면 알리고(terms-ready), 앱이 가진 레슨의 키 목록을 답으로 보낸다 (lessons).
- *    iframe의 onLoad는 쓰지 않는다. 앱이 hydrate되기 전에 iframe이 다 뜨면 onLoad를 놓친다
- * 2. 찾아보기 페이지는 그 목록에 있는 레슨의 링크만 막고, 레슨 키와 구역을 알린다 (open-lesson)
- * 앱에 없는 레슨은 페이지가 막지 않아서 사이트의 레슨이 새 탭으로 열린다.
- * 새 탭은 iframe 안의 클릭으로 열어야 한다. 앱이 메시지를 받고 열면 브라우저가 팝업으로 보고 막는다.
+ * 찾아보기. 용어를 찾아 짧은 요약을 보고, 그 내용이 있는 레슨의 질문(/lessons/:slug?at=q3)으로 간다.
+ * 카드는 dev-lessons의 찾아보기 카드를 빌드 때 가져온 것이다. 요약은 레슨 본문을 옮긴 것이고 자세한 설명은 레슨에 둔다.
+ * 찾기는 브라우저에서 한다. 주소의 ?q=로 검색어를 넘길 수 있고, 찾는 동안 주소에 남겨 둬서 결과를 링크로 나눌 수 있다.
  */
-export function TermsScreen() {
-  const router = useRouter();
-  const fetchLessons = useCallback(() => api.lessons(), []);
-  const [load] = useRemote(fetchLessons);
-  const lessons = load.status === "ready" ? load.data : null;
-  const frameRef = useRef<HTMLIFrameElement>(null);
-  useIframeResync(frameRef);
-  // 페이지가 terms-ready를 보낼 때마다 늘린다. iframe이 다시 뜨면(새로 고침) 다시 보내야 해서 횟수로 둔다
-  const [readySignals, setReadySignals] = useState(0);
 
-  // 페이지가 준비됐고 목록도 왔으면 보낸다. 둘 중 늦게 온 쪽에서 보내진다
-  useEffect(() => {
-    if (!lessons || readySignals === 0 || !frameRef.current?.contentWindow) return;
-    frameRef.current.contentWindow.postMessage(
-      { source: "retrievo", type: "lessons", keys: lessons.map((l) => l.key) },
-      lessonSiteOrigin(),
-    );
-  }, [lessons, readySignals]);
+function placeHref(p: TermPlace): string {
+  return appLessonHref(p.slug, asLessonSection(p.at));
+}
 
+export function TermsScreen({ units, cards }: { units: string; cards: TermCard[] }) {
+  const [query, setQuery] = useState("");
+  const shown = useMemo(() => searchTerms(cards, query), [cards, query]);
+
+  // 주소의 ?q=를 처음 한 번 읽는다. 서버가 그린 HTML은 검색어 없이 모든 카드를 보여 준다
   useEffect(() => {
-    const origin = lessonSiteOrigin();
-    const onMessage = (e: MessageEvent) => {
-      if (e.origin !== origin || e.source !== frameRef.current?.contentWindow) return;
-      const data = e.data as { source?: unknown; type?: unknown; lesson?: unknown; at?: unknown } | null;
-      if (!data || data.source !== "dev-lessons") return;
-      if (data.type === "terms-ready") setReadySignals((n) => n + 1);
-      if (data.type !== "open-lesson" || typeof data.lesson !== "string" || !/^[a-z0-9-]+$/.test(data.lesson)) return;
-      router.push(appLessonHref(data.lesson, asLessonSection(data.at)));
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [router]);
+    const initial = new URLSearchParams(window.location.search).get("q") ?? "";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소는 브라우저에서만 읽을 수 있다
+    if (initial) setQuery(initial);
+  }, []);
+
+  function change(value: string) {
+    setQuery(value);
+    const url = new URL(window.location.href);
+    if (value.trim()) url.searchParams.set("q", value.trim());
+    else url.searchParams.delete("q");
+    window.history.replaceState(window.history.state, "", url);
+  }
 
   return (
-    <main className="flex h-dvh w-full flex-col bg-white">
-      <header className="flex h-14 shrink-0 items-center border-b border-line px-3">
+    <main className="app-frame">
+      <header className="flex h-14 items-center px-3">
         <Link href="/lessons" aria-label="뒤로" className="flex size-11 items-center justify-center">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5" />
@@ -64,12 +47,83 @@ export function TermsScreen() {
         </Link>
         <h1 className="text-[17px] font-semibold tracking-[-0.3px]">찾아보기</h1>
       </header>
-      <iframe
-        ref={frameRef}
-        src={termsPageUrl()}
-        title="찾아보기"
-        className="block min-h-0 w-full flex-1 border-0 bg-white"
-      />
+
+      <div className="px-5 pb-10">
+        <p className="mt-1 text-[15px] leading-relaxed text-sub">
+          궁금한 용어를 찾으면 짧게 알려 드려요. 더 알고 싶으면 그 내용이 있는 레슨의 질문으로 바로 가요. 지금은 {units} 용어 {cards.length}개가 있어요.
+        </p>
+
+        {/* 찾는 칸은 목록을 내려도 위에 붙어 있다. 흰 면이라 아래 카드가 비치지 않는다 */}
+        <div role="search" className="sticky top-0 z-10 -mx-5 mt-4 bg-white px-5 pt-3 pb-1">
+          <label className="tile flex h-12 items-center gap-2.5 rounded-full px-4 focus-within:border-accent">
+            <span className="sr-only">용어 찾기</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" className="shrink-0 text-muted">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => change(e.target.value)}
+              placeholder="예: persist, 변경 감지, N+1"
+              autoComplete="off"
+              spellCheck={false}
+              className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-faint"
+            />
+          </label>
+          <p className="mt-1.5 ml-2 min-h-[1.6em] text-[13px] text-muted" aria-live="polite">
+            {normTerm(query) && shown.length > 0 ? `${shown.length}개 찾았어요` : ""}
+          </p>
+        </div>
+
+        {shown.length > 0 ? (
+          <ol className="mt-2 flex flex-col gap-3">
+            {shown.map((c) => (
+              <li key={c.key} id={c.key} className="card flex scroll-mt-24 flex-col gap-2 px-5 pt-5 pb-[18px]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-[18px] font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]">{c.name}</h2>
+                  {c.draft && <span className="rounded-full border border-line-strong px-2 py-px text-[12px] text-muted">검수 전</span>}
+                </div>
+                {c.aliases.length > 0 && (
+                  <p className="-mt-1 font-mono text-[12.5px] text-muted [overflow-wrap:anywhere]">{c.aliases.join(", ")}</p>
+                )}
+                <p
+                  className="text-[15px] leading-[1.7] text-ink-2 [&_code]:rounded-md [&_code]:bg-surface [&_code]:px-[5px] [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.88em] [&_code]:[overflow-wrap:anywhere]"
+                  dangerouslySetInnerHTML={{ __html: inline(c.summary) }}
+                />
+                <Link
+                  href={placeHref(c.main)}
+                  className="mt-1 flex items-center gap-3 rounded-[14px] bg-accent-soft px-3.5 py-3 text-inherit no-underline transition-[scale] duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-px">
+                    <span className="text-[13px] font-semibold text-accent-ink">
+                      {c.main.lesson} {c.main.where}
+                    </span>
+                    {c.main.title && <span className="text-[14px] text-sub">{c.main.title}</span>}
+                  </span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-accent-ink">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </Link>
+                {c.also.length > 0 && (
+                  <p className="flex flex-wrap gap-x-3 gap-y-0.5 px-1 text-[13px] text-muted">
+                    <span>함께 보기</span>
+                    {c.also.map((a) => (
+                      <Link key={`${a.slug}-${a.at}`} href={placeHref(a)} className="text-accent-ink no-underline hover:underline">
+                        {a.lesson} {a.where}
+                      </Link>
+                    ))}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="mt-2 px-2 text-[15px] text-sub">
+            &apos;{query.trim()}&apos;에 맞는 용어가 아직 없어요. 지금은 {units} 레슨의 용어만 있어요.
+          </p>
+        )}
+      </div>
     </main>
   );
 }

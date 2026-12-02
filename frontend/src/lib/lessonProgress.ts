@@ -50,34 +50,15 @@ export function lessonProgress(lessons: LessonSummary[], concepts: ConceptStatus
 /** 레슨 사이트(dev-lessons, GitHub Pages) 주소. 로컬에서 사이트를 띄워 확인할 때만 NEXT_PUBLIC_LESSON_SITE로 바꾼다 */
 const LESSON_SITE = process.env.NEXT_PUBLIC_LESSON_SITE || "https://wanja727.github.io/dev-lessons";
 
-/** 레슨 사이트의 출처(origin). 찾아보기 페이지가 보낸 메시지가 맞는지 확인할 때 쓴다 */
-export function lessonSiteOrigin(): string {
-  return new URL(LESSON_SITE).origin;
-}
-
 /** 레슨 사이트의 파일 주소. 검증 테스트의 실제 출력(/ci/<레슨>.json)은 아직 그 사이트에 있다 */
 export function lessonSiteUrl(pathname: string): string {
   return `${LESSON_SITE}${pathname}`;
-}
-
-/**
- * 레슨 사이트의 본문 페이지. 복습 중에 레슨의 한 구역을 엿보는 창(LessonPeek)이 아직 이 페이지를 띄운다.
- * embed를 주면 앱 안 화면용 주소다 (사이트 이동 링크를 숨기고 바깥 링크는 새 탭으로 연다).
- * 레슨 화면 자체는 앱이 직접 그린다 (/lessons/[slug])
- */
-export function lessonPageUrl(key: string, embed = false, at?: LessonSection): string {
-  return `${LESSON_SITE}/lessons/${encodeURIComponent(key)}/${embed ? "?embed=1" : ""}${at ? `#${at}` : ""}`;
 }
 
 /** 레슨 본문의 구역: 질문(q1~q9)이나 실무에서는(practice). 본문의 구역 id와 같다 */
 export type LessonSection = `q${number}` | "practice";
 export function asLessonSection(v: unknown): LessonSection | undefined {
   return typeof v === "string" && /^(q[1-9]|practice)$/.test(v) ? (v as LessonSection) : undefined;
-}
-
-/** 찾아보기 페이지. 용어 카드는 레슨 사이트에 있고 앱은 iframe으로 띄운다 */
-export function termsPageUrl(): string {
-  return `${LESSON_SITE}/terms/?embed=1`;
 }
 
 /**

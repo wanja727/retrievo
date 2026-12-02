@@ -228,7 +228,8 @@ static Next afterCheck(int stage, boolean passed, LocalDate today) {
   ```
 - **갤럭시 폴드 터치 어긋남** — 접은 화면에서 펼치면 교차 출처 iframe의 화면 위치가 새로 계산되지 않아 터치가
   아래로 밀렸습니다. 화면 폭이 바뀌면 iframe을 1px 움직였다 되돌려 Chrome이 위치를 다시 계산하게 하고,
-  주소창 애니메이션을 고려해 150ms · 700ms에 두 번 실행합니다.
+  주소창 애니메이션을 고려해 150ms · 700ms에 두 번 실행했습니다. 지금은 레슨 본문과 찾아보기를 앱이 직접 그려
+  iframe이 없어졌고, 이 우회도 함께 지웠습니다.
 - **디자인 규칙 문서화** — 라벤더 한 가지 테마 색, 민트 · 산호는 정답/오답 판정에만, 글자 대비 WCAG AA(4.5:1),
   `prefers-reduced-motion` 존중, 320px에서도 깨지지 않는 레이아웃(`docs/design.md`).
 
@@ -248,7 +249,7 @@ backend/   (app.retrievo, Spring Boot)
 frontend/src/  (Next.js)
   app/           오늘 · 레슨 · 복습(/check) · 기록 · 나 · 학습 원리 · 로그인 · manifest · icon
   features/      today, lessons, check(복습 · 설명 · 졸업), solve, report, me
-  lib/           api(http · mock), useSpeechInput, useIframeResync, explanation(마크다운), highlight
+  lib/           api(http · mock), useSpeechInput, explanation(마크다운), highlight
 docs/          문제 파일 형식 · 배포 · 디자인 규칙 · 바로잡기 기록
 .github/workflows/   backend(테스트 → Cloud Run) · frontend(lint · typecheck · test · build)
 ```

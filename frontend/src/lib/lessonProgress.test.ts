@@ -5,7 +5,6 @@ import {
   asLessonSection,
   byNextCheck,
   isDueToday,
-  lessonPageUrl,
   lessonProgress,
   nextCheckLabel,
 } from "./lessonProgress";
@@ -110,10 +109,5 @@ describe("찾아보기에서 레슨으로", () => {
     expect(asLessonSection("q0")).toBeUndefined();
     expect(asLessonSection("q3#x")).toBeUndefined();
     expect(asLessonSection(undefined)).toBeUndefined();
-  });
-
-  it("레슨 본문 주소에 구역을 #앵커로 붙인다", () => {
-    expect(lessonPageUrl("jpa-basics", true, "q2")).toMatch(/\/lessons\/jpa-basics\/\?embed=1#q2$/);
-    expect(lessonPageUrl("jpa-basics", true)).toMatch(/\/lessons\/jpa-basics\/\?embed=1$/);
   });
 });

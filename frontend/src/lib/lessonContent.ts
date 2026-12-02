@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { LessonMeta, LessonPageData } from "./lessonData";
+import type { LessonMeta, LessonPageData, TermsData } from "./lessonData";
 
 /*
  * 서버에서만 쓴다. scripts/lessons.mjs가 빌드 전에 적어 둔 .lessons/를 읽는다.
@@ -23,4 +23,9 @@ export function lessonMeta(slug: string): LessonMeta | null {
 export function lessonPage(slug: string): LessonPageData | null {
   if (!lessonMeta(slug)) return null;
   return JSON.parse(readFileSync(path.join(root, "pages", `${slug}.json`), "utf8")) as LessonPageData;
+}
+
+/** 찾아보기 카드 */
+export function lessonTerms(): TermsData {
+  return JSON.parse(readFileSync(path.join(root, "terms.json"), "utf8")) as TermsData;
 }
