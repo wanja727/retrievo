@@ -60,8 +60,10 @@
 로그인은 이 운영 주소에서만 된다. 미리보기(Preview) 배포 주소는 카카오에 등록되지 않았기 때문이다.
 
 **지금 운영 주소는 `https://retrievo.kr`이다 (2026-12-02).**
-- 도메인은 가비아에서 샀고 네임서버도 가비아다. 가비아 DNS 관리에 A 기록 `@` → `216.198.79.1`(Vercel이 알려 준 값)을 넣었다.
-- Vercel Settings → Domains에 `retrievo.kr`(Production)이 있다. 예전 주소 `retrievo-tau.vercel.app`은 `retrievo.kr`로 넘긴다.
+- 도메인은 가비아에서 샀고 네임서버도 가비아다. 가비아 DNS 관리에 Vercel이 알려 준 값으로 두 기록을 넣었다.
+  - A `@` → `216.198.79.1`
+  - CNAME `www` → `b488c0b194dfddba.vercel-dns-017.com.`
+- Vercel Settings → Domains: `retrievo.kr`(Production). `www.retrievo.kr`과 예전 주소 `retrievo-tau.vercel.app`은 `retrievo.kr`로 308 영구 이동한다 (경로는 그대로 따라간다).
 - 카카오 Redirect URI에는 `https://retrievo.kr/login/oauth2/code/kakao`를 더했다. 예전 주소와 localhost 것도 남겨 두었다.
 - 주소를 다시 바꾸면 함께 바꿀 곳: GitHub 변수 `RETRIEVO_PUBLIC_URL`, 카카오 Redirect URI, Cloud Scheduler `retrievo-keep-warm`의 주소, 처리방침 · 약관 · README의 링크, Play Console(앱 콘텐츠, TWA, 결제 알림 주소)
 
