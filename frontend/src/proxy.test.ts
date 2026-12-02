@@ -39,7 +39,9 @@ describe("proxy (/admin)", () => {
     const response = await proxy(request());
     expect(rewritten(response)).toContain("/_not-found-admin");
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    // 다른 404와 헤더가 같아야 한다
+    expect(response.headers.get("x-robots-tag")).toBeNull();
+    expect(response.headers.get("cache-control")).toBeNull();
   });
 
   it("관리자면 연다. 세션 쿠키만 백엔드로 넘긴다", async () => {
@@ -48,6 +50,7 @@ describe("proxy (/admin)", () => {
     const response = await proxy(request("SESSION=abc; other=1"));
     expect(rewritten(response)).toBeNull();
     expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.example/api/admin/access");
     expect(new Headers(init.headers).get("cookie")).toBe("SESSION=abc");

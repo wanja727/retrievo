@@ -18,8 +18,9 @@ const TIMEOUT_MS = 15_000;
 export async function proxy(request: NextRequest) {
   if (mock) return hidden(NextResponse.next());
   if (await isAdmin(request)) return hidden(NextResponse.next());
-  // 없는 경로로 바꿔 Next의 404 화면과 404 상태를 그대로 쓴다. 주소창은 /admin 그대로다
-  return hidden(NextResponse.rewrite(new URL("/_not-found-admin", request.url)));
+  // 없는 경로로 바꿔 Next의 404 화면과 404 상태를 그대로 쓴다. 주소창은 /admin 그대로다.
+  // 헤더도 더하지 않는다. 다른 404와 헤더가 다르면 이 주소가 특별하다는 것이 드러난다
+  return NextResponse.rewrite(new URL("/_not-found-admin", request.url));
 }
 
 async function isAdmin(request: NextRequest): Promise<boolean> {
