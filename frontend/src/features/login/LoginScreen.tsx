@@ -75,6 +75,16 @@ export function LoginScreen() {
         )}
         <p className="mt-3 text-center text-[13px] leading-relaxed text-soft">
           비밀번호는 받지 않아요. 카카오에서 닉네임만 받아 와요.
+          <br />
+          로그인하면{" "}
+          <Link href="/legal/terms" className="underline underline-offset-2">
+            이용약관
+          </Link>
+          과{" "}
+          <Link href="/legal/privacy" className="underline underline-offset-2">
+            개인정보처리방침
+          </Link>
+          에 동의하는 것으로 봐요.
         </p>
         <TextButton href="/try" className="mt-2">
           로그인 없이 레슨 하나 풀어 보기
