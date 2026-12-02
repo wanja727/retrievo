@@ -1,0 +1,179 @@
+/*
+ * 레슨 본문 자료의 모양. 자료는 dev-lessons의 레슨 YAML이고, scripts/lessons.mjs가 빌드 전에 JSON으로 바꿔 둔다.
+ * 칸의 뜻은 dev-lessons docs/lesson-data-format.md에 있다. 칸을 확인하는 일은 그 스크립트가 한다.
+ */
+
+/** 레슨 목록의 한 줄 (dev-lessons site/src/content/lessons/*.md 머리말) */
+export interface LessonMeta {
+  slug: string;
+  title: string;
+  unit: string;
+  order: number;
+  summary: string;
+  description: string;
+  minutes: number;
+  /** 마지막으로 고친 날 (YYYY-MM-DD) */
+  updated: string;
+}
+
+export interface QuizData {
+  q: string;
+  options: string[];
+  /** 정답 보기 번호 (1부터) */
+  answer: number;
+  explain: string;
+}
+
+export interface CodeNote {
+  mark: string;
+  as?: "code" | "str" | "anno";
+  text: string;
+}
+
+/** 본문 블록. 블록 하나는 칸 하나짜리 객체다: { p: "..." }, { code: "이름", notes: [...] } ... */
+export interface Block {
+  p?: string;
+  muted?: string;
+  h3?: string;
+  ol?: string[];
+  ul?: string[];
+  code?: string;
+  notes?: CodeNote[];
+  prewrap?: string;
+  table?: { head: string[]; rows: string[][] };
+  callout?: string;
+  more?: { summary: string; body: Block[] };
+  ci?: { key: string; label?: string; source?: string; code?: string };
+  quiz?: QuizData;
+  next?: string;
+  widget?: WidgetConfig;
+}
+
+/* 공통 위젯의 장면 (dev-lessons docs/lesson-data-format.md "위젯") */
+export interface KV {
+  k: string;
+  v: string | number;
+  mark?: string;
+}
+export interface DuoCell {
+  label: string;
+  state?: string;
+  text?: string;
+  rows?: KV[];
+}
+export type LogEntry = string | { note: string };
+export interface Phase {
+  title: string;
+  count: string | number;
+  log: LogEntry[];
+}
+export interface Gantt {
+  total: number;
+  rows: { label: string; bars: { kind: string; from: number; to: number }[] }[];
+  axis: string[];
+}
+export interface SideItem {
+  name: string;
+  note?: string;
+  mark?: string;
+  tag?: string;
+}
+export interface SideScene {
+  marks?: SideItem[];
+  add?: SideItem[];
+  result?: KV[];
+}
+export interface TimelineEvent {
+  dir?: "left" | "right";
+  title: string;
+  text?: string;
+  note?: string;
+}
+export interface Scene {
+  duo?: DuoCell[];
+  phases?: Phase[];
+  log?: LogEntry[];
+  gantt?: Gantt;
+  sides?: (SideScene | null)[];
+  verdict?: string;
+}
+export interface WidgetConfig {
+  kind: "classify" | "toggle" | "steps" | "compare" | "timeline" | "custom";
+  /** custom: lesson-widgets 아래 이름 (예: jpa-n-plus-1/QuerySim) */
+  name?: string;
+  layout?: string[];
+  selector?: { label: string; options: { value: string; label: string }[] };
+  legend?: { kind: string; label: string }[];
+  sides?: { label: string; items: SideItem[] }[];
+  lanes?: string[];
+  initial?: Scene;
+  scenes?: Record<string, Scene>;
+  run?: { label: string };
+  scenarios?: Record<string, StepData[]>;
+  buttons?: "each";
+  categories?: string[];
+  items?: { text: string; answer: number; explain: string }[];
+}
+
+/** steps와 timeline의 한 단계. log는 한 줄을 덧붙인다 */
+export interface StepData {
+  label?: string;
+  duo?: DuoCell[];
+  sides?: (SideScene | null)[];
+  verdict?: string;
+  log?: LogEntry;
+  event?: TimelineEvent;
+}
+
+export interface LessonQuestion {
+  id: string;
+  title: string;
+  conclusion: { lead: string; sub?: string; subList?: string[] };
+  body: Block[];
+  /** 보지 않고 답하기의 모범 답 */
+  recall: string;
+}
+
+export interface LessonPageData {
+  title: string;
+  description: string;
+  unit: string;
+  minutes: number;
+  prerequisites: { slug: string; title: string }[];
+  assume: string;
+  intro?: string[];
+  codes: Record<string, string>;
+  links: Record<string, string>;
+  predict: {
+    title: string;
+    text: string;
+    code?: string;
+    label: string;
+    options: { value: string; label: string }[];
+    answer: string;
+    storageKey: string;
+    /** 예측이 틀렸을 때의 글. {value}, {label}을 고른 것으로 바꾼다 */
+    wrong: string;
+  };
+  questions: LessonQuestion[];
+  practice?: { title?: string; body: Block[] };
+  interview: { question: string; model: { label: string; text: string }[] };
+  verified: string;
+  footer: string;
+}
+
+/** 본문의 구역 하나: 진행 표시가 "지금 읽는 곳"을 보여 줄 때 쓴다 */
+export interface SectionMark {
+  id: string;
+  label: string;
+}
+
+export function sectionMarks(page: LessonPageData): SectionMark[] {
+  const n = page.questions.length;
+  return [
+    { id: "predict", label: "예측" },
+    ...page.questions.map((q, i) => ({ id: q.id, label: `질문 ${i + 1} / ${n}` })),
+    ...(page.practice ? [{ id: "practice", label: "실무에서는" }] : []),
+    { id: "recall", label: "마무리" },
+  ];
+}

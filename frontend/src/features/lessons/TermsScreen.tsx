@@ -10,10 +10,10 @@ import { useRemote } from "@/lib/useRemote";
 
 /**
  * 찾아보기. 용어를 찾아 짧은 요약을 보고, 그 내용이 있는 레슨의 질문으로 간다.
- * 카드와 찾는 칸은 레슨 사이트의 /terms/에 있고 앱은 그 페이지를 iframe으로 띄운다 (레슨 본문과 같은 방식).
- * 레슨 본문과 달리 iframe을 화면 높이로 두고 그 안에서 스크롤한다. 찾는 칸이 위에 붙어 있어야 해서다.
+ * 카드와 찾는 칸은 레슨 사이트의 /terms/에 있고 앱은 그 페이지를 iframe으로 띄운다 (레슨 본문은 앱이 직접 그린다).
+ * iframe을 화면 높이로 두고 그 안에서 스크롤한다. 찾는 칸이 위에 붙어 있어야 해서다.
  *
- * 카드의 레슨 링크를 누르면 앱의 레슨 화면(/lessons/:id?at=q3)으로 간다.
+ * 카드의 레슨 링크를 누르면 앱의 레슨 화면(/lessons/:slug?at=q3)으로 간다.
  * 1. 페이지가 준비되면 알리고(terms-ready), 앱이 가진 레슨의 키 목록을 답으로 보낸다 (lessons).
  *    iframe의 onLoad는 쓰지 않는다. 앱이 hydrate되기 전에 iframe이 다 뜨면 onLoad를 놓친다
  * 2. 찾아보기 페이지는 그 목록에 있는 레슨의 링크만 막고, 레슨 키와 구역을 알린다 (open-lesson)
@@ -46,13 +46,12 @@ export function TermsScreen() {
       const data = e.data as { source?: unknown; type?: unknown; lesson?: unknown; at?: unknown } | null;
       if (!data || data.source !== "dev-lessons") return;
       if (data.type === "terms-ready") setReadySignals((n) => n + 1);
-      if (data.type !== "open-lesson" || !lessons || typeof data.lesson !== "string") return;
-      const href = appLessonHref(lessons, data.lesson, asLessonSection(data.at));
-      if (href) router.push(href);
+      if (data.type !== "open-lesson" || typeof data.lesson !== "string" || !/^[a-z0-9-]+$/.test(data.lesson)) return;
+      router.push(appLessonHref(data.lesson, asLessonSection(data.at)));
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [lessons, router]);
+  }, [router]);
 
   return (
     <main className="flex h-dvh w-full flex-col bg-white">

@@ -99,14 +99,9 @@ describe("serviceDate", () => {
 });
 
 describe("찾아보기에서 레슨으로", () => {
-  it("레슨 키를 앱의 레슨 화면 주소로 바꾸고, 구역은 at으로 남긴다", () => {
-    const lessons = [lesson(3), lesson(7)];
-    expect(appLessonHref(lessons, "l7", "q3")).toBe("/lessons/7?at=q3");
-    expect(appLessonHref(lessons, "l3")).toBe("/lessons/3");
-  });
-
-  it("앱에 없는 레슨이면 null이다", () => {
-    expect(appLessonHref([lesson(3)], "inheritance-embedded", "q1")).toBeNull();
+  it("레슨 키를 앱의 레슨 화면 주소(/lessons/[slug])로 바꾸고, 구역은 at으로 남긴다", () => {
+    expect(appLessonHref("jpa-n-plus-1", "q3")).toBe("/lessons/jpa-n-plus-1?at=q3");
+    expect(appLessonHref("tx-basics")).toBe("/lessons/tx-basics");
   });
 
   it("구역은 질문 id와 practice만 받는다", () => {

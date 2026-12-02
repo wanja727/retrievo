@@ -7,19 +7,28 @@ export function SessionTopBar({
   current,
   total,
   closeHref = "/",
+  onClose,
 }: {
   title: string;
   current: number;
   total: number;
   /** 닫기를 누르면 갈 곳. 오늘 화면에서 왔으면 "/", 레슨에서 왔으면 레슨 목록 */
   closeHref?: string;
+  /** 주소를 옮기지 않고 닫을 때 (레슨 화면 안에서 본문으로 돌아가기) */
+  onClose?: () => void;
 }) {
   return (
     <header className="shrink-0">
       <div className="grid h-14 grid-cols-[44px_1fr_44px] items-center px-3">
-        <Link href={closeHref} aria-label="닫기" className="flex size-11 items-center justify-center">
-          <CloseIcon />
-        </Link>
+        {onClose ? (
+          <button type="button" onClick={onClose} aria-label="닫기" className="flex size-11 items-center justify-center">
+            <CloseIcon />
+          </button>
+        ) : (
+          <Link href={closeHref} aria-label="닫기" className="flex size-11 items-center justify-center">
+            <CloseIcon />
+          </Link>
+        )}
         <div className={`text-center text-[13px] font-medium text-muted`}>{title}</div>
       </div>
       <div

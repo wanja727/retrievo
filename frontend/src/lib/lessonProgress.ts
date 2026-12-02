@@ -47,41 +47,45 @@ export function lessonProgress(lessons: LessonSummary[], concepts: ConceptStatus
   });
 }
 
-/** 레슨 사이트(dev-lessons) 주소. 로컬에서 사이트를 띄워 확인할 때만 NEXT_PUBLIC_LESSON_SITE로 바꾼다 */
+/** 레슨 사이트(dev-lessons, GitHub Pages) 주소. 로컬에서 사이트를 띄워 확인할 때만 NEXT_PUBLIC_LESSON_SITE로 바꾼다 */
 const LESSON_SITE = process.env.NEXT_PUBLIC_LESSON_SITE || "https://wanja727.github.io/dev-lessons";
 
-/** 레슨 사이트의 출처(origin). 레슨 본문이 보낸 메시지가 맞는지 확인할 때 쓴다 */
+/** 레슨 사이트의 출처(origin). 찾아보기 페이지가 보낸 메시지가 맞는지 확인할 때 쓴다 */
 export function lessonSiteOrigin(): string {
   return new URL(LESSON_SITE).origin;
 }
 
+/** 레슨 사이트의 파일 주소. 검증 테스트의 실제 출력(/ci/<레슨>.json)은 아직 그 사이트에 있다 */
+export function lessonSiteUrl(pathname: string): string {
+  return `${LESSON_SITE}${pathname}`;
+}
+
 /**
- * 레슨 본문 페이지. 본문은 dev-lessons 사이트에 있고 앱은 그 페이지를 iframe으로 띄운다.
+ * 레슨 사이트의 본문 페이지. 복습 중에 레슨의 한 구역을 엿보는 창(LessonPeek)이 아직 이 페이지를 띄운다.
  * embed를 주면 앱 안 화면용 주소다 (사이트 이동 링크를 숨기고 바깥 링크는 새 탭으로 연다).
+ * 레슨 화면 자체는 앱이 직접 그린다 (/lessons/[slug])
  */
 export function lessonPageUrl(key: string, embed = false, at?: LessonSection): string {
   return `${LESSON_SITE}/lessons/${encodeURIComponent(key)}/${embed ? "?embed=1" : ""}${at ? `#${at}` : ""}`;
 }
 
-/** 레슨 본문의 구역: 질문(q1~q9)이나 실무에서는(practice). 레슨 페이지의 #앵커와 같다 */
+/** 레슨 본문의 구역: 질문(q1~q9)이나 실무에서는(practice). 본문의 구역 id와 같다 */
 export type LessonSection = `q${number}` | "practice";
 export function asLessonSection(v: unknown): LessonSection | undefined {
   return typeof v === "string" && /^(q[1-9]|practice)$/.test(v) ? (v as LessonSection) : undefined;
 }
 
-/** 찾아보기 페이지. 용어 카드도 레슨 사이트에 있고 앱은 iframe으로 띄운다 */
+/** 찾아보기 페이지. 용어 카드는 레슨 사이트에 있고 앱은 iframe으로 띄운다 */
 export function termsPageUrl(): string {
   return `${LESSON_SITE}/terms/?embed=1`;
 }
 
 /**
- * 찾아보기에서 고른 레슨을 앱의 레슨 화면 주소로 바꾼다. 앱에 없는 레슨이면 null이다 (그때는 사이트에서 연다).
- * 구역(at)은 주소에 남겨 레슨 화면이 그 자리로 스크롤하게 한다.
+ * 앱의 레슨 화면 주소 (/lessons/[slug]). key는 dev-lessons의 레슨 slug다.
+ * 구역(at)을 주면 레슨 화면이 그 자리로 스크롤한다. 찾아보기에서 레슨으로 올 때 쓴다
  */
-export function appLessonHref(lessons: LessonSummary[], key: string, at?: LessonSection): string | null {
-  const lesson = lessons.find((l) => l.key === key);
-  if (!lesson) return null;
-  return `/lessons/${lesson.id}${at ? `?at=${at}` : ""}`;
+export function appLessonHref(key: string, at?: LessonSection): string {
+  return `/lessons/${encodeURIComponent(key)}${at ? `?at=${at}` : ""}`;
 }
 
 /** 관리 중인 레슨을 다음 확인이 가까운 순으로. 배우는 중(확인일 없음)은 맨 앞 */

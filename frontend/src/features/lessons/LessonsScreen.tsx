@@ -8,6 +8,7 @@ import { LoadError } from "@/components/ui/LoadError";
 import { RecordChip } from "@/components/ui/Record";
 import { api } from "@/lib/api";
 import {
+  appLessonHref,
   byNextCheck,
   isDueToday,
   lessonProgress,
@@ -92,7 +93,7 @@ export function LessonsScreen() {
           {fresh.map((p) => (
             <Link
               key={p.lesson.id}
-              href={`/lessons/${p.lesson.id}`}
+              href={appLessonHref(p.lesson.key)}
               className="card flex h-[62px] items-center gap-3 px-4"
             >
               <div className="min-w-0 flex-1">
@@ -117,7 +118,7 @@ export function LessonsScreen() {
           {graduated.map((p) => (
             <Link
               key={p.lesson.id}
-              href={`/lessons/${p.lesson.id}`}
+              href={appLessonHref(p.lesson.key)}
               className="card flex h-[62px] items-center gap-3 px-4"
             >
               <div className="min-w-0 flex-1">
@@ -197,7 +198,7 @@ function Summary({ all, graduated, fresh }: { all: LessonProgress[]; graduated: 
 function ManagedRow({ progress: p, today }: { progress: LessonProgress; today: string }) {
   const due = today !== "" && isDueToday(p, today);
   return (
-    <Link href={`/lessons/${p.lesson.id}`} className="card flex min-h-[72px] items-center gap-3 px-4 py-3">
+    <Link href={appLessonHref(p.lesson.key)} className="card flex min-h-[72px] items-center gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
         <div className="truncate text-[15px] font-semibold tracking-[-0.2px]">{p.lesson.title}</div>
         <div className="mt-0.5 flex items-center gap-2 text-[13px] text-soft">

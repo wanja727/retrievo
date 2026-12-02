@@ -136,7 +136,7 @@ export interface LessonSummary {
   orderInUnit: number;
 }
 
-/** 레슨 하나. 본문은 레슨 사이트(dev-lessons)에 있고 앱은 그 페이지를 안에 띄운다. 서버가 주는 steps는 쓰지 않는다 */
+/** 레슨 하나. 본문은 앱이 빌드 때 dev-lessons 자료로 그린다 (/lessons/[slug]). 서버가 주는 steps는 쓰지 않는다 */
 export type LessonDetail = LessonSummary;
 
 /** "나" 화면의 프로필. joinedOn은 가입한 서비스 날짜, days는 가입한 날을 1일째로 센 오늘 */
@@ -241,6 +241,8 @@ export interface RetrievoApi {
   /** 오늘 화면의 진행과 쌓인 값 */
   home(): Promise<Home>;
   me(): Promise<Me>;
+  /** 로그인했으면 내 프로필, 아니면 null. me와 달리 로그인 화면으로 보내지 않는다 (로그인 없이 읽는 레슨 화면) */
+  session(): Promise<Me | null>;
   /** 내 요금제와 무료 범위 (plan/PlanController.java) */
   plan(): Promise<MyPlan>;
   /** 결제 설정: 받는지, 앱 패키지, Play에 물어볼 상품 id (plan/PlayController.java) */

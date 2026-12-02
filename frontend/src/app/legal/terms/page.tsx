@@ -4,6 +4,9 @@ import { Bullets, LegalPage, OPERATOR, Section } from "@/features/legal/LegalPag
 
 export const metadata: Metadata = {
   title: "이용약관 | Retrievo",
+  // 공개 페이지라 검색엔진에 내보낸다 (나머지 화면은 layout의 noindex)
+  robots: { index: true, follow: true },
+  alternates: { canonical: "/legal/terms" },
 };
 
 /**
