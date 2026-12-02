@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { TextButton } from "@/components/ui/buttons";
+import { track } from "@/lib/analytics";
 import { apiMode } from "@/lib/api";
 import { useClientValue } from "@/lib/useRemote";
 
@@ -67,6 +68,7 @@ export function LoginScreen() {
         ) : (
           <a
             href={KAKAO_LOGIN}
+            onClick={() => track("login_clicked", undefined, true)}
             className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#FEE500] text-[17px] font-semibold text-black/85"
           >
             <KakaoSymbol />

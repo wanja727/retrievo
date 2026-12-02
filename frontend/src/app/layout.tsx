@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter_Tight, JetBrains_Mono, Noto_Sans_KR } from "next/font/google";
+import { Analytics } from "@/components/Analytics";
 import { apiMode } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -56,7 +57,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* next/script의 beforeInteractive는 인라인 코드를 Next 런타임이 받아진 뒤에 실행해서, 그냥 script를 쓴다 */}
         {apiMode === "http" && <script id="wake-backend" dangerouslySetInnerHTML={{ __html: WAKE_BACKEND }} />}
       </head>
-      <body className="font-sans">{children}</body>
+      <body className="font-sans">
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }

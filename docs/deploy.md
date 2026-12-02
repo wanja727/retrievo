@@ -285,3 +285,37 @@ gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 
 - **비용 상한:**
   - Cloud Run은 최대 1대만 띄운다.
   - 예산 알림은 메일만 보내고 서비스를 멈추지 않는다.
+
+### 방문 통계 (PostHog)
+
+가입하지 않고 떠나는 사람이 어디서 나가는지 본다. 코드는 `frontend/src/lib/analytics.ts`, 정한 이유는 `docs/roadmap.md`의 "운영".
+**2027-01-02 00:00(KST)부터 수집한다.** 그 전에는 키를 넣어도 아무것도 보내지 않는다 (처리방침의 30일 예고).
+
+켜는 법
+
+1. PostHog 프로젝트의 Settings → Project에서 **Project API key**(`phc_`로 시작)와 지역(US 또는 EU)을 확인한다.
+2. Vercel의 Settings → Environment Variables에 **Production에만** 넣는다. 미리보기와 로컬에는 넣지 않는다.
+   - `NEXT_PUBLIC_POSTHOG_KEY` = 프로젝트 키. 브라우저에 그대로 실리는 공개 값이다
+   - `NEXT_PUBLIC_POSTHOG_HOST` = `https://us.i.posthog.com` (EU면 `https://eu.i.posthog.com`). 비우면 US
+3. 다시 배포한다 (`NEXT_PUBLIC_` 값은 빌드할 때 들어간다).
+4. PostHog의 Settings → Project → **Discard client IP data**를 켠다. 처리방침에 IP를 저장하지 않는다고 적었다.
+5. EU 지역을 골랐으면 처리방침 5조 PostHog 카드의 "이전 국가"를 고친다. 지금은 미국으로 적혀 있다.
+
+보내는 것
+
+- 화면 이동(`$pageview`, `$pageleave`)과 아래 이벤트 6개뿐이다. 자동 수집, 화면 녹화, 설문, 기능 플래그는 꺼 두었다.
+- 회원번호, 닉네임, 학습자가 쓴 답은 보내지 않는다. `/admin`에서는 보내지 않는다.
+
+| 이벤트 | 언제 |
+|---|---|
+| `try_started` | 로그인하지 않은 사람이 레슨 끝의 "문제로 확인하기"를 누름 |
+| `try_completed` | 그 문제를 끝까지 풂 |
+| `login_clicked` | 카카오 로그인 버튼을 누름 |
+| `member_session_started` | 로그인한 채로 탭에서 처음 화면을 엶. `joined_today`가 true면 오늘 가입한 사람 |
+| `lesson_quiz_started` | 로그인한 사람이 레슨 문제를 시작함 |
+| `lesson_completed` | 로그인한 사람이 레슨 문제를 끝냄 |
+
+가입 깔때기는 PostHog의 Product analytics → New insight → Funnel에서 이 순서로 만든다:
+`$pageview` → `try_started` → `try_completed` → `login_clicked` → `member_session_started`(`joined_today = true`) → `lesson_completed`.
+
+방문을 잇는 값은 탭마다 따로라서, 같은 사람이 다음 날 다시 오면 새 방문자로 세어진다. 가입 전 이탈을 보는 데는 문제가 없다.

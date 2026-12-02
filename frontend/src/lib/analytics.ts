@@ -1,0 +1,85 @@
+import type { PostHog } from "posthog-js";
+
+/*
+ * 방문 통계 (PostHog). 가입하지 않고 떠나는 사람이 어디서 나가는지 보려고 쓴다 (docs/roadmap.md "운영").
+ *
+ * 지키는 것. 바꾸면 개인정보처리방침(/legal/privacy)도 함께 고친다
+ * - 쿠키를 쓰지 않는다. 방문을 잇는 임의의 값은 탭을 닫으면 지워지는 sessionStorage에만 둔다
+ * - 회원을 알아볼 값(회원번호, 닉네임)과 학습자가 쓴 답을 보내지 않는다. identify를 부르지 않는다
+ * - 화면 녹화, 자동 수집(누른 곳과 입력), 설문, 기능 플래그는 끈다. 화면 이동과 아래 track으로 보낸 것만 간다
+ * - 관리자 화면(/admin)에서는 보내지 않는다
+ * - 처리방침에 30일 전에 알린 날(START)부터 보낸다. 그 전에는 라이브러리도 받지 않는다
+ */
+
+const KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
+const HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
+
+/** 수집을 시작하는 때: 2027-01-02 00:00 KST. 처리방침의 변경 예고(2026-12-03)에서 30일이 지난 뒤다 */
+export const ANALYTICS_START = Date.parse("2027-01-02T00:00:00+09:00");
+
+/** 깔때기를 이루는 이벤트. 이름을 바꾸면 PostHog에 만든 깔때기도 고쳐야 한다 */
+export type AnalyticsEvent =
+  /** 로그인하지 않은 사람이 레슨 끝의 "문제로 확인하기"를 눌렀다 */
+  | "try_started"
+  /** 로그인하지 않은 사람이 그 문제를 끝까지 풀었다 */
+  | "try_completed"
+  /** 카카오 로그인 버튼을 눌렀다 */
+  | "login_clicked"
+  /** 로그인한 채로 이 탭에서 처음 화면을 열었다. joined_today가 true면 오늘 가입한 사람이다 */
+  | "member_session_started"
+  /** 로그인한 사람이 레슨 문제를 풀기 시작했다 */
+  | "lesson_quiz_started"
+  /** 로그인한 사람이 레슨 문제를 모두 맞혀 끝냈다 */
+  | "lesson_completed";
+
+type Props = Record<string, string | number | boolean>;
+
+/** 지금 이 브라우저에서 수집을 하는가. 키가 없거나(로컬, 미리보기) 시작일 전이면 아무것도 하지 않는다 */
+export function analyticsEnabled(now = Date.now(), key = KEY): boolean {
+  return key !== "" && now >= ANALYTICS_START;
+}
+
+/** 관리자 화면에서 생긴 것은 보내지 않는다 */
+export function isPrivatePath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
+let client: Promise<PostHog | null> | null = null;
+
+/** 라이브러리를 처음 쓸 때 받아 온다. 첫 화면을 그리는 데 끼어들지 않게 한다 */
+function load(): Promise<PostHog | null> {
+  if (typeof window === "undefined" || !analyticsEnabled()) return Promise.resolve(null);
+  client ??= import("posthog-js")
+    .then(({ default: posthog }) => {
+      posthog.init(KEY, {
+        api_host: HOST,
+        persistence: "sessionStorage",
+        person_profiles: "identified_only",
+        autocapture: false,
+        capture_pageview: "history_change",
+        capture_pageleave: true,
+        disable_session_recording: true,
+        disable_surveys: true,
+        advanced_disable_flags: true,
+        before_send: (event) => (isPrivatePath(window.location.pathname) ? null : event),
+      });
+      return posthog;
+    })
+    .catch(() => null);
+  return client;
+}
+
+/** 화면이 뜬 뒤에 부른다. 화면 이동(페이지 보기)을 세기 시작한다 */
+export function startAnalytics(): void {
+  void load();
+}
+
+/**
+ * 이벤트 하나를 보낸다. props에는 레슨 슬러그나 개수처럼 사람을 알아볼 수 없는 값만 넣는다.
+ * leaving: 바로 다른 사이트로 떠나는 누름(카카오 로그인)이면 true. 떠나는 중에도 보내지게 한다
+ */
+export function track(event: AnalyticsEvent, props?: Props, leaving = false): void {
+  void load().then((posthog) => {
+    posthog?.capture(event, props, leaving ? { send_instantly: true, transport: "sendBeacon" } : undefined);
+  });
+}

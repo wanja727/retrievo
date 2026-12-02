@@ -125,7 +125,7 @@ export function MeScreen() {
           <Row href={LESSON_SITE} external title="레슨 사이트" note="레슨 본문과 검증 테스트를 공개한 곳" />
           <Row href={SOURCE} external title="소스 코드" note="GitHub의 wanja727/retrievo" />
           <Row href="/legal/terms" title="이용약관" note="서비스를 쓰는 조건" />
-          <Row href="/legal/privacy" title="개인정보처리방침" note="무엇을 받고 어디에 맡기며 언제 지우는지" />
+          <Row href="/legal/privacy" title="개인정보처리방침" note="2027년 1월 2일부터 바뀌어요: 방문 통계를 써요" />
           <div className="flex h-14 items-center justify-between px-4 text-[15px] font-medium">
             <span>버전</span>
             <span className="text-[13px] font-normal text-soft">{process.env.NEXT_PUBLIC_APP_VERSION || "개발 중"}</span>

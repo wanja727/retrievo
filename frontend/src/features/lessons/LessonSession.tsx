@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
 import { CloseIcon } from "@/components/ui/icons";
 import { SessionTopBar } from "@/components/ui/SessionTopBar";
+import { track } from "@/lib/analytics";
 import { api, type LessonSummary, type QuestionView } from "@/lib/api";
 import type { SectionMark } from "@/lib/lessonData";
 import { asLessonSection, isDueToday, lessonProgress, nextCheckLabel, type LessonProgress } from "@/lib/lessonProgress";
@@ -108,11 +109,12 @@ export function LessonScreen({
   }, [marks, phase]);
 
   const start = useCallback(() => {
+    track(member ? "lesson_quiz_started" : "try_started", { lesson: slug });
     setRound((r) => r + 1);
     setSummary(null);
     setPhase("solve");
     window.scrollTo(0, 0);
-  }, []);
+  }, [member, slug]);
 
   const backToLesson = () => {
     setPhase("intro");
@@ -145,6 +147,11 @@ export function LessonScreen({
         }
         finishLabel="마치기"
         onFinish={(done) => {
+          track(ready.member ? "lesson_completed" : "try_completed", {
+            lesson: slug,
+            questions: done.total,
+            first_correct: done.firstCorrect,
+          });
           setSummary(done);
           setPhase("done");
           window.scrollTo(0, 0);
