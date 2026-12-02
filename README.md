@@ -7,7 +7,7 @@ AI에게 물으면 답은 바로 나오지만, 쉽게 얻은 답은 쉽게 잊�
 1일 · 3일 · 7일 · 18일 뒤에 다른 문제로, 또는 **면접 질문에 직접 말로 설명하게** 해서 다시 확인하고,
 설명한 답은 AI(Claude)가 핵심 포인트별로 채점합니다.
 
-- 서비스: https://retrievo-tau.vercel.app (모바일 웹 · 홈 화면에 앱으로 설치 가능)
+- 서비스: https://retrievo.kr (모바일 웹 · 홈 화면에 앱으로 설치 가능)
 - 콘텐츠: [dev-lessons](https://github.com/wanja727/dev-lessons) — 테스트로 검증한 레슨 147개 · 문제 1,472개
 
 <p>

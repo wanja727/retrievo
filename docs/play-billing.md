@@ -23,13 +23,13 @@ Google Play ─ 실시간 알림(RTDN) ─▶ Pub/Sub ─ 푸시(OIDC) ─▶ PO
 
 1. Play Console 개발자 계정의 결제 프로필에 판매자 정보(사업자등록 후 상호와 사업자번호)를 넣는다. 판매자 정보가 없으면 유료 상품을 만들 수 없다.
 2. 앱을 만든다. **패키지 이름은 한 번 정하면 바꿀 수 없다.** 예: `app.retrievo.twa`
-3. 앱 콘텐츠: 개인정보처리방침 `https://retrievo-tau.vercel.app/legal/privacy`, 계정 삭제 `https://retrievo-tau.vercel.app/account-deletion`
+3. 앱 콘텐츠: 개인정보처리방침 `https://retrievo.kr/legal/privacy`, 계정 삭제 `https://retrievo.kr/account-deletion`
 
 ## 2. TWA 앱 만들기 (Bubblewrap)
 
 ```bash
 npm i -g @bubblewrap/cli
-bubblewrap init --manifest https://retrievo-tau.vercel.app/manifest.webmanifest
+bubblewrap init --manifest https://retrievo.kr/manifest.webmanifest
 ```
 
 - `twa-manifest.json`에 `"features": { "playBilling": { "enabled": true } }`를 넣는다.
@@ -66,7 +66,7 @@ gcloud pubsub topics add-iam-policy-binding play-rtdn \
 # 푸시 구독. 요청마다 이 서비스 계정의 OIDC 토큰을 붙인다
 gcloud iam service-accounts create play-rtdn-push
 gcloud pubsub subscriptions create play-rtdn-push --topic=play-rtdn \
-  --push-endpoint=https://retrievo-tau.vercel.app/api/play/notifications \
+  --push-endpoint=https://retrievo.kr/api/play/notifications \
   --push-auth-service-account=play-rtdn-push@$PROJECT_ID.iam.gserviceaccount.com \
   --push-auth-token-audience=retrievo-play-rtdn
 ```

@@ -59,6 +59,12 @@
 
 로그인은 이 운영 주소에서만 된다. 미리보기(Preview) 배포 주소는 카카오에 등록되지 않았기 때문이다.
 
+**지금 운영 주소는 `https://retrievo.kr`이다 (2026-12-02).**
+- 도메인은 가비아에서 샀고 네임서버도 가비아다. 가비아 DNS 관리에 A 기록 `@` → `216.198.79.1`(Vercel이 알려 준 값)을 넣었다.
+- Vercel Settings → Domains에 `retrievo.kr`(Production)이 있다. 예전 주소 `retrievo-tau.vercel.app`은 `retrievo.kr`로 넘긴다.
+- 카카오 Redirect URI에는 `https://retrievo.kr/login/oauth2/code/kakao`를 더했다. 예전 주소와 localhost 것도 남겨 두었다.
+- 주소를 다시 바꾸면 함께 바꿀 곳: GitHub 변수 `RETRIEVO_PUBLIC_URL`, 카카오 Redirect URI, Cloud Scheduler `retrievo-keep-warm`의 주소, 처리방침 · 약관 · README의 링크, Play Console(앱 콘텐츠, TWA, 결제 알림 주소)
+
 ## 3. Google Cloud (백엔드)
 
 **3-1. 준비**
@@ -211,7 +217,7 @@ Cloud Scheduler 작업은 Cloud Shell에서 만들었다.
 
 ```bash
 gcloud services enable cloudscheduler.googleapis.com
-gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 \n  --schedule="*/10 6-23 * * *" --time-zone="Asia/Seoul" \n  --uri="https://retrievo-tau.vercel.app/api/lessons" --http-method=GET --attempt-deadline=60s
+gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 \n  --schedule="*/10 6-23 * * *" --time-zone="Asia/Seoul" \n  --uri="https://retrievo.kr/api/lessons" --http-method=GET --attempt-deadline=60s
 ```
 - **핵심 질문의 답 채점 (ADR-027):** 서버는 `ANTHROPIC_API_KEY`가 있으면 사용자가 핵심 질문에 직접 답한 것을 Claude Haiku로 채점한다. 없어도 서버는 뜨고, 채점 요청에 503을 주어 화면이 스스로 체크하기로 넘어간다. 운영에는 2026-11-30에 키를 넣었다 (Anthropic 콘솔의 서비스 계정 `retrievo-server`, 키 이름 `retrievo-prod`). 키를 바꾸거나 새 환경에 넣을 때는 이 순서로 한다.
   - Anthropic 콘솔에서 서비스 계정을 만들어 운영용 키를 발급한다 (사람 계정에 묶지 않는다). 워크스페이스에 월 지출 한도를 건다
