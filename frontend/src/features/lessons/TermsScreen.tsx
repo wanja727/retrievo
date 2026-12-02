@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { TermCard, TermPlace } from "@/lib/lessonData";
 import { appLessonHref, asLessonSection } from "@/lib/lessonProgress";
 import { inline } from "@/lib/lessonText";
-import { normTerm, searchTerms } from "@/lib/termsSearch";
+import { searchTerms } from "@/lib/termsSearch";
 
 /**
  * 찾아보기. 용어를 찾아 짧은 요약을 보고, 그 내용이 있는 레슨의 질문(/lessons/:slug?at=q3)으로 간다.
@@ -72,7 +72,7 @@ export function TermsScreen({ units, cards }: { units: string; cards: TermCard[]
             />
           </label>
           <p className="mt-1.5 ml-2 min-h-[1.6em] text-[13px] text-muted" aria-live="polite">
-            {normTerm(query) && shown.length > 0 ? `${shown.length}개 찾았어요` : ""}
+            {query.trim() && shown.length > 0 ? `${shown.length}개 찾았어요` : ""}
           </p>
         </div>
 
