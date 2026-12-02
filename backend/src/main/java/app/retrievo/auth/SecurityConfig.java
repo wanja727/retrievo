@@ -34,7 +34,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .csrf(csrf -> csrf
                         // Google Pub/Sub이 보내는 결제 알림. 쿠키가 아니라 OIDC 토큰으로 확인한다 (PushAuthenticator)
-                        .ignoringRequestMatchers("/api/play/notifications")
+                        // Cloud Scheduler가 부르는 복습 알림 발송도 같다 (ReminderCaller)
+                        .ignoringRequestMatchers("/api/play/notifications", "/api/reminders/send")
                         .csrfTokenRepository(csrfTokens)
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
                 .oauth2Login(login -> login

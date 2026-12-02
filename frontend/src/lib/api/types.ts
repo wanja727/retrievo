@@ -337,6 +337,16 @@ export interface RetrievoApi {
   playConfig(): Promise<PlayConfig>;
   /** Play 결제를 마친 구매(또는 복원할 구매)를 서버가 확인하고 이용권으로 만든다. 바뀐 요금제를 돌려준다 */
   claimPlayPurchase(request: { productId: string; purchaseToken: string }): Promise<MyPlan>;
+  /** 서버가 복습 알림을 보낼 수 있는지와, 브라우저가 구독할 때 쓰는 공개 키. 로그인 없이 받는다 */
+  pushConfig(): Promise<PushConfig>;
+  /** 내 알림 설정. 한 번도 켜지 않았으면 꺼짐과 기본 시각 */
+  reminder(): Promise<ReminderSetting>;
+  saveReminder(setting: ReminderSetting): Promise<ReminderSetting>;
+  /** 내 브라우저에 시험 알림을 보낸다. sent는 닿은 브라우저 수 */
+  testReminder(): Promise<{ sent: number }>;
+  /** 이 브라우저의 구독을 내 것으로 저장한다. 이미 있으면 그대로다 */
+  addPushSubscription(subscription: PushSubscriptionKeys): Promise<void>;
+  removePushSubscription(endpoint: string): Promise<void>;
   logout(): Promise<void>;
   /** 계정과 학습 기록을 모두 지운다. 되돌릴 수 없다 */
   deleteAccount(): Promise<void>;
@@ -368,6 +378,25 @@ export interface PlayConfig {
   enabled: boolean;
   packageName: string;
   products: { monthly: string; yearly: string; pass3m: string };
+}
+
+/** 복습 알림 (reminder/ReminderController.java). enabled가 false면 서버에 키가 없어 알림을 보내지 못한다 */
+export interface PushConfig {
+  enabled: boolean;
+  publicKey: string;
+}
+
+/** enabled: 알림을 받는지. hour: 받을 시각(한국 시간, 6~23시) */
+export interface ReminderSetting {
+  enabled: boolean;
+  hour: number;
+}
+
+/** 브라우저의 PushSubscription에서 꺼낸 값. p256dh와 auth는 base64url */
+export interface PushSubscriptionKeys {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
 }
 
 export interface TryRequest {

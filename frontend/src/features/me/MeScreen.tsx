@@ -8,6 +8,8 @@ import { LoadError } from "@/components/ui/LoadError";
 import { api, apiMode } from "@/lib/api";
 import { planSummary } from "@/lib/plan";
 import { useRemote } from "@/lib/useRemote";
+import { forgetDevice } from "@/lib/push";
+import { ReminderCard } from "../reminder/ReminderCard";
 import { FirstRunSheet } from "../today/FirstRunSheet";
 
 const fetchMe = async () => {
@@ -34,6 +36,8 @@ export function MeScreen() {
     setDeletion("deleting");
     setDeleteError(null);
     try {
+      // 서버의 구독은 계정과 함께 지워진다. 브라우저에 남은 구독도 끊는다
+      await forgetDevice().catch(() => {});
       await api.deleteAccount();
       // 계정이 없어졌으니 화면에 남은 내 데이터를 버리고 로그인 화면으로
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 클라이언트 상태를 버리려고 전체를 새로 불러온다
@@ -47,6 +51,8 @@ export function MeScreen() {
   const logout = async () => {
     setLoggingOut(true);
     try {
+      // 이 기기의 알림 구독을 지운다. 남겨 두면 로그아웃한 뒤에도, 다른 사람이 로그인한 뒤에도 내 알림이 온다
+      await forgetDevice().catch(() => {});
       await api.logout();
     } finally {
       // 세션이 끝났으니 로그인 화면으로. 화면에 남은 내 데이터를 버리려고 새로 불러온다. 서버 응답이 실패해도 보낸다
@@ -106,6 +112,8 @@ export function MeScreen() {
           </Link>
         </section>
       )}
+
+      {me && <ReminderCard />}
 
       <section className="mx-4 mt-6" aria-labelledby="method-title">
         <h2 id="method-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">

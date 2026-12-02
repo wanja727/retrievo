@@ -8,6 +8,8 @@ import {
   type Me,
   type MyPlan,
   type PlayConfig,
+  type PushConfig,
+  type ReminderSetting,
   type LessonSummary,
   type QuestionView,
   type Report,
@@ -98,6 +100,14 @@ export const httpApi: RetrievoApi = {
   playConfig: () => request<PlayConfig>("/api/play/config"),
   claimPlayPurchase: (body) =>
     request<MyPlan>("/api/me/purchases/play", { method: "POST", body: JSON.stringify(body) }),
+  pushConfig: () => request<PushConfig>("/api/push/config"),
+  reminder: () => request<ReminderSetting>("/api/me/reminder"),
+  saveReminder: (body) => request<ReminderSetting>("/api/me/reminder", { method: "PUT", body: JSON.stringify(body) }),
+  testReminder: () => request<{ sent: number }>("/api/me/reminder/test", { method: "POST" }),
+  addPushSubscription: (body) =>
+    request<void>("/api/me/push-subscriptions", { method: "POST", body: JSON.stringify(body) }),
+  removePushSubscription: (endpoint) =>
+    request<void>("/api/me/push-subscriptions/remove", { method: "POST", body: JSON.stringify({ endpoint }) }),
   logout: () => request<void>("/api/logout", { method: "POST" }),
   deleteAccount: () => request<void>("/api/me", { method: "DELETE" }),
   submit: (body: SubmitRequest) =>

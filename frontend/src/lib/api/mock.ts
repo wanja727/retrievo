@@ -434,6 +434,9 @@ function recordLessonAnswer(q: MockQuestion, correct: boolean) {
   }
 }
 
+/** 복습 알림 설정. 처음에는 꺼져 있고 저녁 8시가 기본이다 (서버의 Reminders.DEFAULT_HOUR) */
+let reminderSetting = { enabled: false, hour: 20 };
+
 export const mockApi: RetrievoApi = {
   todayReviews: () => {
     return delay({
@@ -543,6 +546,17 @@ export const mockApi: RetrievoApi = {
     if (!q) throw new Error("연습할 문제가 없다");
     return delay(view(q));
   },
+
+  // 목에는 푸시 서비스가 없다. 설정만 이 탭에서 기억한다 (브라우저 쪽 상태는 lib/push.ts가 흉내 낸다)
+  pushConfig: () => delay({ enabled: true, publicKey: "" }),
+  reminder: () => delay({ ...reminderSetting }),
+  saveReminder: (setting) => {
+    reminderSetting = { ...setting };
+    return delay({ ...reminderSetting });
+  },
+  testReminder: () => delay({ sent: 1 }),
+  addPushSubscription: () => delay(undefined),
+  removePushSubscription: () => delay(undefined),
 
   logout: () => delay(undefined),
 

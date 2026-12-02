@@ -72,7 +72,7 @@
   - CNAME `www` → `b488c0b194dfddba.vercel-dns-017.com.`
 - Vercel Settings → Domains: `retrievo.kr`(Production). `www.retrievo.kr`과 예전 주소 `retrievo-tau.vercel.app`은 `retrievo.kr`로 308 영구 이동한다 (경로는 그대로 따라간다).
 - 카카오 Redirect URI에는 `https://retrievo.kr/login/oauth2/code/kakao`를 더했다. 예전 주소와 localhost 것도 남겨 두었다.
-- 주소를 다시 바꾸면 함께 바꿀 곳: GitHub 변수 `RETRIEVO_PUBLIC_URL`, 카카오 Redirect URI, Cloud Scheduler `retrievo-keep-warm`의 주소, 처리방침 · 약관 · README의 링크, Play Console(앱 콘텐츠, TWA, 결제 알림 주소)
+- 주소를 다시 바꾸면 함께 바꿀 곳: GitHub 변수 `RETRIEVO_PUBLIC_URL`, 카카오 Redirect URI, Cloud Scheduler `retrievo-keep-warm`의 주소, Cloud Scheduler `retrievo-reminders`의 주소와 audience(둘은 같은 값이어야 한다), 처리방침 · 약관 · README의 링크, Play Console(앱 콘텐츠, TWA, 결제 알림 주소)
 
 ## 3. Google Cloud (백엔드)
 
@@ -179,6 +179,7 @@ echo projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/prov
 | `DATABASE_USERNAME` | `postgres.<프로젝트 ref>` |
 | `KAKAO_CLIENT_ID` | 카카오 앱 REST API 키 (공개되는 값) |
 | `RETRIEVO_ADMIN_USER_IDS` | 운영 지표 화면(`/admin`)을 볼 사용자 id. 여러 명이면 공백으로 나눈다 (쉼표는 `--set-env-vars`가 나눠 버린다). 없으면 아무도 못 본다. 정하는 법은 아래 운영 메모의 "운영 지표 화면" |
+| `VAPID_PUBLIC_KEY` | 복습 알림의 VAPID 공개 키. 없으면 알림 없이 배포한다. 넣는 순서는 아래 "복습 알림" |
 
 `GCP_PROJECT_ID`가 없으면 배포 단계를 건너뛴다. 그래서 설정이 끝나기 전에도 CI는 그대로 돈다.
 
@@ -292,6 +293,85 @@ gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 
 - **비용 상한:**
   - Cloud Run은 최대 1대만 띄운다.
   - 예산 알림은 메일만 보내고 서비스를 멈추지 않는다.
+
+### 복습 알림 (웹 푸시)
+
+복습할 핵심 질문이 있는 날, 사용자가 고른 시각에 "오늘 꺼낼 질문 N개" 알림을 보낸다. 누르면 복습 화면(`/check`)이 열린다.
+코드는 `backend`의 `reminder` 패키지, `frontend/public/sw.js`, `frontend/src/lib/push.ts`. 정한 이유는 `docs/roadmap.md`의 "복습 알림".
+
+```
+브라우저 ─ 알림 켜기: 권한, 구독(endpoint와 키) ─▶ POST /api/me/push-subscriptions, PUT /api/me/reminder
+Cloud Scheduler ─ 매시 정각, OIDC 토큰 ─▶ POST /api/reminders/send
+서버 ─ 받을 시각이 된 사람 중 오늘 복습이 남고 아직 복습하지 않은 사람 ─▶ 푸시 서비스(Google, Apple, Mozilla) ─▶ 브라우저
+```
+
+- 하루에 한 번만 보낸다. 같은 날 다시 불려도 두 번 보내지 않는다. 정각 호출을 놓치면 두 시간 안의 다음 호출이 보내고, 더 늦으면 그날은 보내지 않는다.
+- 알림 내용은 받는 브라우저만 풀 수 있게 암호화한다. 내용에는 복습할 질문 수만 넣는다.
+- 푸시 서비스가 없는 구독이라고 답하면(404, 410) 그 구독을 지운다.
+- **VAPID 키가 없으면 서버는 뜨고 알림만 꺼진다.** 화면에도 알림 설정이 보이지 않는다. 아래 설정을 마치기 전의 상태다.
+
+켜는 법. 처음 한 번만 한다. 순서를 지킨다: GitHub 변수(3번)를 비밀값(2번)보다 먼저 넣으면 배포가 없는 비밀값을 찾다가 실패한다.
+
+1. **VAPID 키 만들기.** Node가 있는 곳 어디서나 된다 (Cloud Shell에도 있다). `Public Key`와 `Private Key` 두 줄이 나온다.
+
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+
+   - 비밀 키는 서버만 안다. 저장소, 채팅, 문서에 적지 않는다. 공개 키는 브라우저에 그대로 나가는 값이다
+   - 키를 바꾸면 그동안의 구독은 모두 못 쓰게 된다. 알림을 켠 사람이 앱을 다시 열면 새 키로 다시 구독한다. 그때까지는 알림이 가지 않으니 새지 않은 한 바꾸지 않는다
+2. **비밀 키를 Secret Manager에 넣는다** (Cloud Shell, 3-3단계와 같은 방식).
+
+   ```bash
+   PROJECT_ID=<프로젝트 ID>
+   gcloud config set project $PROJECT_ID
+   RUN_SA=retrievo-run@$PROJECT_ID.iam.gserviceaccount.com
+   read -rs -p "VAPID 비밀 키(Private Key): " V && printf '%s' "$V" | gcloud secrets create retrievo-vapid-private-key --data-file=- && unset V
+   gcloud secrets add-iam-policy-binding retrievo-vapid-private-key --member=serviceAccount:$RUN_SA --role=roles/secretmanager.secretAccessor
+   ```
+3. **공개 키를 GitHub 변수에 넣는다.** 저장소 → Settings → Secrets and variables → Actions → Variables → `VAPID_PUBLIC_KEY` = 1번의 Public Key
+   - 배포 워크플로는 이 변수가 있을 때만 `--set-secrets`에 `VAPID_PRIVATE_KEY=retrievo-vapid-private-key:latest`를 붙인다
+4. **발송을 부를 서비스 계정과 Cloud Scheduler 작업을 만든다** (Cloud Shell). 서비스 계정은 "부른 쪽이 우리 작업이다"를 증명하는 데만 쓴다. 권한은 주지 않는다.
+
+   ```bash
+   gcloud iam service-accounts create retrievo-scheduler --display-name="Retrievo 알림 발송 (Cloud Scheduler)"
+   gcloud scheduler jobs create http retrievo-reminders --location=asia-northeast3      --schedule="0 6-23 * * *" --time-zone="Asia/Seoul"      --uri="https://retrievo.kr/api/reminders/send" --http-method=POST      --oidc-service-account-email=retrievo-scheduler@$PROJECT_ID.iam.gserviceaccount.com      --oidc-token-audience="https://retrievo.kr/api/reminders/send"      --attempt-deadline=120s
+   ```
+
+   - 사용자가 고를 수 있는 시각이 6시부터 23시까지라 그 시간에만 부른다. 무료로 쓸 수 있는 작업 3개 가운데 두 번째다 (`retrievo-keep-warm` 다음)
+   - 서비스 계정의 이름은 `retrievo-scheduler`여야 한다. 배포 워크플로가 `REMINDER_SERVICE_ACCOUNT`를 `retrievo-scheduler@<프로젝트 ID>.iam.gserviceaccount.com`으로 넣는다
+   - audience는 서버의 `retrievo.reminders.audience`와 같아야 한다. 기본값은 `<RETRIEVO_PUBLIC_URL>/api/reminders/send`다
+5. **백엔드를 다시 배포한다.** Actions → Backend → Run workflow (main)
+6. **확인한다.**
+   - `https://retrievo.kr/api/push/config`를 열면 `"enabled":true`와 공개 키가 보인다. `false`면 키를 읽지 못한 것이다. Cloud Run 로그에서 "VAPID 키"를 찾는다
+   - Cloud Scheduler → `retrievo-reminders` → **강제 실행**. 결과가 성공이고 Cloud Run 로그에 `복습 알림: N시, 대상 0명, ...`이 남으면 연결된 것이다
+   - 결과가 401이면 서버가 토큰을 믿지 못한 것이다. 로그의 "알림 발송 호출의 토큰을 확인하지 못했다" 뒤에 이유가 있다. audience와 서비스 계정 이름을 4번과 맞춘다.
+     이유가 서명(signature)이면 Cloud Run이 Authorization 헤더의 토큰 서명을 지우고 넘긴 것이다. 이 구성(Vercel을 거쳐 공개 Cloud Run으로)에서 그런지는 운영에서 확인하지 못했다. 그렇다면 코드를 고쳐야 하니 알려 준다
+   - 그다음 아래 "실제 기기에서 확인"을 한다
+
+실제 기기에서 확인. 알림이 실제로 오는지는 푸시 서비스와 기기를 거쳐야 알 수 있어서 자동 테스트로는 볼 수 없다.
+
+1. **Android Chrome**: `retrievo.kr`에 로그인 → "나" → 복습 알림을 켠다 → 브라우저의 권한 창에서 허용 → **시험 알림 보내기**. 몇 초 안에 "알림이 켜졌어요"가 온다. 누르면 앱이 열린다
+2. **설치한 앱(PWA)**: Chrome 메뉴 → "앱 설치"(또는 홈 화면에 추가)로 설치한 뒤 그 앱에서 1번을 한다. 앱을 닫아 둔 채로도 오는지 본다
+3. **아이폰** (iOS 16.4 이상): Safari 탭에서는 켜기 대신 "홈 화면에 추가하면..." 안내가 보여야 한다. 공유 → 홈 화면에 추가 → 홈 화면의 Retrievo를 열어 로그인 → 1번을 한다
+4. **정각 발송**: 어제 레슨을 하나 풀어 오늘 복습할 질문이 있는 계정으로, 오늘 복습하기 전에 받는 시각을 다음 정각으로 바꾼다. 정각에서 1분 안에 "오늘 꺼낼 질문 N개"가 오고, 누르면 `/check`가 열린다
+   - 고른 시각이 오늘 이미 지났으면 내일부터 보낸다. 오후 3시 20분에는 오후 4시 이후를 골라야 오늘 온다
+   - Cloud Scheduler의 강제 실행으로는 앞당길 수 없다. 서버는 호출된 시각으로 받을 사람을 고르므로, 강제 실행은 그 시각에 받을 사람이 있을 때만 보낸다
+5. **레슨을 마친 화면의 제안**: 알림을 켜지 않은 브라우저에서 레슨 문제를 끝내면 "내일 알려 드릴까요?"가 보인다. "알림 받기"를 눌렀을 때만 권한 창이 뜬다. "괜찮아요"를 누르면 다음 레슨부터 보이지 않는다
+6. **끄기**: "나"에서 끄면 시험 알림 버튼이 사라지고, 다음 정각에 알림이 오지 않는다. 로그아웃해도 그 기기에는 오지 않는다
+
+알아 둘 것
+
+- 받은 사람 수는 Cloud Run 로그의 `복습 알림:` 줄로 본다. 구독과 설정은 Supabase SQL 편집기에서 본다
+
+  ```sql
+  select s.user_id, s.enabled, s.hour, s.last_sent_date,
+         (select count(*) from retrievo.push_subscription p where p.user_id = s.user_id) as devices
+  from retrievo.reminder_setting s order by s.user_id;
+  ```
+- 로그에 "알 수 없는 푸시 서비스의 구독을 받지 않았다: <호스트>"가 남으면 새 브라우저의 푸시 서비스다. 믿을 수 있는 곳이면 `application.yml`의 `retrievo.push.allowed-hosts`에 더한다. 서버가 그 주소로 요청을 보내기 때문에 아는 곳만 받는다
+- Android 앱(TWA)을 내면 알림은 앱의 이름으로 온다 (알림 위임). 서버와 화면은 고칠 것이 없고, Bubblewrap으로 포장할 때 알림 위임을 켠다
+- 알림을 켠 사람이 휴대폰 설정에서 알림을 막으면 서버는 알 수 없다. 푸시 서비스가 구독을 없앤 뒤에야 지워진다
 
 ### 방문 통계 (PostHog)
 

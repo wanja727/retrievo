@@ -1,6 +1,7 @@
 package app.retrievo.support;
 
 import app.retrievo.plan.PushAuthenticator;
+import app.retrievo.reminder.ReminderCaller;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +38,9 @@ public abstract class IntegrationTest {
     @Autowired
     protected FakePlayDeveloperApi play;
 
+    @Autowired
+    protected FakePushSender push;
+
     @BeforeEach
     void resetDatabaseAndClock() {
         jdbc.execute("""
@@ -47,6 +51,7 @@ public abstract class IntegrationTest {
         clock.set(START);
         grader.reset();
         play.reset();
+        push.reset();
     }
 
     protected long createUser(String nickname) {
@@ -82,6 +87,20 @@ public abstract class IntegrationTest {
         @Primary
         PushAuthenticator fakePushAuthenticator() {
             return header -> "Bearer pubsub-ok".equals(header);
+        }
+
+        /** 푸시 서비스(Google, Apple, Mozilla) 대신 쓴다. 테스트는 알림을 실제로 보내지 않는다 */
+        @Bean
+        @Primary
+        FakePushSender fakePushSender() {
+            return new FakePushSender();
+        }
+
+        /** 알림 발송을 부른 쪽의 토큰 확인 대신 쓴다. "Bearer scheduler-ok"만 믿는다 */
+        @Bean
+        @Primary
+        ReminderCaller fakeReminderCaller() {
+            return header -> "Bearer scheduler-ok".equals(header);
         }
     }
 }

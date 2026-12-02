@@ -1,0 +1,283 @@
+package app.retrievo.reminder;
+
+import app.retrievo.common.ServiceDates;
+import app.retrievo.learning.ReviewDue;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
+import java.security.GeneralSecurityException;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 복습 알림. 사용자의 알림 설정과 브라우저 구독을 저장하고, 받을 시각이 된 사용자에게 알림을 보낸다.
+ *
+ * <ul>
+ *   <li>보내는 대상: 알림을 켰고, 구독한 브라우저가 있고, 오늘 복습할 질문이 있고, 오늘 아직 복습하지 않은 사람</li>
+ *   <li>하루에 한 번만 보낸다. 보내기 전에 last_sent_date를 오늘로 바꾸고, 바꾼 쪽만 보낸다.
+ *       그래서 같은 시각에 두 번 불려도 한 번만 가고, 전송에 실패한 날은 다시 보내지 않는다 (두 번 가는 것보다 낫다)</li>
+ *   <li>발송은 Cloud Scheduler가 매시 정각에 부른다. 한 번을 놓쳐도 CATCH_UP_HOURS 안에는 다음 호출이 보낸다</li>
+ *   <li>알림 내용에는 복습할 질문 수만 넣는다. 닉네임이나 답 같은 개인정보는 넣지 않는다</li>
+ * </ul>
+ */
+@Service
+public class Reminders {
+
+    private static final Logger log = LoggerFactory.getLogger(Reminders.class);
+
+    /** 알림을 받을 수 있는 시각(한국 시간). 서비스 날짜가 바뀌는 새벽 4시 앞뒤와 자는 시간은 고르지 못한다 */
+    static final int FIRST_HOUR = 6;
+    static final int LAST_HOUR = 23;
+    /**
+     * 처음 켤 때의 시각. 저녁을 먹고 쉬는 때라 3분을 내기 쉽고, 하루가 끝나는 새벽 4시까지 여유가 있다.
+     * 아침은 출근과 등교 준비로 알림을 넘기기 쉽다고 보았다. 근거 자료 없이 정한 값이라 받는 시각별 반응을 보고 고친다
+     */
+    static final int DEFAULT_HOUR = 20;
+    /** 받을 시각에서 이만큼 지난 호출까지는 늦게라도 보낸다. 더 늦으면 그날은 보내지 않는다 */
+    static final int CATCH_UP_HOURS = 2;
+    /** 한 사용자가 알림을 받는 브라우저 수의 상한. 넘으면 오래된 것부터 지운다 */
+    static final int MAX_SUBSCRIPTIONS = 10;
+    /** 핵심 질문 하나를 복습하는 데 걸리는 시간으로 잡은 값(초). 알림의 "N분이면 끝나요"에 쓴다 */
+    private static final int SECONDS_PER_QUESTION = 30;
+
+    private final JdbcClient jdbc;
+    private final Clock clock;
+    private final PushSender sender;
+    private final ReviewDue reviewDue;
+    private final ObjectMapper json;
+    private final List<String> allowedHosts;
+
+    Reminders(JdbcClient jdbc, Clock clock, PushSender sender, ReviewDue reviewDue, ObjectMapper json,
+            @Value("${retrievo.push.allowed-hosts}") List<String> allowedHosts) {
+        this.jdbc = jdbc;
+        this.clock = clock;
+        this.sender = sender;
+        this.reviewDue = reviewDue;
+        this.json = json;
+        this.allowedHosts = allowedHosts;
+    }
+
+    public record Setting(boolean enabled, int hour) {
+    }
+
+    public Setting setting(long userId) {
+        return jdbc.sql("select enabled, hour from reminder_setting where user_id = ?")
+                .param(userId)
+                .query((rs, n) -> new Setting(rs.getBoolean("enabled"), rs.getInt("hour")))
+                .optional()
+                .orElse(new Setting(false, DEFAULT_HOUR));
+    }
+
+    /**
+     * 알림 설정을 저장한다. 고른 시각이 오늘 이미 지났으면 오늘은 보낸 것으로 해 두어 내일부터 보낸다.
+     * 그러지 않으면 밤 9시에 "저녁 8시"로 켠 사람이 다음 정각에 바로 알림을 받는다
+     */
+    public Setting save(long userId, boolean enabled, int hour) {
+        if (hour < FIRST_HOUR || hour > LAST_HOUR) {
+            throw new IllegalArgumentException("알림 시각은 " + FIRST_HOUR + "시부터 " + LAST_HOUR + "시까지다");
+        }
+        Instant now = clock.instant();
+        LocalDate today = ServiceDates.of(now);
+        int nowHour = now.atZone(ServiceDates.ZONE).getHour();
+        // 자정부터 새벽 4시 전까지는 아직 어제의 서비스 날짜다. 그날의 받을 시각은 모두 지났다
+        boolean passed = nowHour < ServiceDates.DAY_START_HOUR || hour <= nowHour;
+        jdbc.sql("""
+                        insert into reminder_setting (user_id, enabled, hour, last_sent_date, updated_at)
+                        values (:user, :enabled, :hour, :sent, :now)
+                        on conflict (user_id) do update
+                        set enabled = excluded.enabled, hour = excluded.hour, updated_at = excluded.updated_at,
+                            last_sent_date = coalesce(excluded.last_sent_date, reminder_setting.last_sent_date)
+                        """)
+                .param("user", userId)
+                .param("enabled", enabled)
+                .param("hour", hour)
+                .param("sent", passed ? today : null, java.sql.Types.DATE)
+                .param("now", Timestamp.from(now))
+                .update();
+        return new Setting(enabled, hour);
+    }
+
+    /**
+     * 이 브라우저의 구독을 저장한다. 같은 브라우저(endpoint)가 이미 있으면 주인과 키를 바꾼다:
+     * 한 브라우저에서 다른 사용자가 로그인해 알림을 켠 경우다
+     */
+    @Transactional
+    public void subscribe(long userId, String endpoint, String p256dh, String auth) {
+        checkEndpoint(endpoint);
+        checkKeys(p256dh, auth);
+        jdbc.sql("""
+                        insert into push_subscription (user_id, endpoint, p256dh, auth, created_at)
+                        values (?, ?, ?, ?, ?)
+                        on conflict (endpoint) do update
+                        set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth
+                        """)
+                .params(userId, endpoint, p256dh, auth, Timestamp.from(clock.instant()))
+                .update();
+        jdbc.sql("""
+                        delete from push_subscription
+                        where user_id = ? and id not in
+                            (select id from push_subscription where user_id = ? order by id desc limit ?)
+                        """)
+                .params(userId, userId, MAX_SUBSCRIPTIONS)
+                .update();
+    }
+
+    public void unsubscribe(long userId, String endpoint) {
+        jdbc.sql("delete from push_subscription where user_id = ? and endpoint = ?").params(userId, endpoint).update();
+    }
+
+    /**
+     * 서버가 이 주소로 요청을 보내게 되므로, 알려진 푸시 서비스의 https 주소만 받는다.
+     * 아무 주소나 받으면 서버를 시켜 안쪽 주소를 찌르게 할 수 있다 (SSRF)
+     */
+    private void checkEndpoint(String endpoint) {
+        String host;
+        try {
+            URI uri = URI.create(endpoint);
+            host = "https".equals(uri.getScheme()) && uri.getUserInfo() == null && uri.getPort() == -1
+                    ? uri.getHost() : null;
+        } catch (IllegalArgumentException e) {
+            host = null;
+        }
+        String found = host == null ? "" : host.toLowerCase();
+        boolean allowed = allowedHosts.stream().anyMatch(a -> found.equals(a) || found.endsWith("." + a));
+        if (!allowed) {
+            // 새 브라우저의 푸시 서비스일 수 있다. 기록을 보고 retrievo.push.allowed-hosts에 더한다
+            log.warn("알 수 없는 푸시 서비스의 구독을 받지 않았다: {}", found);
+            throw new IllegalArgumentException("지원하지 않는 푸시 서비스다");
+        }
+    }
+
+    private static void checkKeys(String p256dh, String auth) {
+        try {
+            WebPushCrypto.publicKey(WebPushCrypto.decode(p256dh));
+            if (WebPushCrypto.decode(auth).length != 16) {
+                throw new IllegalArgumentException("auth는 16바이트다");
+            }
+        } catch (GeneralSecurityException e) {
+            throw new IllegalArgumentException("구독의 키를 읽지 못했다", e);
+        }
+    }
+
+    /** considered: 받을 시각이 된 사용자 수. notified: 알림을 보낸 사용자 수. expired: 지운 구독 수. failed: 실패한 전송 수 */
+    public record Outcome(int considered, int notified, int expired, int failed) {
+    }
+
+    /** 받을 시각이 된 사용자에게 알림을 보낸다. 같은 날 여러 번 불려도 한 사용자에게 한 번만 보낸다 */
+    public Outcome sendDue() {
+        if (!sender.enabled()) {
+            return new Outcome(0, 0, 0, 0);
+        }
+        Instant now = clock.instant();
+        LocalDate today = ServiceDates.of(now);
+        int hour = now.atZone(ServiceDates.ZONE).getHour();
+        // 자정부터 새벽 4시 전까지는 서비스 날짜가 어제라서, 시각만 비교하면 걸리는 사용자가 없다 (받을 시각은 6시부터다)
+        List<Long> users = jdbc.sql("""
+                        select s.user_id from reminder_setting s
+                        where s.enabled and s.hour between ? and ?
+                          and (s.last_sent_date is null or s.last_sent_date < ?)
+                          and exists (select 1 from push_subscription p where p.user_id = s.user_id)
+                        order by s.user_id
+                        """)
+                .params(hour - CATCH_UP_HOURS, hour, today)
+                .query(Long.class).list();
+        int notified = 0;
+        int expired = 0;
+        int failed = 0;
+        for (long userId : users) {
+            ReviewDue.Today reviews = reviewDue.of(userId, today);
+            if (reviews.done() > 0 || reviews.due() == 0) {
+                continue;
+            }
+            int claimed = jdbc.sql("""
+                            update reminder_setting set last_sent_date = ?
+                            where user_id = ? and (last_sent_date is null or last_sent_date < ?)
+                            """)
+                    .params(today, userId, today).update();
+            if (claimed == 0) {
+                continue;
+            }
+            String payload = payload(reviews.due());
+            boolean reached = false;
+            for (Subscription s : subscriptions(userId)) {
+                switch (sender.send(new PushSender.Target(s.endpoint(), s.p256dh(), s.auth()), payload)) {
+                    case SENT -> reached = true;
+                    case GONE -> {
+                        jdbc.sql("delete from push_subscription where id = ?").param(s.id()).update();
+                        expired++;
+                    }
+                    case FAILED -> failed++;
+                }
+            }
+            if (reached) {
+                notified++;
+            }
+        }
+        Outcome outcome = new Outcome(users.size(), notified, expired, failed);
+        log.info("복습 알림: {}시, 대상 {}명, 보냄 {}명, 지운 구독 {}개, 실패 {}건", hour, outcome.considered(),
+                outcome.notified(), outcome.expired(), outcome.failed());
+        return outcome;
+    }
+
+    /**
+     * 사용자가 "나" 화면에서 누르는 시험 알림. 알림이 실제로 오는지 복습할 날을 기다리지 않고 확인한다.
+     * 이 사용자의 브라우저에만 보낸다. 닿은 브라우저 수를 돌려준다
+     */
+    public int sendTest(long userId) {
+        Map<String, String> note = new LinkedHashMap<>();
+        note.put("title", "알림이 켜졌어요");
+        note.put("body", "복습할 질문이 있는 날 이렇게 알려 드릴게요.");
+        note.put("url", "/me");
+        String payload = write(note);
+        int reached = 0;
+        for (Subscription s : subscriptions(userId)) {
+            PushSender.Result result = sender.send(new PushSender.Target(s.endpoint(), s.p256dh(), s.auth()), payload);
+            if (result == PushSender.Result.SENT) {
+                reached++;
+            } else if (result == PushSender.Result.GONE) {
+                jdbc.sql("delete from push_subscription where id = ?").param(s.id()).update();
+            }
+        }
+        return reached;
+    }
+
+    private record Subscription(long id, String endpoint, String p256dh, String auth) {
+    }
+
+    private List<Subscription> subscriptions(long userId) {
+        return jdbc.sql("select id, endpoint, p256dh, auth from push_subscription where user_id = ? order by id")
+                .param(userId)
+                .query((rs, n) -> new Subscription(rs.getLong("id"), rs.getString("endpoint"), rs.getString("p256dh"),
+                        rs.getString("auth")))
+                .list();
+    }
+
+    /** service worker(frontend/public/sw.js)가 읽는 알림 내용. url은 알림을 눌렀을 때 열 화면 */
+    String payload(int due) {
+        int minutes = Math.max(1, (due * SECONDS_PER_QUESTION + 59) / 60);
+        Map<String, String> note = new LinkedHashMap<>();
+        note.put("title", "오늘 꺼낼 질문 " + due + "개");
+        note.put("body", minutes + "분이면 끝나요.");
+        note.put("url", "/check");
+        return write(note);
+    }
+
+    private String write(Map<String, String> note) {
+        try {
+            return json.writeValueAsString(note);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

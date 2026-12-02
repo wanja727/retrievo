@@ -23,6 +23,19 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async headers() {
+    // 복습 알림의 service worker(public/sw.js). 브라우저와 CDN이 옛 파일을 들고 있지 않게 하고, 받은 파일을 스크립트로만 읽게 한다
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     // 로그인 없이 둘러보기: 레슨 하나를 읽고 본문 끝의 "문제로 확인하기"로 푼다. 어느 레슨에서나 같은 흐름이다.
     // 로그인 화면과 스토어 심사 안내가 /try를 가리킨다
