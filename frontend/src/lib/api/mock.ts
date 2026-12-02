@@ -567,6 +567,15 @@ export const mockApi: RetrievoApi = {
 
   me: () => delay({ id: 1, nickname: "완자", joinedOn: daysFromToday(-30), days: 31 }),
 
+  // 목에는 Play가 없다. 화면은 "Android 앱에서 결제" 안내를 보인다
+  playConfig: () =>
+    delay({
+      enabled: true,
+      packageName: "app.retrievo.twa",
+      products: { monthly: "retrievo_monthly", yearly: "retrievo_yearly", pass3m: "retrievo_pass_3m" },
+    }),
+  claimPlayPurchase: () => Promise.reject(new ApiError(503, "목 API에서는 결제를 받지 않는다")),
+
   // 결제를 붙이기 전처럼 제한을 적용하지 않는 상태
   plan: () =>
     delay<MyPlan>({ plan: "FREE", until: null, enforced: false, full: true, freeLessonsPerUnit: 2, dailyGrading: 60 }),

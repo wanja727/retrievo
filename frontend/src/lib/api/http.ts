@@ -5,6 +5,7 @@ import {
   type LessonDetail,
   type Me,
   type MyPlan,
+  type PlayConfig,
   type LessonSummary,
   type QuestionView,
   type Report,
@@ -84,6 +85,9 @@ export const httpApi: RetrievoApi = {
   home: () => request<Home>("/api/me/home"),
   me: () => request<Me>("/api/me"),
   plan: () => request<MyPlan>("/api/me/plan"),
+  playConfig: () => request<PlayConfig>("/api/play/config"),
+  claimPlayPurchase: (body) =>
+    request<MyPlan>("/api/me/purchases/play", { method: "POST", body: JSON.stringify(body) }),
   logout: () => request<void>("/api/logout", { method: "POST" }),
   deleteAccount: () => request<void>("/api/me", { method: "DELETE" }),
   submit: (body: SubmitRequest) =>

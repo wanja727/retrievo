@@ -243,6 +243,10 @@ export interface RetrievoApi {
   me(): Promise<Me>;
   /** 내 요금제와 무료 범위 (plan/PlanController.java) */
   plan(): Promise<MyPlan>;
+  /** 결제 설정: 받는지, 앱 패키지, Play에 물어볼 상품 id (plan/PlayController.java) */
+  playConfig(): Promise<PlayConfig>;
+  /** Play 결제를 마친 구매(또는 복원할 구매)를 서버가 확인하고 이용권으로 만든다. 바뀐 요금제를 돌려준다 */
+  claimPlayPurchase(request: { productId: string; purchaseToken: string }): Promise<MyPlan>;
   logout(): Promise<void>;
   /** 계정과 학습 기록을 모두 지운다. 되돌릴 수 없다 */
   deleteAccount(): Promise<void>;
@@ -264,6 +268,12 @@ export interface MyPlan {
   full: boolean;
   freeLessonsPerUnit: number;
   dailyGrading: number;
+}
+
+export interface PlayConfig {
+  enabled: boolean;
+  packageName: string;
+  products: { monthly: string; yearly: string; pass3m: string };
 }
 
 export interface TryRequest {

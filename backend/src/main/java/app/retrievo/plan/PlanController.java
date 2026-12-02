@@ -23,13 +23,16 @@ public class PlanController {
      */
     public record MyPlan(String plan, Instant until, boolean enforced, boolean full, int freeLessonsPerUnit,
             int dailyGrading) {
+
+        static MyPlan of(Plans.Access access) {
+            Plans.Grant grant = access.grant();
+            return new MyPlan(grant == null ? "FREE" : grant.plan(), grant == null ? null : grant.expiresAt(),
+                    access.enforced(), access.full(), access.freeLessonsPerUnit(), access.dailyGrading());
+        }
     }
 
     @GetMapping("/api/me/plan")
     public MyPlan plan(@CurrentUser long userId) {
-        Plans.Access access = plans.access(userId);
-        Plans.Grant grant = access.grant();
-        return new MyPlan(grant == null ? "FREE" : grant.plan(), grant == null ? null : grant.expiresAt(),
-                access.enforced(), access.full(), access.freeLessonsPerUnit(), access.dailyGrading());
+        return MyPlan.of(plans.access(userId));
     }
 }
