@@ -7,7 +7,8 @@ import type { PostHog } from "posthog-js";
  * - 쿠키를 쓰지 않는다. 방문을 잇는 임의의 값은 탭을 닫으면 지워지는 sessionStorage에만 둔다
  * - 회원을 알아볼 값(회원번호, 닉네임)과 학습자가 쓴 답을 보내지 않는다. identify를 부르지 않는다
  * - 화면 녹화, 자동 수집(누른 곳과 입력), 설문, 기능 플래그는 끈다. 화면 이동과 아래 track으로 보낸 것만 간다
- * - 관리자 화면(/admin)에서는 보내지 않는다
+ * - 관리자 화면(/admin)에서는 보내지 않는다. 관리자 화면을 한 번 연 브라우저는 그 뒤로 어느 화면에서도 보내지 않는다:
+ *   운영자의 방문이 깔때기에 섞이지 않게 한다. IP도 회원번호도 보내지 않아서 PostHog에서는 운영자를 가려낼 수 없다
  * - 키(NEXT_PUBLIC_POSTHOG_KEY)가 있는 운영 배포에서만 보낸다. 없으면 라이브러리도 받지 않는다
  */
 
@@ -56,11 +57,31 @@ export function isPrivatePath(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
+const EXCLUDED = "retrievo.analytics.off";
+
+/** 이 브라우저를 통계에서 뺐는가. 저장소를 못 쓰는 브라우저(사생활 보호 모드 등)에서는 빼지 않은 것으로 본다 */
+export function browserExcluded(): boolean {
+  try {
+    return window.localStorage.getItem(EXCLUDED) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** 이 브라우저를 통계에서 뺀다. 관리자 화면이 열릴 때 부른다. 이미 켜진 뒤에도 그때부터 보내지 않는다 */
+export function excludeThisBrowser(): void {
+  try {
+    window.localStorage.setItem(EXCLUDED, "1");
+  } catch {
+    // 저장하지 못하면 이번 화면에서만 /admin 규칙으로 막힌다
+  }
+}
+
 let client: Promise<PostHog | null> | null = null;
 
 /** 라이브러리를 처음 쓸 때 받아 온다. 첫 화면을 그리는 데 끼어들지 않게 한다 */
 function load(): Promise<PostHog | null> {
-  if (typeof window === "undefined" || !analyticsEnabled()) return Promise.resolve(null);
+  if (typeof window === "undefined" || !analyticsEnabled() || browserExcluded()) return Promise.resolve(null);
   client ??= import("posthog-js")
     .then(({ default: posthog }) => {
       posthog.init(KEY, {
@@ -78,7 +99,7 @@ function load(): Promise<PostHog | null> {
         capture_performance: false,
         capture_exceptions: false,
         capture_dead_clicks: false,
-        before_send: (event) => (isPrivatePath(window.location.pathname) ? null : event),
+        before_send: (event) => (isPrivatePath(window.location.pathname) || browserExcluded() ? null : event),
       });
       return posthog;
     })

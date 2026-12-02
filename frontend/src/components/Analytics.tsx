@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { analyticsEnabled, isPrivatePath, startAnalytics, track } from "@/lib/analytics";
+import { analyticsEnabled, browserExcluded, isPrivatePath, startAnalytics, track } from "@/lib/analytics";
 import { apiMode } from "@/lib/api";
 import { serviceDate } from "@/lib/schedule";
 
@@ -14,7 +14,7 @@ const MEMBER_SEEN = "retrievo.analytics.member";
  */
 export function Analytics() {
   useEffect(() => {
-    if (apiMode !== "http" || !analyticsEnabled() || isPrivatePath(window.location.pathname)) return;
+    if (apiMode !== "http" || !analyticsEnabled() || isPrivatePath(window.location.pathname) || browserExcluded()) return;
     const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500));
     idle(() => {
       startAnalytics();

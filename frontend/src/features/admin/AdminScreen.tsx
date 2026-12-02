@@ -13,6 +13,7 @@ import {
   type AdminRate,
 } from "@/lib/api";
 import { compactNumber, formatWon, kstDateTime, monthDay, ratePercent } from "@/lib/admin";
+import { excludeThisBrowser } from "@/lib/analytics";
 import { useCountUp } from "@/lib/useCountUp";
 import { useRemote } from "@/lib/useRemote";
 
@@ -20,6 +21,8 @@ import { useRemote } from "@/lib/useRemote";
 const fetchMetrics = async (): Promise<AdminMetrics | null> => {
   try {
     const m = await api.adminMetrics();
+    // 지표가 열렸으면 운영자의 브라우저다. 이 브라우저의 방문은 방문 통계에서 뺀다
+    excludeThisBrowser();
     // 프런트가 백엔드보다 먼저 배포된 동안에는 날짜별 숫자가 없을 수 있다
     return { ...m, daily: m.daily ?? [] };
   } catch (e) {
