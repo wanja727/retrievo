@@ -29,11 +29,18 @@
 1. **프로젝트 만들기:** [supabase.com](https://supabase.com)에서 New project를 만든다.
    - Region: **Northeast Asia (Seoul)**
    - Database password는 따로 저장해 둔다. 3단계 Secret Manager에 넣는다.
-   - "Enable Data API"를 끈다.
-     - 이 앱은 Supabase API를 쓰지 않고, 백엔드가 DB에 직접 접속한다.
-     - 앱 테이블은 어차피 API에 나가지 않는 `retrievo` 스키마에 만든다.
-     - 그래도 꺼 두면 노출될 길이 아예 없다.
-     - 만들 때 이 옵션이 안 보였으면, 나중에 Project Settings → Data API에서 끈다.
+   - Data API는 켜 두되, 테이블이 없는 빈 스키마 `api` 하나만 노출한다.
+     - 이 앱은 Supabase API를 쓰지 않고, 백엔드가 DB에 직접 접속한다. 앱 테이블은 노출하지 않는 `retrievo` 스키마에 있다.
+     - Data API를 끄면 안 된다. 꺼도 PostgREST는 계속 돌면서, 있지도 않은 스키마 `pg_pgrst_no_exposed_schemas`를 읽으려다 32초마다 실패한다. 로그와 리포트가 에러로 덮여 진짜 DB 에러가 묻힌다 (2026-12-03에 이 상태를 발견해 바꿨다).
+     - SQL 편집기에서 빈 스키마를 만든다.
+
+       ```sql
+       create schema if not exists api;
+       revoke all on schema api from public, anon, authenticated;
+       ```
+
+     - Integrations → Data API → Settings → **Exposed schemas**에서 `api`만 고르고 `public`, `graphql_public`은 뺀다. 저장한 뒤 PostgREST 로그에 `Schema cache loaded 0 Relations`가 나오면 된다.
+     - `public`에는 테이블을 만들지 않는다.
 2. **접속 정보 확인:** 프로젝트 화면 위의 **Connect** → **Session pooler**에서 접속 정보를 본다.
    - Cloud Run은 IPv4로만 나가고, Supabase 직접 연결은 IPv6라서 풀러를 쓴다.
    - host: 예) `aws-0-ap-northeast-2.pooler.supabase.com`
