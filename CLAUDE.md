@@ -6,6 +6,7 @@
 - `frontend/` Next.js. Vercel에 배포한다. 규칙은 `frontend/AGENTS.md`
 - 문제 파일의 형식: `docs/content-format.md`. 배포: `docs/deploy.md`
 - 학습자가 채점 판정을 바로잡은 기록을 꺼내 보는 법: `docs/point-overrides.md`
+- 출시 계획, 이미 정한 것과 그 이유, 남은 일: `docs/roadmap.md`. 요금제, 결제, 플랫폼, 인프라, 학습 기능 방향을 바꾸기 전에 먼저 읽는다. Play 결제 설정은 `docs/play-billing.md`
 - 화면을 만들거나 고칠 때는 `docs/design.md`의 디자인 규칙을 따른다. 디자인 스킬의 권고와 부딪히면 이 문서가 이긴다
 
 ## 올리는 방식
