@@ -67,7 +67,7 @@
 ## 남은 일
 
 ### 사용자가 직접 할 것
-- [ ] GitHub 변수 `RETRIEVO_ADMIN_USER_IDS`에 관리자 id를 넣고 Backend를 다시 배포 (`docs/deploy.md` 운영 메모)
+- [x] GitHub 변수 `RETRIEVO_ADMIN_USER_IDS`에 관리자 id를 넣고 Backend를 다시 배포 (2026-12-02)
 - [ ] 가비아에서 `retrievo.kr` 정기결제(자동 연장) 신청. 등록 확인이 끝나면 할 수 있다. 만기 2027-12-02
 - [ ] Play Console: 개발자 계정, 판매자 정보, 앱(패키지 이름은 바꿀 수 없다), 상품 3개, API 권한, 실시간 알림 (`docs/play-billing.md`)
 - [ ] 결제를 열기 전: Vercel Pro, Supabase Pro 전환
