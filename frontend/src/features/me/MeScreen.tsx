@@ -97,12 +97,13 @@ export function MeScreen() {
           <h2 id="plan-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">
             요금제
           </h2>
-          <div className="card flex min-h-16 items-center gap-3 px-4 py-3">
+          <Link href="/me/plans" className="card flex min-h-16 items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
               <div className="text-[15px] font-medium tracking-[-0.2px]">{planSummary(me.plan).name}</div>
               <div className="mt-0.5 text-[13px] text-soft">{planSummary(me.plan).note}</div>
             </div>
-          </div>
+            <ArrowRightIcon size={16} className="shrink-0 text-faint" />
+          </Link>
         </section>
       )}
 

@@ -62,6 +62,20 @@ retrievo:
     free-lessons-per-unit: 2
     # 무료 요금제의 하루 채점 한도
     free-daily-grading: 3
+  play:
+    # Android 앱(TWA)의 패키지 이름. 비어 있으면 결제를 받지 않는다 (docs/play-billing.md)
+    package-name: ${PLAY_PACKAGE_NAME:}
+    # Play Console에 만든 상품 id. 월 · 연은 구독, 3개월 패스는 일회성 상품이다
+    products:
+      monthly: retrievo_monthly
+      yearly: retrievo_yearly
+      pass-3m: retrievo_pass_3m
+    # 3개월 패스 한 번에 주는 날 수
+    pass-days: 90
+    notifications:
+      # Pub/Sub 푸시 구독의 인증에 정한 대상(audience)과 서비스 계정. 비어 있으면 알림을 모두 거부한다
+      audience: ${PLAY_RTDN_AUDIENCE:}
+      service-account: ${PLAY_RTDN_SERVICE_ACCOUNT:}
   auth:
     # 개발용 임시 로그인: X-Dev-User-Id 헤더로 사용자를 정한다. 로컬과 테스트에서만 켠다
     dev-header: false

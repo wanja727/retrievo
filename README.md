@@ -312,12 +312,15 @@ cd backend && ./gradlew gradeEval
 | `GET /api/me/report` | 기록 화면: 단계별 정답률, 단계 분포, 최근 26주 학습한 날 |
 | `GET /api/me` | 내 프로필 |
 | `GET /api/me/plan` | 내 요금제(무료 · 구독 · 이용권)와 무료 범위, 하루 채점 한도 |
+| `GET /api/play/config` | Play 결제를 받는지, 앱 패키지, 상품 id |
+| `POST /api/me/purchases/play` | Play 결제(또는 복원할 구매)를 확인하고 이용권으로 만든다 |
+| `POST /api/play/notifications` | Google Play 실시간 개발자 알림(Pub/Sub 푸시, OIDC 토큰으로 확인) |
 | `DELETE /api/me` | 계정 삭제 (204). 학습 기록과 모든 로그인 세션까지 지운다 |
 | `POST /api/try/answers` | 로그인 없이 둘러보기. 레슨의 배운 날 문제를 채점만 하고 저장하지 않는다 |
 | `POST /api/logout` | 로그아웃 (204) |
 | `GET /oauth2/authorization/kakao` | 카카오 로그인 시작 |
 
-배포 설정과 운영 메모는 [docs/deploy.md](docs/deploy.md), 문제 파일 형식은 [docs/content-format.md](docs/content-format.md).
+배포 설정과 운영 메모는 [docs/deploy.md](docs/deploy.md), Play 결제 설정은 [docs/play-billing.md](docs/play-billing.md), 문제 파일 형식은 [docs/content-format.md](docs/content-format.md).
 
 </details>
 

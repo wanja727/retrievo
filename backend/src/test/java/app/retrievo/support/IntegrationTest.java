@@ -1,5 +1,6 @@
 package app.retrievo.support;
 
+import app.retrievo.plan.PushAuthenticator;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +34,9 @@ public abstract class IntegrationTest {
     @Autowired
     protected FakeAnswerGrader grader;
 
+    @Autowired
+    protected FakePlayDeveloperApi play;
+
     @BeforeEach
     void resetDatabaseAndClock() {
         jdbc.execute("""
@@ -42,6 +46,7 @@ public abstract class IntegrationTest {
                 """);
         clock.set(START);
         grader.reset();
+        play.reset();
     }
 
     protected long createUser(String nickname) {
@@ -63,6 +68,20 @@ public abstract class IntegrationTest {
         @Primary
         FakeAnswerGrader fakeAnswerGrader() {
             return new FakeAnswerGrader();
+        }
+
+        /** Google Play Developer API 대신 쓴다. 테스트는 Google을 부르지 않는다 */
+        @Bean
+        @Primary
+        FakePlayDeveloperApi fakePlayDeveloperApi() {
+            return new FakePlayDeveloperApi();
+        }
+
+        /** 실시간 알림의 토큰 확인 대신 쓴다. "Bearer pubsub-ok"만 믿는다 */
+        @Bean
+        @Primary
+        PushAuthenticator fakePushAuthenticator() {
+            return header -> "Bearer pubsub-ok".equals(header);
         }
     }
 }

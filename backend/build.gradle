@@ -39,6 +39,8 @@ dependencies {
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml'
     // 핵심 질문의 답을 채점한다 (ADR-027)
     implementation 'com.anthropic:anthropic-java:3.3.0'
+    // Google Play Developer API 인증(ADC)과 Pub/Sub 푸시 토큰 확인. API 호출 자체는 JDK HttpClient로 한다
+    implementation 'com.google.auth:google-auth-library-oauth2-http:1.48.0'
     implementation 'org.flywaydb:flyway-core'
     implementation 'org.flywaydb:flyway-database-postgresql'
     runtimeOnly 'org.postgresql:postgresql'
