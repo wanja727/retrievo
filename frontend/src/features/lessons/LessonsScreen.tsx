@@ -187,7 +187,7 @@ function Summary({ all, graduated, fresh }: { all: LessonProgress[]; graduated: 
             <span key={seg.cls} className={`min-w-2 basis-0 rounded-full ${seg.cls}`} style={{ flexGrow: seg.n }} />
           ))}
       </div>
-      <div className="mt-3 flex gap-4 text-[13px] text-muted">
+      <div className="mt-3 flex gap-4 text-[13px] text-muted lg:flex-wrap lg:gap-y-1 lg:whitespace-nowrap">
         <span className="flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
           장기 기억 {graduated}

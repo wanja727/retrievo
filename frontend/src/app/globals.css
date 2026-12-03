@@ -52,7 +52,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 앱은 모바일 웹이다. 넓은 화면에서는 가운데 폰 폭으로만 보여준다 */
+/* 앱은 모바일 웹이다. 1024px보다 좁은 화면에서는 가운데 폰 폭으로만 보여 준다. 그보다 넓으면 아래의 "넓은 화면"이 틀을 바꾼다 */
 .app-frame {
   width: 100%;
   max-width: 430px;
