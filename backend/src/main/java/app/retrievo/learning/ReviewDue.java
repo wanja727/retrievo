@@ -35,4 +35,27 @@ public class ReviewDue {
                 .params(userId, today).query(Integer.class).single();
         return new Today(done, Math.min(waiting, Math.max(0, CoreQuestionSchedule.DAILY_LIMIT - done)));
     }
+
+    /** lessonTitle: 오늘 복습에서 처음 나올 질문의 레슨 제목. dueDate: 기다리는 복습 가운데 가장 오래된 날 */
+    public record First(String lessonTitle, LocalDate dueDate) {
+    }
+
+    /**
+     * 오늘 복습에서 처음 나올 질문과 가장 오래 밀린 날. 복습 알림의 문구에 쓴다. 기다리는 복습이 없으면 null.
+     * 순서는 오늘의 복습 목록({@link CoreQuestionProgresses})과 같다: 놓친 질문 먼저, 그다음 오래 기다린 순
+     */
+    public First first(long userId, LocalDate today) {
+        String from = """
+                from core_question_progress p join core_question c on c.id = p.core_question_id
+                join lesson l on l.id = c.lesson_id join unit u on u.id = l.unit_id
+                where p.user_id = ? and p.due_date <= ? and c.active
+                """ + ReviewScope.of(plans.access(userId)).filter("c.id");
+        return jdbc.sql("select l.title " + from
+                        + " order by (p.misses > 0) desc, p.due_date, u.sort_order, l.sort_order, l.id, c.sort_order"
+                        + " limit 1")
+                .params(userId, today).query(String.class).optional()
+                .map(title -> new First(title, jdbc.sql("select min(p.due_date) " + from)
+                        .params(userId, today).query(LocalDate.class).single()))
+                .orElse(null);
+    }
 }

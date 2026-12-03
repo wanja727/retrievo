@@ -10,6 +10,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>하루에 한 번만 보낸다. 보내기 전에 last_sent_date를 오늘로 바꾸고, 바꾼 쪽만 보낸다.
  *       그래서 같은 시각에 두 번 불려도 한 번만 가고, 전송에 실패한 날은 다시 보내지 않는다 (두 번 가는 것보다 낫다)</li>
  *   <li>발송은 Cloud Scheduler가 매시 정각에 부른다. 한 번을 놓쳐도 CATCH_UP_HOURS 안에는 다음 호출이 보낸다</li>
- *   <li>알림 내용에는 복습할 질문 수만 넣는다. 닉네임이나 답 같은 개인정보는 넣지 않는다</li>
+ *   <li>알림 내용에는 복습할 질문 수와 레슨 제목만 넣는다. 닉네임, 질문, 답은 넣지 않는다. 문구는 {@link ReminderCopy}</li>
  * </ul>
  */
 @Service
@@ -48,8 +49,8 @@ public class Reminders {
     static final int CATCH_UP_HOURS = 2;
     /** 한 사용자가 알림을 받는 브라우저 수의 상한. 넘으면 오래된 것부터 지운다 */
     static final int MAX_SUBSCRIPTIONS = 10;
-    /** 핵심 질문 하나를 복습하는 데 걸리는 시간으로 잡은 값(초). 알림의 "N분이면 끝나요"에 쓴다 */
-    private static final int SECONDS_PER_QUESTION = 30;
+    /** 알림을 눌렀을 때 여는 화면. 오늘의 복습 */
+    private static final String REVIEW_URL = "/check";
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -208,7 +209,7 @@ public class Reminders {
             if (claimed == 0) {
                 continue;
             }
-            String payload = payload(reviews.due());
+            String payload = payload(userId, today, reviews.due());
             boolean reached = false;
             for (Subscription s : subscriptions(userId)) {
                 switch (sender.send(new PushSender.Target(s.endpoint(), s.p256dh(), s.auth()), payload)) {
@@ -238,7 +239,8 @@ public class Reminders {
         Map<String, String> note = new LinkedHashMap<>();
         note.put("title", "알림이 켜졌어요");
         note.put("body", "복습할 질문이 있는 날 이렇게 알려 드릴게요.");
-        note.put("url", "/me");
+        // 복습 알림과 같은 화면을 연다. 시험이 실제 알림이 어디로 가는지까지 보여 준다
+        note.put("url", REVIEW_URL);
         String payload = write(note);
         int reached = 0;
         for (Subscription s : subscriptions(userId)) {
@@ -264,12 +266,15 @@ public class Reminders {
     }
 
     /** service worker(frontend/public/sw.js)가 읽는 알림 내용. url은 알림을 눌렀을 때 열 화면 */
-    String payload(int due) {
-        int minutes = Math.max(1, (due * SECONDS_PER_QUESTION + 59) / 60);
+    private String payload(long userId, LocalDate today, int due) {
+        ReviewDue.First first = reviewDue.first(userId, today);
+        long overdueDays = ChronoUnit.DAYS.between(first.dueDate(), today);
+        // 사용자 번호와 날짜를 더해 고른다. 같은 사람에게 날마다 다른 문구가 간다
+        ReminderCopy.Note copy = ReminderCopy.of(due, first.lessonTitle(), overdueDays, userId + today.toEpochDay());
         Map<String, String> note = new LinkedHashMap<>();
-        note.put("title", "오늘 꺼낼 질문 " + due + "개");
-        note.put("body", minutes + "분이면 끝나요.");
-        note.put("url", "/check");
+        note.put("title", copy.title());
+        note.put("body", copy.body());
+        note.put("url", REVIEW_URL);
         return write(note);
     }
 

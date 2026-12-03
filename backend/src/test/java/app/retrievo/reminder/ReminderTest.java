@@ -84,8 +84,9 @@ class ReminderTest extends IntegrationTest {
         assertThat(push.sent).hasSize(1);
         assertThat(push.sent.get(0).endpoint()).isEqualTo(PHONE);
         JsonNode note = json.readTree(push.sent.get(0).payload());
-        assertThat(note.get("title").asText()).isEqualTo("오늘 꺼낼 질문 1개");
-        assertThat(note.get("body").asText()).isEqualTo("1분이면 끝나요.");
+        // 문구는 날마다 바뀐다 (ReminderCopyTest). 어느 문구든 질문 수와 처음 나올 레슨의 제목이 들어간다
+        String words = note.get("title").asText() + " " + note.get("body").asText();
+        assertThat(words).contains("1개").contains("복습 시험용 레슨");
         assertThat(note.get("url").asText()).isEqualTo("/check");
         assertThat(push.sent.get(0).payload()).doesNotContain("알림받는사람").doesNotContain("첫째 질문");
 
@@ -268,6 +269,8 @@ class ReminderTest extends IntegrationTest {
                 .andExpect(jsonPath("$.sent").value(1));
         assertThat(push.sent).extracting(FakePushSender.Sent::endpoint).containsExactly(PHONE);
         assertThat(push.sent.get(0).payload()).contains("알림이 켜졌어요").doesNotContain("알림받는사람");
+        // 누르면 복습 알림과 같은 화면이 열린다
+        assertThat(json.readTree(push.sent.get(0).payload()).get("url").asText()).isEqualTo("/check");
         mvc.perform(post("/api/me/reminder/test").with(csrf())).andExpect(status().isUnauthorized());
 
         // 시험 알림을 받은 날에도 복습 알림은 그대로 간다
