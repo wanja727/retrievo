@@ -9,7 +9,7 @@ import type { RetrySummary } from "@/features/solve/RetrySolve";
  * - 한 시간이 지난 것은 버린다. 한참 뒤에 로그인했는데 엉뚱한 레슨으로 끌려가지 않게 한다
  */
 
-const KEY = "retrievo.guest.resume";
+export const RESUME_KEY = "retrievo.guest.resume";
 const MAX_AGE_MS = 60 * 60 * 1000;
 
 /** 낸 답 하나. id는 제출할 때 쓸 clientSubmissionId: 이어받기가 두 번 돌아도 한 번만 기록된다 */
@@ -88,8 +88,8 @@ export function parseDoneParam(raw: string | null): RetrySummary | null {
 function update(change: (prev: GuestResume | null, now: number) => GuestResume): void {
   try {
     const now = Date.now();
-    const next = change(parseResume(window.sessionStorage.getItem(KEY)), now);
-    window.sessionStorage.setItem(KEY, JSON.stringify(next));
+    const next = change(parseResume(window.sessionStorage.getItem(RESUME_KEY)), now);
+    window.sessionStorage.setItem(RESUME_KEY, JSON.stringify(next));
   } catch {
     // 저장하지 못하면 이어받지 못할 뿐이다
   }
@@ -104,7 +104,7 @@ export const guestResume = {
   /** 이어받을 것이 있으면 돌려준다. 지우지는 않는다 */
   peek(): GuestResume | null {
     try {
-      const state = parseResume(window.sessionStorage.getItem(KEY));
+      const state = parseResume(window.sessionStorage.getItem(RESUME_KEY));
       return state && isFresh(state, Date.now()) ? state : null;
     } catch {
       return null;
@@ -112,7 +112,7 @@ export const guestResume = {
   },
   clear(): void {
     try {
-      window.sessionStorage.removeItem(KEY);
+      window.sessionStorage.removeItem(RESUME_KEY);
     } catch {
       // 지우지 못해도 한 시간이 지나면 쓰지 않는다
     }

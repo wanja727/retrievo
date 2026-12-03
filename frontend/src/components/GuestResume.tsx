@@ -18,13 +18,18 @@ export function GuestResume() {
   const router = useRouter();
 
   useEffect(() => {
-    if (pathname !== "/") return;
+    // 첫 화면을 가려 둔 것(layout.tsx의 COVER_RESUME)을 걷는다. 레슨으로 넘어온 뒤나, 넘어갈 일이 없을 때 부른다
+    const uncover = () => {
+      delete document.documentElement.dataset.resuming;
+    };
+    if (pathname !== "/") return uncover();
     const pending = guestResume.peek();
-    if (!pending) return;
+    if (!pending) return uncover();
     let alive = true;
     (async () => {
       const me = await api.session().catch(() => null);
       // 아직 로그인하지 않았으면 그대로 둔다. 로그인하고 돌아왔을 때 쓴다
+      if (!me) uncover();
       if (!me || !alive) return;
       guestResume.clear();
       const done = pending.done;
