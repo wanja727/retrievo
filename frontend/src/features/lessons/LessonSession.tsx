@@ -13,7 +13,7 @@ import { asLessonSection, isDueToday, lessonProgress, nextCheckLabel, type Lesso
 import { reviewsLesson } from "@/lib/plan";
 import { serviceDate } from "@/lib/schedule";
 import { useRemote } from "@/lib/useRemote";
-import { ReminderOffer } from "../reminder/ReminderOffer";
+import { ReminderOfferText, useReminderOffer } from "../reminder/ReminderOffer";
 import { RetrySolve, type RetrySummary } from "../solve/RetrySolve";
 
 type Phase = "intro" | "solve" | "done";
@@ -284,6 +284,12 @@ function LessonDone({
   const progress = load.status === "ready" ? load.data.progress : null;
   const reviewed = load.status === "ready" ? load.data.reviewed : true;
   const learning = progress !== null && progress.state === "managed" && progress.passed === 0;
+  // 복습 일정이 생긴 레슨에서만 알림을 권한다. 처음 들어오자마자 묻지 않는다. 아직 모르면 null
+  const offer = useReminderOffer(
+    load.status === "loading" ? null : progress !== null && reviewed && progress.state === "managed",
+  );
+  // 권하는 동안에는 화면의 주 버튼이 "알림 받기"다. 켜거나 사양하면 원래 버튼으로 돌아간다
+  const offering = offer.stage === "offer" || offer.stage === "busy";
 
   return (
     <main className="app-frame celebrate">
@@ -305,12 +311,27 @@ function LessonDone({
               <>이 레슨은 유료 요금제에서 복습해요. 무료로는 과정마다 앞쪽 레슨을 다시 물어요.</>
             ))}
         </p>
-        {/* 복습 일정이 생긴 레슨에서만 알림을 권한다. 처음 들어오자마자 묻지 않는다 */}
-        {progress && reviewed && progress.state === "managed" && <ReminderOffer tomorrow={learning} />}
+        <ReminderOfferText offer={offer} tomorrow={learning} />
       </div>
       <BottomActions>
-        <PrimaryButton href="/lessons">레슨 목록으로</PrimaryButton>
-        {learning && <TextButton onClick={onAgain}>한 번 더 풀기</TextButton>}
+        {offering ? (
+          <>
+            <PrimaryButton onClick={offer.accept} disabled={offer.stage === "busy"}>
+              {offer.stage === "busy" ? "켜는 중" : "알림 받기"}
+            </PrimaryButton>
+            <TextButton onClick={offer.decline} disabled={offer.stage === "busy"}>
+              괜찮아요
+            </TextButton>
+          </>
+        ) : offer.stage === "loading" ? (
+          // 곧 "알림 받기"로 바뀔 수 있다. 바뀌는 순간에 눌러 엉뚱한 버튼이 눌리지 않게 잠가 둔다
+          <PrimaryButton disabled>레슨 목록으로</PrimaryButton>
+        ) : (
+          <>
+            <PrimaryButton href="/lessons">레슨 목록으로</PrimaryButton>
+            {learning && <TextButton onClick={onAgain}>한 번 더 풀기</TextButton>}
+          </>
+        )}
       </BottomActions>
     </main>
   );
