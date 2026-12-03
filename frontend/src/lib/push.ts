@@ -1,7 +1,7 @@
 import { api, apiMode, type PushSubscriptionKeys } from "@/lib/api";
-import { keyBytes, supportOf, type BrowserFacts } from "./pushSupport";
+import { keyBytes, supportOf, type BrowserFacts, type ReminderTime } from "./pushSupport";
 
-export { hourLabel, REMINDER_HOURS } from "./pushSupport";
+export { REMINDER_TIMES, timeLabel, timeOf, timeValue, type ReminderTime } from "./pushSupport";
 
 /*
  * 복습 알림 (웹 푸시). 브라우저의 알림 권한과 구독을 다룬다. 서버 쪽은 backend의 reminder 패키지.
@@ -96,19 +96,20 @@ async function subscribeDevice(publicKey: string): Promise<PushSubscription> {
  * 알림을 켠다. 버튼을 누른 그 자리에서 불러야 한다: 권한 창은 사용자의 동작 안에서만 뜬다 (Safari).
  * on: 켰다. blocked: 사용자가 막았다(브라우저 설정에서만 풀 수 있다). dismissed: 권한 창을 답하지 않고 닫았다
  */
-export async function turnOnReminder(publicKey: string, hour: number): Promise<"on" | "blocked" | "dismissed"> {
+export async function turnOnReminder(publicKey: string, time: ReminderTime): Promise<"on" | "blocked" | "dismissed"> {
+  const { hour, minute } = time;
   if (mock) {
     const state = mockState();
     if (state === "blocked") return "blocked";
     mockOn = true;
-    await api.saveReminder({ enabled: true, hour });
+    await api.saveReminder({ enabled: true, hour, minute });
     return "on";
   }
   const permission = await Notification.requestPermission();
   if (permission === "denied") return "blocked";
   if (permission !== "granted") return "dismissed";
   await api.addPushSubscription(toKeys(await subscribeDevice(publicKey)));
-  await api.saveReminder({ enabled: true, hour });
+  await api.saveReminder({ enabled: true, hour, minute });
   return "on";
 }
 
@@ -126,9 +127,9 @@ export async function forgetDevice(): Promise<void> {
 }
 
 /** 알림을 끈다. 계정의 알림 설정을 끄므로 다른 기기에서도 오지 않는다 */
-export async function turnOffReminder(hour: number): Promise<void> {
+export async function turnOffReminder({ hour, minute }: ReminderTime): Promise<void> {
   await forgetDevice();
-  await api.saveReminder({ enabled: false, hour });
+  await api.saveReminder({ enabled: false, hour, minute });
 }
 
 /**

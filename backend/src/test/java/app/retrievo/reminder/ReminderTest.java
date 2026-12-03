@@ -141,6 +141,63 @@ class ReminderTest extends IntegrationTest {
     }
 
     @Test
+    void 받는_시각은_30분_단위로_고르고_그_시각의_호출부터_보낸다() throws Exception {
+        learn(userId);
+        saveSetting(userId, true, 20, 15).andExpect(status().isBadRequest());
+        saveSetting(userId, true, 20, 60).andExpect(status().isBadRequest());
+        subscribe(userId, PHONE).andExpect(status().isNoContent());
+        saveSetting(userId, true, 20, 30).andExpect(status().isOk());
+        mvc.perform(get("/api/me/reminder").header("X-Dev-User-Id", userId))
+                .andExpect(jsonPath("$.hour").value(20))
+                .andExpect(jsonPath("$.minute").value(30));
+
+        // 8시 30분으로 고른 사람은 8시 정각의 호출에는 받지 않는다
+        at(1, 20);
+        send();
+        assertThat(push.sent).isEmpty();
+
+        at(1, 20, 30);
+        send();
+        assertThat(push.sent).hasSize(1);
+
+        // 분을 보내지 않는 옛 화면은 정각으로 저장한다
+        saveSetting(userId, true, 9).andExpect(status().isOk());
+        mvc.perform(get("/api/me/reminder").header("X-Dev-User-Id", userId))
+                .andExpect(jsonPath("$.hour").value(9))
+                .andExpect(jsonPath("$.minute").value(0));
+    }
+
+    @Test
+    void 고른_시각이_30분_전에_지났어도_오늘은_보내지_않는다() throws Exception {
+        learn(userId);
+        at(1, 20, 30);
+        subscribe(userId, PHONE).andExpect(status().isNoContent());
+        saveSetting(userId, true, 20, 30).andExpect(status().isOk());
+        send();
+        at(1, 21);
+        send();
+        assertThat(push.sent).isEmpty();
+
+        at(2, 20, 30);
+        send();
+        assertThat(push.sent).hasSize(1);
+    }
+
+    @Test
+    void 아직_오지_않은_30분_뒤를_고르면_오늘_보낸다() throws Exception {
+        learn(userId);
+        at(1, 21);
+        subscribe(userId, PHONE).andExpect(status().isNoContent());
+        saveSetting(userId, true, 21, 30).andExpect(status().isOk());
+        send();
+        assertThat(push.sent).isEmpty();
+
+        at(1, 21, 30);
+        send();
+        assertThat(push.sent).hasSize(1);
+    }
+
+    @Test
     void 고른_시각이_오늘_이미_지났으면_내일부터_보낸다() throws Exception {
         learn(userId);
         at(1, 21);
@@ -214,7 +271,8 @@ class ReminderTest extends IntegrationTest {
         mvc.perform(get("/api/me/reminder").header("X-Dev-User-Id", userId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enabled").value(false))
-                .andExpect(jsonPath("$.hour").value(20));
+                .andExpect(jsonPath("$.hour").value(20))
+                .andExpect(jsonPath("$.minute").value(0));
 
         saveSetting(userId, true, 5).andExpect(status().isBadRequest());
         saveSetting(userId, true, 24).andExpect(status().isBadRequest());
@@ -290,7 +348,11 @@ class ReminderTest extends IntegrationTest {
 
     /** 시작한 날에서 days일 뒤 한국 시간 hour시 정각 (시작 시각이 10시다) */
     private void at(int days, int hour) {
-        clock.set(START.plus(Duration.ofDays(days)).plus(Duration.ofHours(hour - 10)));
+        at(days, hour, 0);
+    }
+
+    private void at(int days, int hour, int minute) {
+        clock.set(START.plus(Duration.ofDays(days)).plus(Duration.ofHours(hour - 10)).plus(Duration.ofMinutes(minute)));
     }
 
     private JsonNode send() throws Exception {
@@ -308,6 +370,12 @@ class ReminderTest extends IntegrationTest {
         return mvc.perform(put("/api/me/reminder").header("X-Dev-User-Id", user).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("enabled", enabled, "hour", hour))));
+    }
+
+    private ResultActions saveSetting(long user, boolean enabled, int hour, int minute) throws Exception {
+        return mvc.perform(put("/api/me/reminder").header("X-Dev-User-Id", user).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("enabled", enabled, "hour", hour, "minute", minute))));
     }
 
     private ResultActions subscribe(long user, String endpoint) throws Exception {

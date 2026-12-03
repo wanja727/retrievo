@@ -435,7 +435,7 @@ function recordLessonAnswer(q: MockQuestion, correct: boolean) {
 }
 
 /** 복습 알림 설정. 처음에는 꺼져 있고 저녁 8시가 기본이다 (서버의 Reminders.DEFAULT_HOUR) */
-let reminderSetting = { enabled: false, hour: 20 };
+let reminderSetting = { enabled: false, hour: 20, minute: 0 };
 
 export const mockApi: RetrievoApi = {
   todayReviews: () => {

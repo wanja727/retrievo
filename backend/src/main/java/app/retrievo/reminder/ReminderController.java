@@ -44,13 +44,18 @@ public class ReminderController {
         return reminders.setting(userId);
     }
 
+    /** minute이 없으면 0, 곧 정각이다. 30분 단위를 모르는 옛 화면이 그렇게 보낸다 */
     public record SettingRequest(boolean enabled,
-            @Min(Reminders.FIRST_HOUR) @Max(Reminders.LAST_HOUR) int hour) {
+            @Min(Reminders.FIRST_HOUR) @Max(Reminders.LAST_HOUR) int hour, int minute) {
     }
 
     @PutMapping("/api/me/reminder")
     public Reminders.Setting save(@CurrentUser long userId, @Valid @RequestBody SettingRequest request) {
-        return reminders.save(userId, request.enabled(), request.hour());
+        try {
+            return reminders.save(userId, request.enabled(), request.hour(), request.minute());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     /** 브라우저의 PushSubscription에서 꺼낸 값. p256dh와 auth는 base64url */
@@ -95,7 +100,7 @@ public class ReminderController {
     }
 
     /**
-     * Cloud Scheduler가 매시 정각에 부른다. 받을 시각이 된 사용자에게 알림을 보낸다.
+     * Cloud Scheduler가 30분마다 부른다. 받을 시각이 된 사용자에게 알림을 보낸다.
      * 로그인 없이 열려 있어서 OIDC 토큰으로 부른 쪽을 확인한다. 같은 날 다시 불려도 두 번 보내지 않는다
      */
     @PostMapping("/api/reminders/send")

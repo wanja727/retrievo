@@ -386,10 +386,11 @@ export interface PushConfig {
   publicKey: string;
 }
 
-/** enabled: 알림을 받는지. hour: 받을 시각(한국 시간, 6~23시) */
+/** enabled: 알림을 받는지. hour, minute: 받을 시각(한국 시간, 6시부터 23시 30분까지 30분 단위) */
 export interface ReminderSetting {
   enabled: boolean;
   hour: number;
+  minute: number;
 }
 
 /** 브라우저의 PushSubscription에서 꺼낸 값. p256dh와 auth는 base64url */

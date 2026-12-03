@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hourLabel, isIos, keyBytes, REMINDER_HOURS, supportOf, type BrowserFacts } from "./pushSupport";
+import { isIos, keyBytes, REMINDER_TIMES, supportOf, timeLabel, timeOf, timeValue, type BrowserFacts } from "./pushSupport";
 
 const ANDROID_CHROME =
   "Mozilla/5.0 (Linux; Android 14; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
@@ -49,17 +49,26 @@ describe("isIos", () => {
   });
 });
 
-describe("hourLabel", () => {
-  it("오전, 낮, 오후로 적는다", () => {
-    expect(hourLabel(6)).toBe("오전 6시");
-    expect(hourLabel(12)).toBe("낮 12시");
-    expect(hourLabel(20)).toBe("오후 8시");
-    expect(hourLabel(23)).toBe("오후 11시");
+describe("timeLabel", () => {
+  it("오전, 낮, 오후로 적고 정각이면 분을 적지 않는다", () => {
+    expect(timeLabel({ hour: 6, minute: 0 })).toBe("오전 6시");
+    expect(timeLabel({ hour: 12, minute: 0 })).toBe("낮 12시");
+    expect(timeLabel({ hour: 12, minute: 30 })).toBe("낮 12시 30분");
+    expect(timeLabel({ hour: 20, minute: 0 })).toBe("오후 8시");
+    expect(timeLabel({ hour: 20, minute: 30 })).toBe("오후 8시 30분");
+    expect(timeLabel({ hour: 23, minute: 30 })).toBe("오후 11시 30분");
   });
 
-  it("고를 수 있는 시각은 6시부터 23시까지다", () => {
-    expect(REMINDER_HOURS[0]).toBe(6);
-    expect(REMINDER_HOURS.at(-1)).toBe(23);
+  it("고를 수 있는 시각은 오전 6시부터 오후 11시 30분까지 30분 단위다", () => {
+    expect(REMINDER_TIMES).toHaveLength(36);
+    expect(REMINDER_TIMES[0]).toEqual({ hour: 6, minute: 0 });
+    expect(REMINDER_TIMES[1]).toEqual({ hour: 6, minute: 30 });
+    expect(REMINDER_TIMES.at(-1)).toEqual({ hour: 23, minute: 30 });
+  });
+
+  it("select의 값과 시각을 서로 바꾼다", () => {
+    expect(timeValue({ hour: 20, minute: 30 })).toBe(1230);
+    expect(timeOf(1230)).toEqual({ hour: 20, minute: 30 });
   });
 });
 
