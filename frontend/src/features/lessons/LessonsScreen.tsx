@@ -18,6 +18,7 @@ import {
 import { reviewsLesson } from "@/lib/plan";
 import { serviceDate } from "@/lib/schedule";
 import { useClientValue, useRemote } from "@/lib/useRemote";
+import { CardsEntry } from "../cards/CardsEntry";
 import { FirstRunSheet } from "../today/FirstRunSheet";
 
 const fetchLessons = async () => {
@@ -83,6 +84,7 @@ export function LessonsScreen() {
           ) : (
             <Summary all={all} graduated={graduated.length} fresh={fresh.length} />
           )}
+          {all.some((p) => p.best >= 1) && <CardsEntry className="mt-2" />}
         </div>
         <div className="contents lg:block lg:[&>section:first-child]:mt-1">
           {managed.length > 0 && (

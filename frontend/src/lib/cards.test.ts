@@ -1,0 +1,144 @@
+import { describe, expect, it } from "vitest";
+import type { QuestionCard } from "./api/types";
+import {
+  back,
+  buildDeck,
+  flip,
+  hazyCards,
+  inUnit,
+  isFinished,
+  mark,
+  sizeChoices,
+  splitPoint,
+  startRun,
+  unitsOf,
+} from "./cards";
+
+function card(id: number, unit: string, weak = false): QuestionCard {
+  return {
+    coreQuestionId: id,
+    lessonKey: `lesson-${id}`,
+    lessonTitle: `레슨 ${id}`,
+    unit,
+    anchor: "q1",
+    text: `질문 ${id}`,
+    points: ["포인트"],
+    modelAnswer: "모범 답",
+    weak,
+  };
+}
+
+/** 늘 같은 순서를 내는 난수 */
+function seeded(seed = 1): () => number {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+}
+
+const cards = [
+  card(1, "JPA"),
+  card(2, "JPA", true),
+  card(3, "Spring"),
+  card(4, "DB", true),
+  card(5, "DB"),
+  card(6, "DB"),
+];
+
+describe("카드 고르기", () => {
+  it("과정을 서버가 준 순서대로 세어 준다", () => {
+    expect(unitsOf(cards)).toEqual([
+      { unit: "JPA", count: 2 },
+      { unit: "Spring", count: 1 },
+      { unit: "DB", count: 3 },
+    ]);
+  });
+
+  it("과정을 고르면 그 과정의 카드만 남는다", () => {
+    expect(inUnit(cards, "DB").map((c) => c.coreQuestionId)).toEqual([4, 5, 6]);
+    expect(inUnit(cards, null)).toHaveLength(6);
+  });
+
+  it("카드 수보다 적은 장수만 고를 수 있다", () => {
+    expect(sizeChoices(6)).toEqual([]);
+    expect(sizeChoices(10)).toEqual([]);
+    expect(sizeChoices(11)).toEqual([10]);
+    expect(sizeChoices(40)).toEqual([10, 30]);
+  });
+
+  it("전부를 고르면 모든 카드가 한 번씩 들어간다", () => {
+    const deck = buildDeck(cards, null, null, seeded());
+    expect(deck.map((c) => c.coreQuestionId).sort()).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("장수를 줄이면 복습에서 놓친 적이 있는 질문이 먼저 들어간다", () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const deck = buildDeck(cards, null, 3, seeded(seed));
+      expect(deck).toHaveLength(3);
+      expect(deck.filter((c) => c.weak).map((c) => c.coreQuestionId).sort()).toEqual([2, 4]);
+    }
+  });
+
+  it("과정을 고르면 그 안에서만 고른다", () => {
+    const deck = buildDeck(cards, "DB", 2, seeded());
+    expect(deck).toHaveLength(2);
+    expect(deck.every((c) => c.unit === "DB")).toBe(true);
+    expect(deck.some((c) => c.coreQuestionId === 4)).toBe(true);
+  });
+
+  it("낼 순서를 섞는다", () => {
+    const many = Array.from({ length: 20 }, (_, i) => card(i + 1, "JPA"));
+    const order = buildDeck(many, null, null, seeded()).map((c) => c.coreQuestionId);
+    expect(order).not.toEqual(many.map((c) => c.coreQuestionId));
+  });
+});
+
+describe("카드 넘기기", () => {
+  it("뒷면을 보기 전에는 표시할 수 없다", () => {
+    const run = startRun();
+    expect(mark(run, "known")).toBe(run);
+  });
+
+  it("뒤집고 표시하면 다음 카드의 앞면으로 간다", () => {
+    const run = mark(flip(startRun()), "hazy");
+    expect(run).toEqual({ index: 1, flipped: false, marks: ["hazy"] });
+  });
+
+  it("끝까지 넘기면 끝나고, 가물가물한 카드만 골라낸다", () => {
+    const deck = cards.slice(0, 3);
+    let run = startRun();
+    for (const value of ["known", "hazy", "known"] as const) {
+      expect(isFinished(run, deck.length)).toBe(false);
+      run = mark(flip(run), value);
+    }
+    expect(isFinished(run, deck.length)).toBe(true);
+    expect(hazyCards(deck, run).map((c) => c.coreQuestionId)).toEqual([2]);
+  });
+
+  it("앞 카드로 돌아가면 그 카드의 표시를 지우고 뒷면부터 다시 본다", () => {
+    const run = mark(flip(mark(flip(startRun()), "hazy")), "known");
+    const again = back(run);
+    expect(again).toEqual({ index: 1, flipped: true, marks: ["hazy"] });
+    expect(mark(again, "hazy").marks).toEqual(["hazy", "hazy"]);
+  });
+
+  it("첫 카드에서는 돌아갈 곳이 없다", () => {
+    const run = flip(startRun());
+    expect(back(run)).toBe(run);
+  });
+});
+
+describe("포인트 나누기", () => {
+  it("문장 끝의 괄호를 덧붙임으로 뗀다", () => {
+    expect(splitPoint("연관 데이터를 한 번에 가져와요 (fetch join을 말하면 돼요)")).toEqual({
+      main: "연관 데이터를 한 번에 가져와요",
+      aside: "fetch join을 말하면 돼요",
+    });
+  });
+
+  it("문장 가운데의 괄호는 떼지 않는다", () => {
+    const point = "값이 달라지는 것(반복 불가능 읽기)을 막아요";
+    expect(splitPoint(point)).toEqual({ main: point, aside: null });
+  });
+});

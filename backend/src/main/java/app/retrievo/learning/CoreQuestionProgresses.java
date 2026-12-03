@@ -352,6 +352,37 @@ class CoreQuestionProgresses {
                 .list();
     }
 
+    /**
+     * 카드로 넘겨 볼 질문 하나. unit은 과정 이름.
+     * weak: since부터 지금까지의 복습에서 한 번이라도 놓친 질문이다. 카드 복습은 이런 질문을 먼저 낸다
+     */
+    record Card(Core core, String unit, boolean weak) {
+    }
+
+    /**
+     * 카드 복습에 낼 질문: 배웠고(졸업한 것도 포함), 포인트와 모범 답이 있고, 요금제 범위 안인 것.
+     * 레슨 순서와 질문 순서로 준다. 무엇을 몇 장 낼지는 화면이 고른다
+     */
+    List<Card> cards(long userId, LocalDate since, ReviewScope scope) {
+        return jdbc.sql(CORE_SELECT + """
+                               , u.title as unit,
+                               exists (select 1 from review_check r
+                                       where r.user_id = p.user_id and r.core_question_id = c.id
+                                         and not r.passed and r.service_date >= ?) as weak
+                        from core_question_progress p
+                        join core_question c on c.id = p.core_question_id
+                        join lesson l on l.id = c.lesson_id
+                        join unit u on u.id = l.unit_id
+                        where p.user_id = ? and c.active and c.points is not null
+                        """ + scope.filter("c.id") + """
+
+                        order by u.sort_order, l.sort_order, l.id, c.sort_order
+                        """)
+                .params(since, userId)
+                .query((rs, n) -> new Card(toCore(rs), rs.getString("unit"), rs.getBoolean("weak")))
+                .list();
+    }
+
     /** 쓰이고 있는 핵심 질문 하나 */
     Optional<Core> find(long coreQuestionId) {
         return jdbc.sql(CORE_SELECT + """

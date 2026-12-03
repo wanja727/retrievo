@@ -82,3 +82,13 @@ export function SearchIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** 카드 복습: 겹쳐 놓은 카드 두 장 */
+export function CardsIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4" y="8" width="13" height="12" rx="2.5" />
+      <path d="M8 4.5h9.5A2.5 2.5 0 0 1 20 7v9" />
+    </svg>
+  );
+}

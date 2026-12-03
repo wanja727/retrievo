@@ -427,6 +427,52 @@ class ReviewLoopTest extends IntegrationTest {
         assertThat(lesson().get("dueDate").asText()).isEqualTo(DAY0.plusDays(7).toString());
     }
 
+    @Test
+    void 카드_복습은_배운_질문_가운데_포인트가_있는_것을_답과_함께_주고_일정을_바꾸지_않는다() throws Exception {
+        assertThat(getJson("/api/me/cards")).isEmpty();
+
+        answerProblem("a1", "1", "LESSON");
+        answerProblem("b1", "1", "LESSON");
+        answerProblem("c1", "1", "LESSON");
+
+        // q3은 포인트가 없어서 카드로 내지 않는다
+        JsonNode cards = getJson("/api/me/cards");
+        assertThat(cards).hasSize(2);
+        JsonNode first = cards.get(0);
+        assertThat(first.get("anchor").asText()).isEqualTo("q1");
+        assertThat(first.get("lessonKey").asText()).isEqualTo("review");
+        assertThat(first.get("unit").asText()).isEqualTo("시험");
+        assertThat(first.get("text").asText()).isEqualTo("첫째 질문은 무엇인가요?");
+        assertThat(first.get("points")).hasSize(2);
+        assertThat(first.get("modelAnswer").asText()).isEqualTo("첫째 질문의 모범 답이에요.");
+        assertThat(first.get("weak").asBoolean()).isFalse();
+        assertThat(cards.get(1).get("anchor").asText()).isEqualTo("q2");
+
+        // 복습에서 놓친 질문은 약한 카드로 표시한다. 그 뒤에 통과해도 30일 동안은 남는다
+        nextDays(1);
+        body(explain("q1", "포인트1만 말했어요"));
+        nextDays(1);
+        body(explain("q1", "포인트1을 말하고 포인트2도 말했어요"));
+        cards = getJson("/api/me/cards");
+        assertThat(cards.get(0).get("weak").asBoolean()).isTrue();
+        assertThat(cards.get(1).get("weak").asBoolean()).isFalse();
+
+        // 카드를 받아 가는 것만으로는 일정도 기록도 바뀌지 않는다
+        Map<String, Object> before = progress("q1");
+        int checks = count("review_check");
+        getJson("/api/me/cards");
+        assertThat(progress("q1")).isEqualTo(before);
+        assertThat(count("review_check")).isEqualTo(checks);
+
+        nextDays(ReviewController.CARD_WEAK_DAYS + 1);
+        assertThat(getJson("/api/me/cards").get(0).get("weak").asBoolean()).isFalse();
+    }
+
+    @Test
+    void 카드_복습은_로그인해야_받는다() throws Exception {
+        mvc.perform(get("/api/me/cards")).andExpect(status().isUnauthorized());
+    }
+
     private JsonNode lesson() throws Exception {
         return getJson("/api/me/concepts").get(0);
     }

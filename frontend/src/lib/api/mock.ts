@@ -2,6 +2,7 @@ import { isCorrect } from "../grading";
 import { weekDates } from "../memory";
 import { serviceDate } from "../schedule";
 import { mockAdminMetrics, mockAdminOverrides } from "./mockAdmin";
+import { mockCards } from "./mockCards";
 import {
   ApiError,
   type ConceptStatus,
@@ -502,6 +503,9 @@ export const mockApi: RetrievoApi = {
   acceptPoint: (answerId, pointIndex) => overridePoint(answerId, pointIndex, true),
 
   withdrawPoint: (answerId, pointIndex) => overridePoint(answerId, pointIndex, false),
+
+  // 주소에 ?empty를 붙이면 아직 배운 질문이 없는 화면을 본다
+  cards: () => delay(new URLSearchParams(window.location.search).has("empty") ? [] : mockCards),
 
   lessons: () => delay(lessons),
 

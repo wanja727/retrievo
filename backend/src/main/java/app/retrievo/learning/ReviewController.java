@@ -109,6 +109,32 @@ public class ReviewController {
         return explanations.answerKey(userId, coreQuestionId);
     }
 
+    /**
+     * 카드 복습의 카드 한 장. 앞면은 질문(text), 뒷면은 포인트와 모범 답이다.
+     * unit: 과정 이름. 화면이 과정별로 고를 때 쓴다. weak: 최근 30일의 복습에서 놓친 적이 있는 질문
+     */
+    public record Card(long coreQuestionId, String lessonKey, String lessonTitle, String unit, String anchor,
+            String text, List<String> points, String modelAnswer, boolean weak) {
+    }
+
+    /** 카드 복습에서 "놓친 적이 있다"고 보는 기간(일) */
+    static final int CARD_WEAK_DAYS = 30;
+
+    /**
+     * 카드 복습에 낼 질문 전부: 배운 질문 가운데 포인트와 모범 답이 있는 것. 졸업한 질문도 낸다.
+     * 이미 배운 질문이라 답을 함께 준다 (스스로 체크할 때의 answer-key와 같은 범위). 화면은 질문을 먼저 보이고 누르면 뒤집는다.
+     * 카드 복습의 결과는 받지 않는다: 스스로 매긴 표시는 채점보다 후해서 복습 일정에 반영하지 않는다
+     */
+    @GetMapping("/api/me/cards")
+    public List<Card> cards(@CurrentUser long userId) {
+        LocalDate since = ServiceDates.today(clock).minusDays(CARD_WEAK_DAYS);
+        return progresses.cards(userId, since, ReviewScope.of(plans.access(userId))).stream()
+                .map(card -> new Card(card.core().id(), card.core().lessonKey(), card.core().lessonTitle(),
+                        card.unit(), card.core().key(), card.core().text(), card.core().points(),
+                        card.core().answer(), card.weak()))
+                .toList();
+    }
+
     /** 확인할 방법이 없는 질문(포인트도 문제도 없다)은 건너뛴다 */
     private Optional<ReviewItem> toItem(long userId, Due due) {
         Optional<ReviewProblem> problem = lessons.problemForCoreQuestion(userId, due.core().id());

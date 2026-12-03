@@ -4,6 +4,7 @@
  * - ConceptStatus: learning/DelayedCheckController
  * - ReviewItem, TodayReviews: learning/ReviewController. 핵심 질문 단위의 복습 (ADR-027)
  * - ExplanationRequest, ExplanationResult, AnswerKey: learning/ExplanationService
+ * - QuestionCard: learning/ReviewController.Card. 카드 복습 (lib/cards.ts)
  * - LessonSummary, LessonDetail: content/LessonQueryService
  * - Report: learning/ReportController.Report
  * - Home: learning/HomeController.Home. 오늘 화면의 값이다. 계산은 lib/home.ts, 성장 값의 뜻은 lib/memory.ts (ADR-025)
@@ -108,6 +109,25 @@ export interface ExplanationResult {
 export interface AnswerKey {
   points: string[];
   modelAnswer: string;
+}
+
+/**
+ * 카드 복습의 카드 한 장: 배운 핵심 질문과 그 답. 앞면은 text, 뒷면은 points와 modelAnswer다.
+ * 화면은 질문을 먼저 보이고, 눌러야 뒷면을 보인다
+ */
+export interface QuestionCard {
+  coreQuestionId: number;
+  lessonKey: string;
+  lessonTitle: string;
+  /** 과정 이름. 과정별로 골라 볼 때 쓴다 */
+  unit: string;
+  /** 레슨 페이지에서 이 질문의 구간 id */
+  anchor: string;
+  text: string;
+  points: string[];
+  modelAnswer: string;
+  /** 최근 30일의 복습에서 놓친 적이 있는 질문. 카드 복습은 이런 질문을 먼저 낸다 */
+  weak: boolean;
 }
 
 /** 풀어 본 개념의 진행 상태 */
@@ -317,6 +337,8 @@ export interface RetrievoApi {
   withdrawPoint(answerId: number, pointIndex: number): Promise<ExplanationResult>;
   /** 스스로 체크할 때 보는 포인트와 모범 답 */
   answerKey(coreQuestionId: number): Promise<AnswerKey>;
+  /** 카드 복습에 낼 카드 전부: 배운 질문 가운데 포인트와 모범 답이 있는 것. 결과는 서버에 보내지 않는다 */
+  cards(): Promise<QuestionCard[]>;
   lessons(): Promise<LessonSummary[]>;
   lesson(lessonId: number): Promise<LessonDetail>;
   /** 레슨의 판정 문제. 정답과 해설은 담지 않는다 */
