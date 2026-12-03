@@ -30,7 +30,11 @@ export type AnalyticsEvent =
   /** 로그인한 사람이 레슨 문제를 풀기 시작했다 */
   | "lesson_quiz_started"
   /** 로그인한 사람이 레슨 문제를 모두 맞혀 끝냈다 */
-  | "lesson_completed";
+  | "lesson_completed"
+  /** 로그인하지 않은 사람에게 가입을 권하는 띠를 보였다. place: second_lesson(두 번째 레슨부터 뜨는 띠) */
+  | "nudge_shown"
+  /** 그 띠나 풀이 완료 화면에서 로그인으로 가는 버튼을 눌렀다. place: second_lesson, try_done */
+  | "nudge_clicked";
 
 type Props = Record<string, string | number | boolean>;
 

@@ -9,10 +9,11 @@ import { SessionTopBar } from "@/components/ui/SessionTopBar";
 import { newReadDepths, track } from "@/lib/analytics";
 import { api, type LessonSummary, type QuestionView } from "@/lib/api";
 import type { SectionMark } from "@/lib/lessonData";
+import { dismissGuestNudge, guestLessonCount, recordGuestLesson, shouldNudge } from "@/lib/guestLessons";
 import { asLessonSection, isDueToday, lessonProgress, nextCheckLabel, type LessonProgress } from "@/lib/lessonProgress";
 import { reviewsLesson } from "@/lib/plan";
 import { serviceDate } from "@/lib/schedule";
-import { useRemote } from "@/lib/useRemote";
+import { useClientValue, useRemote } from "@/lib/useRemote";
 import { ReminderOfferText, useReminderOffer } from "../reminder/ReminderOffer";
 import { RetrySolve, type RetrySummary } from "../solve/RetrySolve";
 
@@ -76,6 +77,17 @@ export function LessonScreen({
   const ready = load.status === "ready" ? load.data : null;
   const member = ready?.member ?? false;
   const phase = phaseState;
+  // 로그인하지 않은 사람이 두 번째 레슨을 열면 가입을 권하는 띠를 보인다. 본문은 가리지 않는다
+  const [nudgeClosed, setNudgeClosed] = useState(false);
+  const guest = ready !== null && !ready.member;
+  const seenCount = useClientValue(() => guestLessonCount(slug), 0);
+  const nudge = guest && !nudgeClosed && shouldNudge(seenCount);
+  useEffect(() => {
+    if (guest) recordGuestLesson(slug);
+  }, [guest, slug]);
+  useEffect(() => {
+    if (nudge) track("nudge_shown", { place: "second_lesson", lessons: seenCount });
+  }, [nudge, seenCount]);
 
   // ?at=q3: 본문의 그 구역에서 시작한다. 주소는 서버가 그린 정적 페이지라 브라우저에서 읽는다
   useEffect(() => {
@@ -170,7 +182,7 @@ export function LessonScreen({
   const count = ready?.questions.length ?? 0;
   return (
     <LessonContext.Provider value={{ load, start }}>
-      <main className={`relative min-h-dvh w-full bg-white ${member ? "pb-20" : ""}`}>
+      <main className={`relative min-h-dvh w-full bg-white ${member ? "pb-20" : nudge ? "pb-24" : ""}`}>
         <div className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[3px]" aria-hidden="true">
           <span ref={progressRef} className="block h-full w-0 rounded-r-[3px] bg-accent" />
         </div>
@@ -204,6 +216,14 @@ export function LessonScreen({
             </div>
           </div>
         )}
+        {nudge && !member && (
+          <GuestNudge
+            onClose={() => {
+              dismissGuestNudge();
+              setNudgeClosed(true);
+            }}
+          />
+        )}
       </main>
     </LessonContext.Provider>
   );
@@ -228,6 +248,41 @@ function LessonHeader({ member }: { member: boolean }) {
         </Link>
       )}
     </div>
+  );
+}
+
+/**
+ * 로그인하지 않은 사람이 두 번째 레슨부터 보는 띠. 화면 아래에 떠 있고 본문을 가리지 않는다.
+ * 닫으면 다시 뜨지 않는다 (lib/guestLessons.ts). 로그인한 사람의 하단 바와 같은 자리다
+ */
+function GuestNudge({ onClose }: { onClose: () => void }) {
+  return (
+    <aside
+      aria-label="로그인 안내"
+      className="bottom-bar fixed inset-x-0 bottom-0 z-10 px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]"
+    >
+      <div className="mx-auto flex w-full max-w-[560px] items-center gap-2">
+        <p className="min-w-0 flex-1 text-[13.5px] leading-snug text-sub">
+          읽은 레슨, 며칠 뒤에도 기억날까요?{" "}
+          <span className="text-muted">로그인하면 다시 물어봐 드려요.</span>
+        </p>
+        <Link
+          href="/login"
+          onClick={() => track("nudge_clicked", { place: "second_lesson" })}
+          className="btn-primary flex h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold text-white"
+        >
+          로그인
+        </Link>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="안내 닫기"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full text-soft"
+        >
+          <CloseIcon />
+        </button>
+      </div>
+    </aside>
   );
 }
 
@@ -362,15 +417,26 @@ function TryDone({ summary, onBack }: { summary: RetrySummary; onBack: () => voi
       <div className="fade-up px-6 pt-24">
         <Score correct={correct} total={total} />
         <p className="mt-6 text-[17px] leading-relaxed font-semibold text-ink">
-          로그인하면 1일, 3일, 7일, 18일 뒤에 다시 물어요.
+          방금 푼 {total}문제, 내일 다시 물어봐 드릴까요?
         </p>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
-          방금 꺼낸 답도 하루가 지나면 많이 잊혀요. 며칠 간격으로 다시 꺼내야 오래 남아요.
+          지금 맞힌 답도 하루가 지나면 많이 잊혀요. 로그인하면 이 질문들을 1일, 3일, 7일, 18일 뒤에 다시 물어서 면접
+          날까지 남게 해요.
         </p>
-        <p className="mt-2 text-[13px] leading-relaxed text-soft">로그인하지 않고 푼 기록은 저장되지 않아요.</p>
+        <p className="mt-2 text-[13px] leading-relaxed text-soft">
+          카카오로 바로 시작해요. 닉네임만 받아요. 방금 푼 기록은 저장되지 않아서, 로그인한 뒤 이 레슨을 한 번 더 풀면
+          복습이 시작돼요.
+        </p>
       </div>
       <BottomActions>
-        <PrimaryButton href="/login">로그인하고 시작하기</PrimaryButton>
+        {/* PrimaryButton의 링크 꼴은 누름을 알릴 수 없어서, 같은 모양의 링크를 직접 둔다 */}
+        <Link
+          href="/login"
+          onClick={() => track("nudge_clicked", { place: "try_done" })}
+          className="btn-primary flex h-14 w-full items-center justify-center gap-2 rounded-full text-[17px] font-semibold text-white transition-[background-color,scale] duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
+        >
+          로그인하고 복습 받기
+        </Link>
         <TextButton onClick={onBack}>레슨으로 돌아가기</TextButton>
       </BottomActions>
     </main>
