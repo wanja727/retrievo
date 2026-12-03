@@ -1,12 +1,14 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
 import { CheckIcon, CloseIcon } from "@/components/ui/icons";
+import { KeyHint } from "@/components/ui/KeyHint";
 import { RecordUp } from "@/components/ui/Record";
 import { MicButton, SpokenInput, useSpokenDraft } from "@/components/ui/SpokenInput";
 import { api, ApiError, type AnswerKey, type ExplanationResult, type ReviewItem } from "@/lib/api";
 import { nextReviewLine, serviceDate } from "@/lib/schedule";
+import { digitOf, KEYBOARD_MEDIA, keyTarget, plainKey, useKeydown, useShortcuts } from "@/lib/shortcuts";
 import { pointVerdicts, verdictHeadline } from "@/lib/verdict";
 import { LessonPeek } from "./LessonPeek";
 
@@ -62,6 +64,21 @@ export function ExplainFlow({
    * 글로 낸 답과 스스로 체크한 답은 서로 다른 제출이다
    */
   const ids = useRef<{ answer?: string; self?: string }>({});
+  const shortcuts = useShortcuts();
+
+  // 키보드를 쓰는 넓은 화면에서는 바로 적을 수 있게 답 칸에 커서를 둔다. 폰에서는 자판이 질문을 가리므로 두지 않는다
+  useEffect(() => {
+    if (window.matchMedia(KEYBOARD_MEDIA).matches) document.getElementById("explain-answer")?.focus();
+  }, []);
+
+  // 스스로 체크할 때 숫자 키로 포인트를 체크한다. 답 확인과 다음은 BottomActions가 Enter로 맡는다
+  useKeydown((e) => {
+    if (!shortcuts.on || step !== "self" || busy || !plainKey(e) || keyTarget(e.target) === "typing") return;
+    const n = digitOf(e.code);
+    if (n === null || n > checks.length) return;
+    e.preventDefault();
+    setChecks((cs) => cs.map((c, j) => (j === n - 1 ? !c : c)));
+  });
 
   const setStep = (s: Step) => {
     setStepState(s);
@@ -177,6 +194,7 @@ export function ExplainFlow({
             </>
           )}
           {nextHint && <p className="pt-1 text-center text-[13px] text-soft">{nextHint}</p>}
+          {result.passed && <KeyHint>Enter로 넘어가요.</KeyHint>}
         </BottomActions>
         {peek}
       </main>
@@ -240,6 +258,9 @@ export function ExplainFlow({
           <PrimaryButton onClick={submitSelfCheck} disabled={busy}>
             {busy ? "기록하는 중" : "체크 마치기"}
           </PrimaryButton>
+          <KeyHint letters off="Enter로 마쳐요.">
+            숫자 키로 체크하고 Enter로 마쳐요.
+          </KeyHint>
         </BottomActions>
       </main>
     );
@@ -278,6 +299,7 @@ export function ExplainFlow({
         <TextButton onClick={() => openSelfCheck(null)} disabled={busy}>
           머릿속으로 답했어요
         </TextButton>
+        <KeyHint>Ctrl+Enter로 답을 확인해요. 맥에서는 ⌘+Enter예요.</KeyHint>
       </BottomActions>
     </main>
   );

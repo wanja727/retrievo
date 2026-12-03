@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BottomNav } from "@/components/ui/BottomNav";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TermCard, TermPlace } from "@/lib/lessonData";
 import { appLessonHref, asLessonSection } from "@/lib/lessonProgress";
@@ -46,7 +47,8 @@ export function TermsScreen({ units, cards }: { units: string; cards: TermCard[]
   }
 
   return (
-    <main className="app-frame">
+    <main className="app-frame app-wide">
+      <BottomNav active="레슨" wideOnly />
       <header className="flex h-14 items-center px-3">
         <Link href="/lessons" aria-label="뒤로" className="flex size-11 items-center justify-center">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -64,7 +66,7 @@ export function TermsScreen({ units, cards }: { units: string; cards: TermCard[]
 
         {/* 찾는 칸은 목록을 내려도 위에 붙어 있다. 흰 면이라 아래 카드가 비치지 않는다 */}
         <div role="search" className="sticky top-0 z-10 -mx-5 mt-4 bg-white px-5 pt-3 pb-1">
-          <label className="tile flex h-12 items-center gap-2.5 rounded-full px-4 focus-within:border-accent">
+          <label className="field tile flex h-12 items-center gap-2.5 rounded-full px-4 focus-within:border-accent">
             <span className="sr-only">용어 찾기</span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" className="shrink-0 text-muted">
               <circle cx="11" cy="11" r="7" />
@@ -87,7 +89,7 @@ export function TermsScreen({ units, cards }: { units: string; cards: TermCard[]
         </div>
 
         {shown.length > 0 ? (
-          <ol className="mt-2 flex flex-col gap-3">
+          <ol className="mt-2 flex flex-col gap-3 lg:grid lg:grid-cols-2">
             {shown.map((c) => (
               <li key={c.key} id={c.key} className="card flex scroll-mt-24 flex-col gap-2 px-5 pt-5 pb-[18px]">
                 <div className="flex flex-wrap items-center gap-2">

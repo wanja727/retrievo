@@ -57,6 +57,7 @@ export function CodeBlock({ code, marks = {}, onPickLine }: Props) {
                 key={no}
                 type="button"
                 aria-pressed={mark === "picked"}
+                data-choice
                 aria-label={`${no}번째 줄`}
                 onClick={() => onPickLine(no)}
                 className={`${cls} cursor-pointer`}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BottomNav } from "@/components/ui/BottomNav";
 
 /**
  * 관리 원칙 (시안 Method): 무엇을 언제 다시 묻는지와 그 근거 8가지.
@@ -46,7 +47,8 @@ const TIMELINE = ["배운 날", "1일", "3일", "7일", "18일", "장기 기억"
 
 export function MethodScreen() {
   return (
-    <main className="app-frame">
+    <main className="app-frame app-wide narrow">
+      <BottomNav active="나" wideOnly />
       <header className="flex h-14 shrink-0 items-center px-3">
         <Link href="/me" aria-label="뒤로" className="flex size-11 items-center justify-center">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

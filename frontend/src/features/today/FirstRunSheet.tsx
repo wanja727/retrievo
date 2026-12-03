@@ -52,7 +52,7 @@ export function FirstRunSheet({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-20 mx-auto flex max-w-[430px] flex-col justify-end">
+    <div className="fixed inset-0 z-20 mx-auto flex max-w-[430px] flex-col justify-end lg:max-w-none lg:items-center lg:justify-center">
       <div className="absolute inset-0 bg-[#2b2740]/25" onClick={onClose} aria-hidden="true" />
       <div
         ref={dialog}
@@ -60,9 +60,9 @@ export function FirstRunSheet({
         aria-modal="true"
         aria-labelledby="first-run-title"
         tabIndex={-1}
-        className="fade-up relative rounded-t-3xl bg-white px-6 pt-3 pb-7 outline-none"
+        className="fade-up relative rounded-t-3xl bg-white px-6 pt-3 pb-7 outline-none lg:w-[480px] lg:rounded-3xl lg:pt-7"
       >
-        <div className="mx-auto mb-5 h-1 w-9 rounded-full bg-line-strong" />
+        <div className="mx-auto mb-5 h-1 w-9 rounded-full bg-line-strong lg:hidden" />
         <h2 id="first-run-title" className="text-[22px] font-semibold tracking-[-0.4px]">
           {title}
         </h2>

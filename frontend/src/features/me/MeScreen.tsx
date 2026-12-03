@@ -68,142 +68,151 @@ export function MeScreen() {
   const me = state.status === "ready" ? state.data : null;
 
   return (
-    <main className="app-frame">
+    <main className="app-frame app-wide">
+      <BottomNav active="나" />
       <header className="flex h-14 shrink-0 items-center px-6">
-        <h1 className="text-[17px] font-semibold tracking-[-0.3px]">나</h1>
+        <h1 className="text-[17px] font-semibold tracking-[-0.3px] lg:text-[22px]">나</h1>
       </header>
 
-      <section className="hero mx-4 mt-1 flex items-center gap-4 px-5 py-5" aria-label="프로필">
-        {me ? (
-          <>
-            <span
-              className="flex size-14 shrink-0 items-center justify-center rounded-full bg-accent text-[22px] font-semibold text-white"
-              aria-hidden="true"
-            >
-              {me.nickname.slice(0, 1)}
-            </span>
-            <div className="min-w-0">
-              <div className="truncate text-[22px] leading-tight font-semibold tracking-[-0.6px]">{me.nickname}</div>
-              <p className="mt-1 text-[13px] text-muted">
-                <b className="font-semibold text-accent-ink">{me.days}일째</b> 꺼내는 중
-              </p>
-              <p className="text-[13px] text-soft">{formatDate(me.joinedOn)}부터</p>
-            </div>
-          </>
-        ) : (
-          <div aria-busy="true" aria-label="불러오는 중">
-            <div className="h-7 w-28 rounded bg-white/70" />
-            <div className="mt-2 h-4 w-44 rounded bg-white/70" />
-          </div>
-        )}
-      </section>
+      {/* 넓은 화면에서는 두 단으로 나눈다: 왼쪽은 내 것(프로필, 요금제, 알림), 오른쪽은 안내와 계정. 좁은 화면에서는 감싼 틀이 없는 것과 같다 */}
+      <div className="contents lg:grid lg:grid-cols-2 lg:items-start">
+        <div className="contents lg:block">
 
-      {me && (
-        <section className="mx-4 mt-6" aria-labelledby="plan-title">
-          <h2 id="plan-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">
-            요금제
-          </h2>
-          <Link href="/me/plans" className="card flex min-h-16 items-center gap-3 px-4 py-3">
-            <div className="min-w-0 flex-1">
-              <div className="text-[15px] font-medium tracking-[-0.2px]">{planSummary(me.plan).name}</div>
-              <div className="mt-0.5 text-[13px] text-soft">{planSummary(me.plan).note}</div>
-            </div>
-            <ArrowRightIcon size={16} className="shrink-0 text-faint" />
-          </Link>
-        </section>
-      )}
-
-      {me && <ReminderCard />}
-
-      <section className="mx-4 mt-6" aria-labelledby="method-title">
-        <h2 id="method-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">
-          Retrievo가 묻는 방식
-        </h2>
-        <div className="card overflow-hidden">
-          <Row href="/me/method" title="기억을 관리하는 방법" note="언제 다시 묻는지와 그 근거 8가지" />
-          <Row onClick={() => setHelpOpen(true)} title="숫자의 뜻" note="처음에 본 안내를 다시 봐요" />
-        </div>
-      </section>
-
-      <section className="mx-4 mt-6" aria-labelledby="about-title">
-        <h2 id="about-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">
-          앱 정보
-        </h2>
-        <div className="card overflow-hidden">
-          <Row href={LESSON_SITE} external title="레슨 사이트" note="레슨 본문과 검증 테스트를 공개한 곳" />
-          <Row href={SOURCE} external title="소스 코드" note="GitHub의 wanja727/retrievo" />
-          <Row href="/legal/terms" title="이용약관" note="서비스를 쓰는 조건" />
-          <Row href="/legal/privacy" title="개인정보처리방침" note="무엇을 받고 어디에 맡기며 언제 지우는지" />
-          <div className="flex h-14 items-center justify-between px-4 text-[15px] font-medium">
-            <span>버전</span>
-            <span className="text-[13px] font-normal text-soft">{process.env.NEXT_PUBLIC_APP_VERSION || "개발 중"}</span>
-          </div>
-        </div>
-      </section>
-
-      {apiMode === "http" && (
-        <section className="mx-4 mt-6" aria-label="계정">
-          <button
-            type="button"
-            onClick={logout}
-            disabled={loggingOut}
-            className="card flex h-14 w-full items-center px-4 text-left text-[15px] text-muted disabled:text-faint"
-          >
-            {loggingOut ? "로그아웃하는 중" : "로그아웃"}
-          </button>
-        </section>
-      )}
-
-      <section id="delete" className="mx-4 mt-3" aria-label="계정 삭제">
-        {deletion === "idle" ? (
-          <button
-            type="button"
-            onClick={() => setDeletion("confirm")}
-            className="flex h-11 w-full items-center px-4 text-left text-[13px] text-soft underline-offset-2 hover:underline"
-          >
-            계정 삭제
-          </button>
-        ) : (
-          <div className="card px-4 py-4" role="group" aria-labelledby="delete-title">
-            <h2 id="delete-title" className="text-[15px] font-semibold">
-              계정을 지울까요?
-            </h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted">
-              푼 문제, 복습 일정, 설명한 답과 채점 결과까지 모두 지워요. 되돌릴 수 없어요. 같은 카카오 계정으로 다시
-              로그인하면 처음부터 시작해요.
-            </p>
-            {deleteError && (
-              <p role="alert" className="mt-2 text-[13px] text-wrong">
-                {deleteError}
-              </p>
+          <section className="hero mx-4 mt-1 flex items-center gap-4 px-5 py-5" aria-label="프로필">
+            {me ? (
+              <>
+                <span
+                  className="flex size-14 shrink-0 items-center justify-center rounded-full bg-accent text-[22px] font-semibold text-white"
+                  aria-hidden="true"
+                >
+                  {me.nickname.slice(0, 1)}
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-[22px] leading-tight font-semibold tracking-[-0.6px]">{me.nickname}</div>
+                  <p className="mt-1 text-[13px] text-muted">
+                    <b className="font-semibold text-accent-ink">{me.days}일째</b> 꺼내는 중
+                  </p>
+                  <p className="text-[13px] text-soft">{formatDate(me.joinedOn)}부터</p>
+                </div>
+              </>
+            ) : (
+              <div aria-busy="true" aria-label="불러오는 중">
+                <div className="h-7 w-28 rounded bg-white/70" />
+                <div className="mt-2 h-4 w-44 rounded bg-white/70" />
+              </div>
             )}
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setDeletion("idle");
-                  setDeleteError(null);
-                }}
-                disabled={deletion === "deleting"}
-                className="tile h-11 flex-1 rounded-full text-[15px] font-medium text-sub"
-              >
-                그만두기
-              </button>
-              <button
-                type="button"
-                onClick={deleteAccount}
-                disabled={deletion === "deleting"}
-                className="h-11 flex-1 rounded-full border border-line-strong text-[15px] font-semibold text-ink disabled:text-faint"
-              >
-                {deletion === "deleting" ? "지우는 중" : "모두 지우기"}
-              </button>
+          </section>
+
+          {me && (
+            <section className="mx-4 mt-6" aria-labelledby="plan-title">
+              <h2 id="plan-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">
+                요금제
+              </h2>
+              <Link href="/me/plans" className="card flex min-h-16 items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[15px] font-medium tracking-[-0.2px]">{planSummary(me.plan).name}</div>
+                  <div className="mt-0.5 text-[13px] text-soft">{planSummary(me.plan).note}</div>
+                </div>
+                <ArrowRightIcon size={16} className="shrink-0 text-faint" />
+              </Link>
+            </section>
+          )}
+
+          {me && <ReminderCard />}
+
+        </div>
+        <div className="contents lg:block lg:[&>section:first-child]:mt-1">
+          <section className="mx-4 mt-6" aria-labelledby="method-title">
+            <h2 id="method-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">
+              Retrievo가 묻는 방식
+            </h2>
+            <div className="card overflow-hidden">
+              <Row href="/me/method" title="기억을 관리하는 방법" note="언제 다시 묻는지와 그 근거 8가지" />
+              <Row onClick={() => setHelpOpen(true)} title="숫자의 뜻" note="처음에 본 안내를 다시 봐요" />
             </div>
-          </div>
-        )}
-      </section>
+          </section>
+
+          <section className="mx-4 mt-6" aria-labelledby="about-title">
+            <h2 id="about-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">
+              앱 정보
+            </h2>
+            <div className="card overflow-hidden">
+              <Row href={LESSON_SITE} external title="레슨 사이트" note="레슨 본문과 검증 테스트를 공개한 곳" />
+              <Row href={SOURCE} external title="소스 코드" note="GitHub의 wanja727/retrievo" />
+              <Row href="/legal/terms" title="이용약관" note="서비스를 쓰는 조건" />
+              <Row href="/legal/privacy" title="개인정보처리방침" note="무엇을 받고 어디에 맡기며 언제 지우는지" />
+              <div className="flex h-14 items-center justify-between px-4 text-[15px] font-medium">
+                <span>버전</span>
+                <span className="text-[13px] font-normal text-soft">{process.env.NEXT_PUBLIC_APP_VERSION || "개발 중"}</span>
+              </div>
+            </div>
+          </section>
+
+          {apiMode === "http" && (
+            <section className="mx-4 mt-6" aria-label="계정">
+              <button
+                type="button"
+                onClick={logout}
+                disabled={loggingOut}
+                className="card flex h-14 w-full items-center px-4 text-left text-[15px] text-muted disabled:text-faint"
+              >
+                {loggingOut ? "로그아웃하는 중" : "로그아웃"}
+              </button>
+            </section>
+          )}
+
+          <section id="delete" className="mx-4 mt-3" aria-label="계정 삭제">
+            {deletion === "idle" ? (
+              <button
+                type="button"
+                onClick={() => setDeletion("confirm")}
+                className="flex h-11 w-full items-center px-4 text-left text-[13px] text-soft underline-offset-2 hover:underline"
+              >
+                계정 삭제
+              </button>
+            ) : (
+              <div className="card px-4 py-4" role="group" aria-labelledby="delete-title">
+                <h2 id="delete-title" className="text-[15px] font-semibold">
+                  계정을 지울까요?
+                </h2>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted">
+                  푼 문제, 복습 일정, 설명한 답과 채점 결과까지 모두 지워요. 되돌릴 수 없어요. 같은 카카오 계정으로 다시
+                  로그인하면 처음부터 시작해요.
+                </p>
+                {deleteError && (
+                  <p role="alert" className="mt-2 text-[13px] text-wrong">
+                    {deleteError}
+                  </p>
+                )}
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeletion("idle");
+                      setDeleteError(null);
+                    }}
+                    disabled={deletion === "deleting"}
+                    className="tile h-11 flex-1 rounded-full text-[15px] font-medium text-sub"
+                  >
+                    그만두기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={deleteAccount}
+                    disabled={deletion === "deleting"}
+                    className="h-11 flex-1 rounded-full border border-line-strong text-[15px] font-semibold text-ink disabled:text-faint"
+                  >
+                    {deletion === "deleting" ? "지우는 중" : "모두 지우기"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+
+        </div>
+      </div>
 
       <div className="mt-auto pt-8" />
-      <BottomNav active="나" />
 
       {helpOpen && <FirstRunSheet title="숫자의 뜻" onClose={() => setHelpOpen(false)} />}
     </main>

@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { keyTarget, useKeydown } from "@/lib/shortcuts";
 
 type Common = { children: ReactNode; className?: string };
 type AsLink = Common & { href: string; onClick?: never; disabled?: never; type?: never };
@@ -14,13 +17,13 @@ export function PrimaryButton(props: AsLink | AsButton) {
   const cls = `${primary} ${tone} ${props.className ?? ""}`;
   if (props.href !== undefined) {
     return (
-      <Link href={props.href} className={cls}>
+      <Link href={props.href} className={cls} data-primary>
         {props.children}
       </Link>
     );
   }
   return (
-    <button type={props.type ?? "button"} onClick={props.onClick} disabled={props.disabled} className={cls}>
+    <button type={props.type ?? "button"} onClick={props.onClick} disabled={props.disabled} className={cls} data-primary>
       {props.children}
     </button>
   );
@@ -43,10 +46,28 @@ export function TextButton(props: AsLink | AsButton) {
   );
 }
 
-/** 화면 아래에 붙는 버튼 영역. 내용이 길어도 버튼은 늘 보인다 */
-export function BottomActions({ children }: { children: ReactNode }) {
+/**
+ * 화면 아래에 붙는 버튼 영역. 내용이 길어도 버튼은 늘 보인다.
+ *
+ * Enter를 누르면 이 영역의 주 버튼(data-primary)을 누른 것과 같다. 문제를 풀 때 제출과 다음이 Enter 하나로 이어진다.
+ * - 글을 적는 칸에서는 Enter가 줄바꿈이라 Ctrl+Enter(맥은 ⌘+Enter)일 때만 누른다
+ * - 다른 버튼이나 링크에 초점이 있으면 Enter는 그 버튼의 것이다. 보기에 초점이 있을 때는 제출로 쓴다
+ * - 결제처럼 실수로 눌리면 안 되는 주 버튼이 있는 화면은 enter={false}로 끈다
+ */
+export function BottomActions({ children, enter = true }: { children: ReactNode; enter?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useKeydown((e) => {
+    if (!enter || (e.code !== "Enter" && e.code !== "NumpadEnter") || e.altKey || e.shiftKey) return;
+    const where = keyTarget(e.target);
+    const withCtrl = e.ctrlKey || e.metaKey;
+    if (where === "control" || (where === "typing") !== withCtrl) return;
+    const button = ref.current?.querySelector<HTMLElement>("[data-primary]:not(:disabled)");
+    if (!button) return;
+    e.preventDefault();
+    button.click();
+  });
   return (
-    <div className="bottom-bar sticky bottom-0 mt-auto flex flex-col gap-1 px-6 pt-4 pb-6">
+    <div ref={ref} className="bottom-bar sticky bottom-0 mt-auto flex flex-col gap-1 px-6 pt-4 pb-6">
       {children}
     </div>
   );
