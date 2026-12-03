@@ -31,7 +31,7 @@ export async function fetchReminder(): Promise<ReminderState | null> {
 /** 이 기기에서 알림을 켤 수 없을 때의 안내 */
 export function deviceHelp(device: DeviceState): string | null {
   if (device === "needs-install") {
-    return "홈 화면에 추가하면 알림을 받을 수 있어요. Safari의 공유 버튼에서 '홈 화면에 추가'를 누른 뒤, 홈 화면의 Retrievo에서 다시 켜 주세요. iOS 16.4부터 돼요.";
+    return "홈 화면에 추가하면 알림을 받을 수 있어요. Safari나 Chrome의 공유 버튼에서 '홈 화면에 추가'를 누른 뒤, 홈 화면의 Retrievo에서 다시 켜 주세요. iOS 16.4부터 돼요.";
   }
   if (device === "blocked") {
     return "브라우저에서 이 사이트의 알림이 막혀 있어요. 주소창의 자물쇠 아이콘이나 휴대폰 설정의 앱 알림에서 허용으로 바꾼 뒤 다시 켜 주세요.";

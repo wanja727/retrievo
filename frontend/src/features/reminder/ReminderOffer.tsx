@@ -18,7 +18,7 @@ async function fetchOffer(): Promise<ReminderState | null> {
  * - loading: 권할지 아직 모른다. 화면 아래의 버튼을 바꿀 수도 있으니 그동안 버튼을 잠근다
  * - none: 권하지 않는다 (이미 받거나, 사양했거나, 받을 수 없는 브라우저거나, 서버가 알림을 못 보낸다)
  * - offer, busy: 권하는 중. 화면 아래의 주 버튼이 "알림 받기"가 된다
- * - install: 아이폰의 Safari처럼 홈 화면에 추가해야 받을 수 있다. 켜기 대신 그 방법을 알려 준다
+ * - install: 아이폰의 Safari나 Chrome 탭처럼 홈 화면에 추가해야 받을 수 있다. 켜기 대신 그 방법을 알려 준다
  * - on: 방금 켰다. blocked: 브라우저에서 막았다
  */
 export type OfferStage = "loading" | "none" | "offer" | "busy" | "install" | "on" | "blocked";
