@@ -13,6 +13,7 @@ import { asLessonSection, isDueToday, lessonProgress, nextCheckLabel, type Lesso
 import { reviewsLesson } from "@/lib/plan";
 import { serviceDate } from "@/lib/schedule";
 import { useRemote } from "@/lib/useRemote";
+import { ReminderOffer } from "../reminder/ReminderOffer";
 import { RetrySolve, type RetrySummary } from "../solve/RetrySolve";
 
 type Phase = "intro" | "solve" | "done";
@@ -304,6 +305,8 @@ function LessonDone({
               <>이 레슨은 유료 요금제에서 복습해요. 무료로는 과정마다 앞쪽 레슨을 다시 물어요.</>
             ))}
         </p>
+        {/* 복습 일정이 생긴 레슨에서만 알림을 권한다. 처음 들어오자마자 묻지 않는다 */}
+        {progress && reviewed && progress.state === "managed" && <ReminderOffer tomorrow={learning} />}
       </div>
       <BottomActions>
         <PrimaryButton href="/lessons">레슨 목록으로</PrimaryButton>

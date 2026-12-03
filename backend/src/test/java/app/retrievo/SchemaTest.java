@@ -21,7 +21,7 @@ class SchemaTest extends IntegrationTest {
         assertThat(tables).containsExactly(
                 "answer_submission", "concept", "concept_progress", "content_import_state", "core_question",
                 "core_question_progress", "delayed_check", "explanation_answer", "grading_incident", "lesson", "lesson_rank", "plan_grant", "point_override",
-                "question", "question_version", "review_check", "review_check_correction", "spring_session",
+                "push_subscription", "question", "question_version", "reminder_setting", "review_check", "review_check_correction", "spring_session",
                 "spring_session_attributes", "subject", "unit", "user_identity", "users");
     }
 

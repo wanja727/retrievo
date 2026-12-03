@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter_Tight, JetBrains_Mono, Noto_Sans_KR } from "next/font/google";
 import { Analytics } from "@/components/Analytics";
+import { PushSync } from "@/components/PushSync";
 import { apiMode } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="font-sans">
         {children}
         <Analytics />
+        <PushSync />
       </body>
     </html>
   );

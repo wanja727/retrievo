@@ -2,7 +2,6 @@ package app.retrievo.learning;
 
 import app.retrievo.auth.CurrentUser;
 import app.retrievo.common.ServiceDates;
-import app.retrievo.plan.Plans;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -22,11 +21,11 @@ public class HomeController {
 
     private final JdbcClient jdbc;
     private final Clock clock;
-    private final Plans plans;
+    private final ReviewDue reviewDue;
 
-    HomeController(JdbcClient jdbc, Clock clock, Plans plans) {
+    HomeController(JdbcClient jdbc, Clock clock, ReviewDue reviewDue) {
         this.jdbc = jdbc;
-        this.plans = plans;
+        this.reviewDue = reviewDue;
         this.clock = clock;
     }
 
@@ -51,15 +50,9 @@ public class HomeController {
     public Home home(@CurrentUser long userId) {
         LocalDate today = ServiceDates.today(clock);
         // 오늘의 복습은 핵심 질문 단위다 (ADR-027). 하루 한도를 넘는 것은 다음 날로 넘기므로 오늘 할 일에 넣지 않는다
-        int done = jdbc.sql("select count(*) from review_check where user_id = ? and service_date = ?")
-                .params(userId, today).query(Integer.class).single();
-        int waiting = jdbc.sql("""
-                        select count(*)
-                        from core_question_progress p join core_question c on c.id = p.core_question_id
-                        where p.user_id = ? and p.due_date <= ? and c.active
-                        """ + ReviewScope.of(plans.access(userId)).filter("c.id"))
-                .params(userId, today).query(Integer.class).single();
-        int due = Math.min(waiting, Math.max(0, CoreQuestionSchedule.DAILY_LIMIT - done));
+        ReviewDue.Today reviews = reviewDue.of(userId, today);
+        int done = reviews.done();
+        int due = reviews.due();
 
         // 답을 낸 날: 문제를 풀었거나 핵심 질문에 직접 답한 날
         List<LocalDate> dates = jdbc.sql("""
