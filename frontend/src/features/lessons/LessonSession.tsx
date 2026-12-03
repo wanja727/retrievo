@@ -475,12 +475,17 @@ function NextStep({ progress: p }: { progress: LessonProgress }) {
   }
   const today = serviceDate();
   if (isDueToday(p, today)) {
-    return <>오늘 확인할 차례예요. 오늘 탭에서 다시 물어요. 레슨에서 다시 푼 것은 연습으로만 남아요.</>;
+    return (
+      <>
+        오늘이 이 레슨을 복습하는 날이에요. &apos;오늘&apos; 메뉴에서 복습해 주세요. 방금 푼 것은 연습이라 복습한 것으로
+        치지 않아요.
+      </>
+    );
   }
   return (
     <>
-      <b className="font-semibold text-ink">{nextCheckLabel(p, today)}</b>. 그날 다시 물어요. 레슨에서 다시 푼 것은
-      연습으로만 남고 일정은 바뀌지 않아요.
+      <b className="font-semibold text-ink">{nextCheckLabel(p, today)}</b>. 그날 &apos;오늘&apos; 메뉴에서 다시
+      물어봐요. 그 전에 이 레슨을 다시 풀어도 복습 날짜는 그대로예요.
     </>
   );
 }

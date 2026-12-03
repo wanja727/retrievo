@@ -5,11 +5,14 @@ import { declineOffer, offerDeclined, timeLabel, turnOnReminder } from "@/lib/pu
 import { useRemote } from "@/lib/useRemote";
 import { deviceHelp, fetchReminder, type ReminderState } from "./ReminderCard";
 
-/** 권할 것이 있을 때만 알림 상태를 준다: 사양한 적이 없고, 이 기기가 아직 받지 않고, 받을 방법이 있을 때 */
+/**
+ * 권할 것이 있을 때만 알림 상태를 준다: 사양한 적이 없고, 계정의 알림이 꺼져 있고, 이 기기가 받을 방법이 있을 때.
+ * 알림을 이미 켠 사람에게는 다른 기기나 시크릿 창에서 들어와도 다시 묻지 않는다. 이 기기를 더하는 것은 "나" 메뉴에서 한다
+ */
 async function fetchOffer(): Promise<ReminderState | null> {
   if (offerDeclined()) return null;
   const reminder = await fetchReminder();
-  if (!reminder) return null;
+  if (!reminder || reminder.setting.enabled) return null;
   return reminder.device === "off" || reminder.device === "needs-install" ? reminder : null;
 }
 
@@ -88,7 +91,7 @@ export function ReminderOfferText({ offer, tomorrow }: { offer: ReminderOfferSta
       <div className="mt-8" role="status">
         <p className="text-[17px] font-semibold tracking-[-0.3px] text-ink">알림을 켰어요</p>
         <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
-          복습할 질문이 있는 날 {when}에 알려 드릴게요. 시각은 나 화면에서 바꾸거나 끌 수 있어요.
+          복습할 질문이 있는 날 {when}에 알려 드릴게요. 시각은 &apos;나&apos; 메뉴에서 바꾸거나 끌 수 있어요.
         </p>
       </div>
     );
@@ -97,7 +100,7 @@ export function ReminderOfferText({ offer, tomorrow }: { offer: ReminderOfferSta
   if (stage === "blocked") {
     return (
       <p className="mt-8 text-[15px] leading-relaxed text-muted" role="status">
-        브라우저에서 알림이 막혀 있어요. 마음이 바뀌면 나 화면에서 켜는 방법을 볼 수 있어요.
+        브라우저에서 알림이 막혀 있어요. 마음이 바뀌면 &apos;나&apos; 메뉴에서 켜는 방법을 볼 수 있어요.
       </p>
     );
   }
@@ -126,7 +129,7 @@ export function ReminderOfferText({ offer, tomorrow }: { offer: ReminderOfferSta
         {tomorrow ? "내일 알려 드릴까요?" : "복습할 날 알려 드릴까요?"}
       </h2>
       <p className="mt-2 text-[15px] leading-relaxed text-muted">
-        복습할 질문이 있는 날에만 {when}에 한 번 알려요. 시각은 나 화면에서 바꿀 수 있어요.
+        복습할 질문이 있는 날에만 {when}에 한 번 알려요. 시각은 &apos;나&apos; 메뉴에서 바꿀 수 있어요.
       </p>
       {failed && (
         <p role="alert" className="mt-2 text-[15px] leading-relaxed text-muted">
