@@ -18,7 +18,7 @@
   - Cloud Run에 배포한다.
 - **문제 가져오기:** 서버가 시작할 때 문제 파일을 가져온다. 바뀌지 않은 문제는 그대로 둔다. 문제 파일과 서버 빌드가 지난번과 같으면 통째로 건너뛴다(`content_import_state`). 그래서 배포 뒤 첫 시작만 오래 걸리고, 0대에서 다시 켜질 때는 빠르다.
 - **콜드 스타트:** 이미지를 만들 때 CDS 파일(`app.jsa`)을 만든다. 로컬(CPU 1개, 512MB)에서 시작 시간이 16.9초에서 약 4초로 줄었다(2026-11-27).
-- **깨워 두기:** Cloud Scheduler 작업 `retrievo-keep-warm`(서울, 무료 3개 안)이 한국 시간 6:00~23:50에 10분마다 `/api/lessons`를 부른다. 그 시간대에는 0대로 내려가지 않는다. 프론트도 페이지를 열 때 `/api/me`를 하나 먼저 보내 깨운다(`frontend/src/app/layout.tsx`). GitHub Actions 예약 실행으로 먼저 해 봤지만 한 번도 돌지 않아서(2026-11-27, 같은 보고가 GitHub 커뮤니티에 여럿 있다) 옮겼다.
+- **깨워 두기:** Cloud Scheduler 작업 `retrievo-keep-warm`(서울, 무료 3개 안)이 하루 종일 10분마다 `/api/lessons`를 부른다. 쉬는 서버가 0대로 내려가는 일이 드물어진다. 보장은 아니다: Cloud Run은 쉬는 서버를 15분쯤 두다가 내리는데 더 일찍 내릴 수도 있고, 배포 직후의 첫 요청은 새로 켜진다. 2026-12-03에 6:00~23:50에서 24시간으로 넓혔다(호출이 하루 108번에서 144번으로, 요금은 그대로 0원). 프론트도 페이지를 열 때 `/api/me`를 하나 먼저 보내 깨운다(`frontend/src/app/layout.tsx`). GitHub Actions 예약 실행으로 먼저 해 봤지만 한 번도 돌지 않아서(2026-11-27, 같은 보고가 GitHub 커뮤니티에 여럿 있다) 옮겼다.
 - **GitHub 인증:** 키 파일 없이 Workload Identity Federation으로 한다. 이 저장소의 main 브랜치에서만 배포할 수 있다.
 - **비밀값:** DB 비밀번호와 카카오 Client Secret은 Secret Manager에 둔다. 나머지 설정은 GitHub 저장소 변수로 둔다.
 
@@ -242,13 +242,13 @@ $env:LESSONS_DIR = "C:\side-project\dev-lessons"; pnpm --dir frontend dev
 
 ## 운영 메모
 
-- **콜드 스타트:** 한동안 요청이 없다가 처음 들어온 요청은 서버가 켜지는 동안 10초 안팎 기다린다. 한국 시간 6시~밤 12시에는 Cloud Scheduler가 깨워 두어 거의 겪지 않는다. 비용 0원을 위해 고른 부분이다. 최소 1대를 켜 두면 월 수천 원이 든다.
+- **콜드 스타트:** 한동안 요청이 없다가 처음 들어온 요청은 서버가 켜지는 동안 10초 안팎 기다린다. Cloud Scheduler가 하루 종일 10분마다 깨워 두어 거의 겪지 않는다. 비용 0원을 위해 고른 부분이다. 최소 1대를 켜 두면 월 수천 원이 든다.
 
-Cloud Scheduler 작업은 Cloud Shell에서 만들었다.
+Cloud Scheduler 작업은 Cloud Shell에서 만들었다. 일정은 2026-12-03에 콘솔에서 `*/10 6-23 * * *`를 아래 값으로 바꿨다.
 
 ```bash
 gcloud services enable cloudscheduler.googleapis.com
-gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 \n  --schedule="*/10 6-23 * * *" --time-zone="Asia/Seoul" \n  --uri="https://retrievo.kr/api/lessons" --http-method=GET --attempt-deadline=60s
+gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 \n  --schedule="*/10 * * * *" --time-zone="Asia/Seoul" \n  --uri="https://retrievo.kr/api/lessons" --http-method=GET --attempt-deadline=60s
 ```
 - **핵심 질문의 답 채점 (ADR-027):** 서버는 `ANTHROPIC_API_KEY`가 있으면 사용자가 핵심 질문에 직접 답한 것을 Claude Haiku로 채점한다. 없어도 서버는 뜨고, 채점 요청에 503을 주어 화면이 스스로 체크하기로 넘어간다. 운영에는 2026-11-30에 키를 넣었다 (Anthropic 콘솔의 서비스 계정 `retrievo-server`, 키 이름 `retrievo-prod`). 키를 바꾸거나 새 환경에 넣을 때는 이 순서로 한다.
   - Anthropic 콘솔에서 서비스 계정을 만들어 운영용 키를 발급한다 (사람 계정에 묶지 않는다). 워크스페이스에 월 지출 한도를 건다
@@ -335,7 +335,7 @@ Cloud Scheduler ─ 매시 정각, OIDC 토큰 ─▶ POST /api/reminders/send
 
    ```bash
    gcloud iam service-accounts create retrievo-scheduler --display-name="Retrievo 알림 발송 (Cloud Scheduler)"
-   gcloud scheduler jobs create http retrievo-reminders --location=asia-northeast3      --schedule="0 6-23 * * *" --time-zone="Asia/Seoul"      --uri="https://retrievo.kr/api/reminders/send" --http-method=POST      --oidc-service-account-email=retrievo-scheduler@$PROJECT_ID.iam.gserviceaccount.com      --oidc-token-audience="https://retrievo.kr/api/reminders/send"      --attempt-deadline=120s
+   gcloud scheduler jobs create http retrievo-reminders --location=asia-northeast3      --schedule="0 6-23 * * *" --time-zone="Asia/Seoul"      --uri="https://retrievo.kr/api/reminders/send" --http-method=POST      --oidc-service-account-email=retrievo-scheduler@$PROJECT_ID.iam.gserviceaccount.com      --oidc-token-audience="https://retrievo.kr/api/reminders/send"      --attempt-deadline=180s
    ```
 
    - 사용자가 고를 수 있는 시각이 6시부터 23시까지라 그 시간에만 부른다. 무료로 쓸 수 있는 작업 3개 가운데 두 번째다 (`retrievo-keep-warm` 다음)
@@ -346,7 +346,7 @@ Cloud Scheduler ─ 매시 정각, OIDC 토큰 ─▶ POST /api/reminders/send
    - `https://retrievo.kr/api/push/config`를 열면 `"enabled":true`와 공개 키가 보인다. `false`면 키를 읽지 못한 것이다. Cloud Run 로그에서 "VAPID 키"를 찾는다
    - Cloud Scheduler → `retrievo-reminders` → **강제 실행**. 결과가 성공이고 Cloud Run 로그에 `복습 알림: N시, 대상 0명, ...`이 남으면 연결된 것이다
    - 결과가 401이면 서버가 토큰을 믿지 못한 것이다. 로그의 "알림 발송 호출의 토큰을 확인하지 못했다" 뒤에 이유가 있다. audience와 서비스 계정 이름을 4번과 맞춘다.
-     이유가 서명(signature)이면 Cloud Run이 Authorization 헤더의 토큰 서명을 지우고 넘긴 것이다. 이 구성(Vercel을 거쳐 공개 Cloud Run으로)에서 그런지는 운영에서 확인하지 못했다. 그렇다면 코드를 고쳐야 하니 알려 준다
+     2026-12-03에 운영에서 강제 실행이 성공했다. Vercel을 거쳐 공개 Cloud Run으로 가는 이 구성에서 토큰은 서명이 붙은 채로 닿는다
    - 그다음 아래 "실제 기기에서 확인"을 한다
 
 실제 기기에서 확인. 알림이 실제로 오는지는 푸시 서비스와 기기를 거쳐야 알 수 있어서 자동 테스트로는 볼 수 없다.

@@ -185,7 +185,7 @@ static Next afterCheck(int stage, boolean passed, LocalDate today) {
 2. **CDS(Class Data Sharing)** 아카이브를 이미지에 포함, `SerialGC` · `TieredStopAtLevel=1` → 약 4초
 3. **포트를 열기 전에 가져오기 완료** — Cloud Run은 포트가 열리면 시작이 끝난 것으로 보고 CPU를 줄이기 때문에,
    `ApplicationRunner`에서 `SmartInitializingSingleton`으로 옮겨 배포 직후 옛 문제가 보이던 문제도 함께 해결
-4. **깨워 두기** — GitHub Actions 예약 실행이 한 번도 돌지 않아 Cloud Scheduler(KST 6:00~23:50, 10분 간격)로 교체,
+4. **깨워 두기** — GitHub Actions 예약 실행이 한 번도 돌지 않아 Cloud Scheduler(10분 간격, 2026-12-03부터 24시간)로 교체,
    프론트도 페이지를 열 때 `/api/me`로 미리 깨움 → **첫 요청 0.23초**
 
 ### 4. 콘텐츠를 코드처럼 — 커밋 = 문제 버전, CI = 형식 검사
