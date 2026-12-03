@@ -32,6 +32,7 @@ export function RetrySolve({
   guest = false,
   topBar,
   finishLabel,
+  onAttempt,
   onFinish,
 }: {
   questions: QuestionView[];
@@ -42,6 +43,8 @@ export function RetrySolve({
   /** 맞힌 문제 수와 전체 수로 상단 막대를 만든다 */
   topBar: (solved: number, total: number) => ReactNode;
   finishLabel: string;
+  /** 답을 하나 낼 때마다 부른다. 로그인 없이 낸 답을 기억해 두었다가 로그인 뒤에 잇는 데 쓴다 */
+  onAttempt?: (questionVersionId: number, selected: string) => void;
   onFinish: (summary: RetrySummary) => void;
 }) {
   const [queue, setQueue] = useState(() => startQueue(questions.length));
@@ -71,7 +74,10 @@ export function RetrySolve({
       topBar={topBar(solvedCount(queue), questions.length)}
       nextLabel={nextLabel}
       nextHint={nextHint}
-      onAnswered={(result) => setQueue((q) => answer(q, result.correct))}
+      onAnswered={(result) => {
+        onAttempt?.(question.questionVersionId, result.selected);
+        setQueue((q) => answer(q, result.correct));
+      }}
       onNext={() => {
         if (finishing) {
           onFinish({ total: questions.length, firstCorrect: firstCorrectCount(queue) });

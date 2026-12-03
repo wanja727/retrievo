@@ -10,6 +10,7 @@ import { newReadDepths, track } from "@/lib/analytics";
 import { api, type LessonSummary, type QuestionView } from "@/lib/api";
 import type { SectionMark } from "@/lib/lessonData";
 import { dismissGuestNudge, guestLessonCount, recordGuestLesson, shouldNudge } from "@/lib/guestLessons";
+import { guestResume, parseDoneParam } from "@/lib/guestResume";
 import { asLessonSection, isDueToday, lessonProgress, nextCheckLabel, type LessonProgress } from "@/lib/lessonProgress";
 import { reviewsLesson } from "@/lib/plan";
 import { serviceDate } from "@/lib/schedule";
@@ -83,8 +84,15 @@ export function LessonScreen({
   const seenCount = useClientValue(() => guestLessonCount(slug), 0);
   const nudge = guest && !nudgeClosed && shouldNudge(seenCount);
   useEffect(() => {
-    if (guest) recordGuestLesson(slug);
+    if (!guest) return;
+    recordGuestLesson(slug);
+    // 여기서 로그인하러 가면 이 레슨으로 돌아오게 적어 둔다 (components/GuestResume.tsx)
+    guestResume.reading(slug);
   }, [guest, slug]);
+  // 로그인하지 않고 푼 결과를 방금 이어받고 돌아왔으면(?done=3-2) 완료 화면에서 시작한다
+  const carriedRaw = useClientValue(() => new URLSearchParams(window.location.search).get("done") ?? "", "");
+  const [carriedUsed, setCarriedUsed] = useState(false);
+  const carried = !carriedUsed && phaseState === "intro" ? parseDoneParam(carriedRaw) : null;
   useEffect(() => {
     if (nudge) track("nudge_shown", { place: "second_lesson", lessons: seenCount });
   }, [nudge, seenCount]);
@@ -129,6 +137,8 @@ export function LessonScreen({
 
   const start = useCallback(() => {
     track(member ? "lesson_quiz_started" : "try_started", { lesson: slug });
+    if (!member) guestResume.restarted(slug);
+    setCarriedUsed(true);
     setRound((r) => r + 1);
     setSummary(null);
     setPhase("solve");
@@ -140,6 +150,10 @@ export function LessonScreen({
     // 본문의 끝(문제로 확인하기)에서 떠났으니 그 자리로 돌아간다
     requestAnimationFrame(() => document.getElementById("check")?.scrollIntoView());
   };
+
+  if (carried && ready?.member && ready.lesson) {
+    return <LessonDone lessonId={ready.lesson.id} summary={carried} onAgain={start} carried />;
+  }
 
   if (phase === "done" && summary && ready?.lesson) {
     return ready.member ? (
@@ -165,7 +179,9 @@ export function LessonScreen({
           )
         }
         finishLabel="마치기"
+        onAttempt={ready.member ? undefined : (id, selected) => guestResume.attempt(slug, id, selected)}
         onFinish={(done) => {
+          if (!ready.member) guestResume.done(slug, done);
           track(ready.member ? "lesson_completed" : "try_completed", {
             lesson: slug,
             questions: done.total,
@@ -322,10 +338,13 @@ function LessonDone({
   lessonId,
   summary,
   onAgain,
+  carried = false,
 }: {
   lessonId: number;
   summary: RetrySummary;
   onAgain: () => void;
+  /** 로그인하기 전에 푼 결과를 방금 이어받았다. 그 사실을 한 줄로 알린다 */
+  carried?: boolean;
 }) {
   const { total, firstCorrect: correct } = summary;
   const retried = total - correct;
@@ -350,6 +369,11 @@ function LessonDone({
     <main className="app-frame celebrate">
       <div className="fade-up px-6 pt-24">
         <Score correct={correct} total={total} />
+        {carried && (
+          <p role="status" className="mt-6 text-[15px] leading-relaxed font-semibold text-ink">
+            로그인하기 전에 푼 결과를 이어받았어요.
+          </p>
+        )}
         {progress && progress.best >= 1 && (
           <div className="mt-6 flex">
             <RecordChip best={progress.best} />
@@ -424,8 +448,7 @@ function TryDone({ summary, onBack }: { summary: RetrySummary; onBack: () => voi
           날까지 남게 해요.
         </p>
         <p className="mt-2 text-[13px] leading-relaxed text-soft">
-          카카오로 바로 시작해요. 닉네임만 받아요. 방금 푼 기록은 저장되지 않아서, 로그인한 뒤 이 레슨을 한 번 더 풀면
-          복습이 시작돼요.
+          카카오로 바로 시작해요. 닉네임만 받아요. 로그인하면 방금 푼 결과가 그대로 이어져요.
         </p>
       </div>
       <BottomActions>

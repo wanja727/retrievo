@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter_Tight, JetBrains_Mono, Noto_Sans_KR } from "next/font/google";
 import { Analytics } from "@/components/Analytics";
+import { GuestResume } from "@/components/GuestResume";
 import { PushSync } from "@/components/PushSync";
 import { apiMode } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
@@ -62,6 +63,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <Analytics />
         <PushSync />
+        <GuestResume />
       </body>
     </html>
   );
