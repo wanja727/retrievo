@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { declineOffer, hourLabel, offerDeclined, turnOnReminder } from "@/lib/push";
+import { declineOffer, offerDeclined, timeLabel, turnOnReminder } from "@/lib/push";
 import { useRemote } from "@/lib/useRemote";
 import { deviceHelp, fetchReminder, type ReminderState } from "./ReminderCard";
 
@@ -26,7 +26,7 @@ export function ReminderOffer({ tomorrow }: { tomorrow: boolean }) {
 
   if (load.status !== "ready" || load.data === null || phase === "closed") return null;
   const { publicKey, setting, device } = load.data;
-  const when = hourLabel(setting.hour);
+  const when = timeLabel(setting);
 
   const close = () => {
     declineOffer();
@@ -37,7 +37,7 @@ export function ReminderOffer({ tomorrow }: { tomorrow: boolean }) {
     setPhase("busy");
     setError(false);
     try {
-      const result = await turnOnReminder(publicKey, setting.hour);
+      const result = await turnOnReminder(publicKey, setting);
       if (result === "blocked") declineOffer();
       setPhase(result === "dismissed" ? "offer" : result);
     } catch {

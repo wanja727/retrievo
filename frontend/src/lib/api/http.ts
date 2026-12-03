@@ -36,6 +36,11 @@ function csrfToken(): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+/** 30분 단위를 모르는 서버(배포가 엇갈린 잠깐)는 minute을 주지 않는다. 그때는 정각이다 */
+function withMinute(setting: ReminderSetting): ReminderSetting {
+  return { ...setting, minute: setting.minute ?? 0 };
+}
+
 async function request<T>(path: string, init?: RequestInit, { loginOn401 = true } = {}): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set("Accept", "application/json");
@@ -101,8 +106,9 @@ export const httpApi: RetrievoApi = {
   claimPlayPurchase: (body) =>
     request<MyPlan>("/api/me/purchases/play", { method: "POST", body: JSON.stringify(body) }),
   pushConfig: () => request<PushConfig>("/api/push/config"),
-  reminder: () => request<ReminderSetting>("/api/me/reminder"),
-  saveReminder: (body) => request<ReminderSetting>("/api/me/reminder", { method: "PUT", body: JSON.stringify(body) }),
+  reminder: () => request<ReminderSetting>("/api/me/reminder").then(withMinute),
+  saveReminder: (body) =>
+    request<ReminderSetting>("/api/me/reminder", { method: "PUT", body: JSON.stringify(body) }).then(withMinute),
   testReminder: () => request<{ sent: number }>("/api/me/reminder/test", { method: "POST" }),
   addPushSubscription: (body) =>
     request<void>("/api/me/push-subscriptions", { method: "POST", body: JSON.stringify(body) }),

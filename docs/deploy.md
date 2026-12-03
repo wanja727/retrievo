@@ -301,11 +301,11 @@ gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 
 
 ```
 브라우저 ─ 알림 켜기: 권한, 구독(endpoint와 키) ─▶ POST /api/me/push-subscriptions, PUT /api/me/reminder
-Cloud Scheduler ─ 매시 정각, OIDC 토큰 ─▶ POST /api/reminders/send
+Cloud Scheduler ─ 30분마다, OIDC 토큰 ─▶ POST /api/reminders/send
 서버 ─ 받을 시각이 된 사람 중 오늘 복습이 남고 아직 복습하지 않은 사람 ─▶ 푸시 서비스(Google, Apple, Mozilla) ─▶ 브라우저
 ```
 
-- 하루에 한 번만 보낸다. 같은 날 다시 불려도 두 번 보내지 않는다. 정각 호출을 놓치면 두 시간 안의 다음 호출이 보내고, 더 늦으면 그날은 보내지 않는다.
+- 하루에 한 번만 보낸다. 같은 날 다시 불려도 두 번 보내지 않는다. 받을 시각의 호출을 놓치면 두 시간 안의 다음 호출이 보내고, 더 늦으면 그날은 보내지 않는다.
 - 알림 내용은 받는 브라우저만 풀 수 있게 암호화한다. 내용에는 복습할 질문 수와 처음 나올 레슨의 제목만 넣는다. 문구는 몇 가지를 날마다 돌려 쓴다 (`reminder/ReminderCopy.java`).
 - 푸시 서비스가 없는 구독이라고 답하면(404, 410) 그 구독을 지운다.
 - **VAPID 키가 없으면 서버는 뜨고 알림만 꺼진다.** 화면에도 알림 설정이 보이지 않는다. 아래 설정을 마치기 전의 상태다.
@@ -335,16 +335,16 @@ Cloud Scheduler ─ 매시 정각, OIDC 토큰 ─▶ POST /api/reminders/send
 
    ```bash
    gcloud iam service-accounts create retrievo-scheduler --display-name="Retrievo 알림 발송 (Cloud Scheduler)"
-   gcloud scheduler jobs create http retrievo-reminders --location=asia-northeast3      --schedule="0 6-23 * * *" --time-zone="Asia/Seoul"      --uri="https://retrievo.kr/api/reminders/send" --http-method=POST      --oidc-service-account-email=retrievo-scheduler@$PROJECT_ID.iam.gserviceaccount.com      --oidc-token-audience="https://retrievo.kr/api/reminders/send"      --attempt-deadline=180s
+   gcloud scheduler jobs create http retrievo-reminders --location=asia-northeast3      --schedule="0,30 6-23 * * *" --time-zone="Asia/Seoul"      --uri="https://retrievo.kr/api/reminders/send" --http-method=POST      --oidc-service-account-email=retrievo-scheduler@$PROJECT_ID.iam.gserviceaccount.com      --oidc-token-audience="https://retrievo.kr/api/reminders/send"      --attempt-deadline=180s
    ```
 
-   - 사용자가 고를 수 있는 시각이 6시부터 23시까지라 그 시간에만 부른다. 무료로 쓸 수 있는 작업 3개 가운데 두 번째다 (`retrievo-keep-warm` 다음)
+   - 사용자가 고를 수 있는 시각이 오전 6시부터 오후 11시 30분까지 30분 단위라 그 시간에 30분마다 부른다. 처음에는 한 시간 단위(`0 6-23 * * *`)로 만들었고, 30분 단위를 넣으면서 콘솔에서 일정을 바꾼다. 바꾸기 전에는 30분으로 고른 사람이 다음 정각에 받는다(늦게라도 보내는 두 시간 안이라 빠지지는 않는다). 무료로 쓸 수 있는 작업 3개 가운데 두 번째다 (`retrievo-keep-warm` 다음)
    - 서비스 계정의 이름은 `retrievo-scheduler`여야 한다. 배포 워크플로가 `REMINDER_SERVICE_ACCOUNT`를 `retrievo-scheduler@<프로젝트 ID>.iam.gserviceaccount.com`으로 넣는다
    - audience는 서버의 `retrievo.reminders.audience`와 같아야 한다. 기본값은 `<RETRIEVO_PUBLIC_URL>/api/reminders/send`다
 5. **백엔드를 다시 배포한다.** Actions → Backend → Run workflow (main)
 6. **확인한다.**
    - `https://retrievo.kr/api/push/config`를 열면 `"enabled":true`와 공개 키가 보인다. `false`면 키를 읽지 못한 것이다. Cloud Run 로그에서 "VAPID 키"를 찾는다
-   - Cloud Scheduler → `retrievo-reminders` → **강제 실행**. 결과가 성공이고 Cloud Run 로그에 `복습 알림: N시, 대상 0명, ...`이 남으면 연결된 것이다
+   - Cloud Scheduler → `retrievo-reminders` → **강제 실행**. 결과가 성공이고 Cloud Run 로그에 `복습 알림: N시 M분, 대상 0명, ...`이 남으면 연결된 것이다
    - 결과가 401이면 서버가 토큰을 믿지 못한 것이다. 로그의 "알림 발송 호출의 토큰을 확인하지 못했다" 뒤에 이유가 있다. audience와 서비스 계정 이름을 4번과 맞춘다.
      2026-12-03에 운영에서 강제 실행이 성공했다. Vercel을 거쳐 공개 Cloud Run으로 가는 이 구성에서 토큰은 서명이 붙은 채로 닿는다
    - 그다음 아래 "실제 기기에서 확인"을 한다
@@ -354,11 +354,11 @@ Cloud Scheduler ─ 매시 정각, OIDC 토큰 ─▶ POST /api/reminders/send
 1. **Android Chrome**: `retrievo.kr`에 로그인 → "나" → 복습 알림을 켠다 → 브라우저의 권한 창에서 허용 → **시험 알림 보내기**. 몇 초 안에 "알림이 켜졌어요"가 온다. 누르면 앱이 열린다
 2. **설치한 앱(PWA)**: Chrome 메뉴 → "앱 설치"(또는 홈 화면에 추가)로 설치한 뒤 그 앱에서 1번을 한다. 앱을 닫아 둔 채로도 오는지 본다
 3. **아이폰** (iOS 16.4 이상): Safari 탭에서는 켜기 대신 "홈 화면에 추가하면..." 안내가 보여야 한다. 공유 → 홈 화면에 추가 → 홈 화면의 Retrievo를 열어 로그인 → 1번을 한다
-4. **정각 발송**: 어제 레슨을 하나 풀어 오늘 복습할 질문이 있는 계정으로, 오늘 복습하기 전에 받는 시각을 다음 정각으로 바꾼다. 정각에서 1분 안에 질문 수와 레슨 제목이 든 알림이 오고(문구는 날마다 다르다), 누르면 `/check`가 열린다
+4. **고른 시각의 발송**: 어제 레슨을 하나 풀어 오늘 복습할 질문이 있는 계정으로, 오늘 복습하기 전에 받는 시각을 다음 정각이나 30분으로 바꾼다. 그 시각에서 1분 안에 질문 수와 레슨 제목이 든 알림이 오고(문구는 날마다 다르다), 누르면 `/check`가 열린다
    - 고른 시각이 오늘 이미 지났으면 내일부터 보낸다. 오후 3시 20분에는 오후 4시 이후를 골라야 오늘 온다
    - Cloud Scheduler의 강제 실행으로는 앞당길 수 없다. 서버는 호출된 시각으로 받을 사람을 고르므로, 강제 실행은 그 시각에 받을 사람이 있을 때만 보낸다
 5. **레슨을 마친 화면의 제안**: 알림을 켜지 않은 브라우저에서 레슨 문제를 끝내면 "내일 알려 드릴까요?"가 보인다. "알림 받기"를 눌렀을 때만 권한 창이 뜬다. "괜찮아요"를 누르면 다음 레슨부터 보이지 않는다
-6. **끄기**: "나"에서 끄면 시험 알림 버튼이 사라지고, 다음 정각에 알림이 오지 않는다. 로그아웃해도 그 기기에는 오지 않는다
+6. **끄기**: "나"에서 끄면 시험 알림 버튼이 사라지고, 다음 받을 시각에 알림이 오지 않는다. 로그아웃해도 그 기기에는 오지 않는다
 
 알아 둘 것
 

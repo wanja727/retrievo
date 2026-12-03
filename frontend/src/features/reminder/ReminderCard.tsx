@@ -4,8 +4,10 @@ import { useState } from "react";
 import { api, type ReminderSetting } from "@/lib/api";
 import {
   deviceState,
-  hourLabel,
-  REMINDER_HOURS,
+  REMINDER_TIMES,
+  timeLabel,
+  timeOf,
+  timeValue,
   turnOffReminder,
   turnOnReminder,
   type DeviceState,
@@ -66,11 +68,11 @@ function Loaded({ initial }: { initial: ReminderState }) {
     setError(null);
     try {
       if (on) {
-        await turnOffReminder(setting.hour);
+        await turnOffReminder(setting);
         setSetting({ ...setting, enabled: false });
         setDevice("off");
       } else {
-        const result = await turnOnReminder(initial.publicKey, setting.hour);
+        const result = await turnOnReminder(initial.publicKey, setting);
         if (result === "on") {
           setSetting({ ...setting, enabled: true });
           setDevice("on");
@@ -85,12 +87,13 @@ function Loaded({ initial }: { initial: ReminderState }) {
     }
   };
 
-  const changeHour = async (hour: number) => {
+  const changeTime = async (value: number) => {
     const before = setting;
-    setSetting({ ...setting, hour });
+    const time = timeOf(value);
+    setSetting({ ...setting, ...time });
     setError(null);
     try {
-      await api.saveReminder({ enabled: true, hour });
+      await api.saveReminder({ enabled: true, ...time });
     } catch {
       setSetting(before);
       setError("시각을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.");
@@ -142,13 +145,13 @@ function Loaded({ initial }: { initial: ReminderState }) {
           <label className="flex h-14 items-center justify-between gap-3 border-t border-line px-4 text-[15px] font-medium">
             <span>받는 시각</span>
             <select
-              value={setting.hour}
-              onChange={(e) => changeHour(Number(e.target.value))}
+              value={timeValue(setting)}
+              onChange={(e) => changeTime(Number(e.target.value))}
               className="tile h-10 rounded-full px-3 text-[15px] font-normal text-ink"
             >
-              {REMINDER_HOURS.map((hour) => (
-                <option key={hour} value={hour}>
-                  {hourLabel(hour)}
+              {REMINDER_TIMES.map((time) => (
+                <option key={timeValue(time)} value={timeValue(time)}>
+                  {timeLabel(time)}
                 </option>
               ))}
             </select>
