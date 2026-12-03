@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   // "나" 화면의 버전. pnpm 스크립트로 실행하면 package.json의 version이 들어온다
   env: { NEXT_PUBLIC_APP_VERSION: process.env.npm_package_version ?? "" },
   partialPrefetching: true,
+  // 빌드 사이에 Turbopack 캐시(.next/cache/turbopack)를 쓰지 않는다. Vercel이 이 캐시를 되살려 빌드했을 때
+  // globals.css의 새 규칙만 빠진 CSS가 배포된 적이 있다 (2026-12-03, #58: 화면은 새 것인데 넓은 화면 틀이 빠졌다).
+  // 같은 커밋을 캐시 없이 빌드하면 정상이었다. 빌드가 조금 느려지는 대신 화면과 CSS가 어긋나지 않는다
+  experimental: { turbopackFileSystemCacheForBuild: false },
   // 레슨 본문 자료(scripts/lessons.mjs가 빌드 전에 적는다). 페이지는 빌드 때 만들지만, 메타데이터를 head에 받아야 하는
   // 봇(카카오톡 미리보기 같은 것)에는 요청 때 다시 그려서 서버 함수에도 실어 둔다
   outputFileTracingIncludes: {
