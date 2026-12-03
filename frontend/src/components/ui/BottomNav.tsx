@@ -45,16 +45,33 @@ const items = [
   },
 ] as const satisfies readonly { label: string; href: string; icon: ReactNode }[];
 
+type Label = (typeof items)[number]["label"];
+
 /**
  * 화면 아래에 붙는 메뉴. 내용이 목록이라 메뉴를 띄울 이유가 없다: 붙여야 내용이 메뉴 둘레로 비치지 않고 세로 공간도 덜 쓴다.
  * 지금 화면은 옅은 라벤더 알약과 테마 색으로 표시한다 (ADR-023)
+ *
+ * 넓은 화면(1024px부터)에서는 같은 메뉴가 왼쪽에 세로로 붙는다. 화면을 감싸는 main에 app-wide를 함께 준다 (globals.css).
+ * 화면의 맨 앞에 두고 좁은 화면에서는 order로 맨 아래에 보낸다. 넓은 화면에서 Tab이 메뉴부터 가게 하려는 것이다.
+ * wideOnly: 좁은 화면에서는 메뉴 없이 뒤로 가기만 있는 화면(찾아보기, 요금제)이 넓은 화면에서만 메뉴를 보인다
  */
-export function BottomNav({ active }: { active: (typeof items)[number]["label"] }) {
+export function BottomNav({ active, wideOnly = false }: { active: Label; wideOnly?: boolean }) {
   return (
     <nav
       aria-label="주요 메뉴"
-      className="bottom-bar sticky bottom-0 z-10 grid shrink-0 grid-cols-4 px-2 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))]"
+      className={`bottom-bar sticky bottom-0 z-10 order-last shrink-0 grid-cols-4 px-2 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))] lg:fixed lg:inset-y-0 lg:left-0 lg:order-none lg:flex lg:w-[232px] lg:flex-col lg:gap-1 lg:border-t-0 lg:border-r lg:border-line lg:px-3 lg:py-5 ${
+        wideOnly ? "hidden" : "grid"
+      }`}
     >
+      <Link href="/" className="mb-4 hidden h-11 items-center gap-2.5 px-3 text-[17px] font-semibold tracking-[-0.3px] lg:flex">
+        <span
+          className="flex size-7 items-center justify-center rounded-lg bg-accent text-[15px] font-bold text-white"
+          aria-hidden="true"
+        >
+          R
+        </span>
+        Retrievo
+      </Link>
       {items.map((item) => {
         const current = item.label === active;
         return (
@@ -62,12 +79,12 @@ export function BottomNav({ active }: { active: (typeof items)[number]["label"] 
             key={item.label}
             href={item.href}
             aria-current={current ? "page" : undefined}
-            className={`flex h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] ${
-              current ? "font-semibold text-accent-ink" : "font-medium text-soft"
+            className={`flex h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] lg:h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3 lg:text-[15px] lg:transition-colors ${
+              current ? "font-semibold text-accent-ink lg:bg-accent-soft" : "font-medium text-soft lg:hover:bg-surface"
             }`}
           >
             <span
-              className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${
+              className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors lg:size-auto lg:bg-transparent ${
                 current ? "bg-accent-soft" : ""
               }`}
             >

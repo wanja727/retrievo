@@ -88,7 +88,8 @@ export function TodayScreen() {
       : "";
 
   return (
-    <main className="app-frame">
+    <main className="app-frame app-wide">
+      <BottomNav active="오늘" />
       <header className="px-6 pt-5 pb-1">
         <p className="h-[18px] text-[13px] text-muted">{dateLabel}</p>
         <h1 className="mt-1 min-h-[30px] text-[22px] leading-[30px] font-semibold tracking-[-0.5px]">{hello}</h1>
@@ -107,18 +108,22 @@ export function TodayScreen() {
       )}
 
       {data && tasks && (
-        <>
-          <Tasks tasks={tasks} onHelp={() => setSheetOpen(true)} />
-          <Streak home={data.home} />
-          <Week home={data.home} lessons={tasks.lessonsThisWeek} />
-          <Recall rate={data.home.recall} />
-          <RoadmapCard map={roadmap(data.lessons)} />
-          <Units units={unitProgress(data.lessons)} />
-        </>
+        // 넓은 화면에서는 두 단으로 나눈다: 왼쪽은 오늘과 이번 주, 오른쪽은 길게 본 것. 좁은 화면에서는 감싼 틀이 없는 것과 같다
+        <div className="contents lg:grid lg:grid-cols-2 lg:items-start">
+          <div className="contents lg:block">
+            <Tasks tasks={tasks} onHelp={() => setSheetOpen(true)} />
+            <Streak home={data.home} />
+            <Week home={data.home} lessons={tasks.lessonsThisWeek} />
+          </div>
+          <div className="contents lg:block lg:[&>:first-child]:mt-3">
+            <Recall rate={data.home.recall} />
+            <RoadmapCard map={roadmap(data.lessons)} />
+            <Units units={unitProgress(data.lessons)} />
+          </div>
+        </div>
       )}
 
       <div className="mt-auto pt-6" />
-      <BottomNav active="오늘" />
 
       {showFirstRun && <FirstRunSheet title={sheetOpen ? "숫자의 뜻" : undefined} onClose={closeFirstRun} />}
     </main>

@@ -26,7 +26,7 @@ export function LoginScreen() {
   const notice = useClientValue<Notice>(readNotice, null);
 
   return (
-    <main className="app-frame celebrate">
+    <main className="app-frame celebrate compact">
       <section className="flex flex-1 flex-col justify-center px-6">
         <div className="flex items-center gap-2 text-[15px] font-semibold">
           <span

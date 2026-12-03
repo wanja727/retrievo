@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { BottomActions } from "@/components/ui/buttons";
 import { CloseIcon } from "@/components/ui/icons";
 import { api } from "@/lib/api";
 import { lessonProgress } from "@/lib/lessonProgress";
@@ -128,9 +129,10 @@ export function GraduateView({
         </section>
       )}
 
-      <div className="bottom-bar sticky bottom-0 mt-auto px-6 pt-4 pb-6">
+      <BottomActions>
         <button
           type="button"
+          data-primary
           onClick={onNext}
           disabled={!done}
           className={`flex h-14 w-full items-center justify-center rounded-full text-[17px] font-semibold transition-colors duration-500 ${
@@ -139,7 +141,7 @@ export function GraduateView({
         >
           {nextLabel}
         </button>
-      </div>
+      </BottomActions>
     </main>
   );
 }

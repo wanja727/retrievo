@@ -46,9 +46,10 @@ export function LessonsScreen() {
   const fresh = all.filter((p) => p.state === "new");
 
   return (
-    <main className="app-frame">
+    <main className="app-frame app-wide">
+      <BottomNav active="레슨" />
       <header className="flex h-14 shrink-0 items-center px-6">
-        <h1 className="text-[17px] font-semibold tracking-[-0.3px]">레슨</h1>
+        <h1 className="text-[17px] font-semibold tracking-[-0.3px] lg:text-[22px]">레슨</h1>
         <button
           type="button"
           onClick={() => setHelpOpen(true)}
@@ -59,84 +60,89 @@ export function LessonsScreen() {
         </button>
       </header>
 
-      {/*
-        찾아보기: 용어를 찾아 짧게 보고 레슨으로 간다. 레슨을 고르는 화면이라 여기에 둔다.
-        아이콘만 두면 레슨 목록 안에서 찾는 것으로 읽혀서, 찾아보기의 입력 칸과 같은 모양으로 보여 준다. 누르면 그 칸에 커서가 간다
-      */}
-      <Link
-        href="/terms?focus=1"
-        className="tile mx-4 mt-1 mb-3 flex h-12 shrink-0 items-center gap-2.5 rounded-full px-4 text-[15px] text-faint active:bg-surface"
-      >
-        <SearchIcon size={18} className="shrink-0 text-muted" />
-        <span className="truncate">궁금한 용어 찾기 · 예: persist가 뭐였지?</span>
-      </Link>
+      {/* 넓은 화면에서는 두 단으로 나눈다: 왼쪽에 찾아보기와 요약을 붙여 두고, 오른쪽에 레슨 목록. 좁은 화면에서는 감싼 틀이 없는 것과 같다 */}
+      <div className="contents lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+        <div className="contents lg:sticky lg:top-5 lg:block">
+          {/*
+            찾아보기: 용어를 찾아 짧게 보고 레슨으로 간다. 레슨을 고르는 화면이라 여기에 둔다.
+            아이콘만 두면 레슨 목록 안에서 찾는 것으로 읽혀서, 찾아보기의 입력 칸과 같은 모양으로 보여 준다. 누르면 그 칸에 커서가 간다
+          */}
+          <Link
+            href="/terms?focus=1"
+            className="tile mx-4 mt-1 mb-3 flex h-12 shrink-0 items-center gap-2.5 rounded-full px-4 text-[15px] text-faint active:bg-surface"
+          >
+            <SearchIcon size={18} className="shrink-0 text-muted" />
+            <span className="truncate">궁금한 용어 찾기 · 예: persist가 뭐였지?</span>
+          </Link>
 
-      {state.status === "loading" ? (
-        <div className="hero mx-4 mt-1 px-6 py-6" aria-busy="true" aria-label="불러오는 중">
-          <div className="h-10 w-40 rounded bg-white/70" />
-          <div className="mt-4 h-2 rounded bg-white/70" />
+          {state.status === "loading" ? (
+            <div className="hero mx-4 mt-1 px-6 py-6" aria-busy="true" aria-label="불러오는 중">
+              <div className="h-10 w-40 rounded bg-white/70" />
+              <div className="mt-4 h-2 rounded bg-white/70" />
+            </div>
+          ) : (
+            <Summary all={all} graduated={graduated.length} fresh={fresh.length} />
+          )}
         </div>
-      ) : (
-        <Summary all={all} graduated={graduated.length} fresh={fresh.length} />
-      )}
+        <div className="contents lg:block lg:[&>section:first-child]:mt-1">
+          {managed.length > 0 && (
+            <section className="mx-4 mt-6 flex flex-col gap-2" aria-labelledby="managed-title">
+              <SectionLabel id="managed-title" note="다음 확인이 가까운 순">
+                기억하는 중 {managed.length}
+              </SectionLabel>
+              {managed.map((p) => (
+                <ManagedRow key={p.lesson.id} progress={p} today={today} />
+              ))}
+            </section>
+          )}
 
-      {managed.length > 0 && (
-        <section className="mx-4 mt-6 flex flex-col gap-2" aria-labelledby="managed-title">
-          <SectionLabel id="managed-title" note="다음 확인이 가까운 순">
-            기억하는 중 {managed.length}
-          </SectionLabel>
-          {managed.map((p) => (
-            <ManagedRow key={p.lesson.id} progress={p} today={today} />
-          ))}
-        </section>
-      )}
+          {fresh.length > 0 && (
+            <section className="mx-4 mt-6 flex flex-col gap-2" aria-labelledby="fresh-title">
+              <SectionLabel id="fresh-title">시작 전 {fresh.length}</SectionLabel>
+              {fresh.map((p) => (
+                <Link
+                  key={p.lesson.id}
+                  href={appLessonHref(p.lesson.key)}
+                  className="card flex h-[62px] items-center gap-3 px-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[15px] font-medium tracking-[-0.2px]">{p.lesson.title}</div>
+                    <div className="mt-0.5 text-[13px] text-soft">
+                      {p.lesson.unit}
+                      {/* 무료 범위 밖 레슨은 당일 문제만 풀고 복습은 하지 않는다 */}
+                      {plan && !reviewsLesson(plan, p.lesson) && " · 복습은 유료 요금제"}
+                    </div>
+                  </div>
+                  <ArrowRightIcon size={16} className="text-faint" />
+                </Link>
+              ))}
+            </section>
+          )}
 
-      {fresh.length > 0 && (
-        <section className="mx-4 mt-6 flex flex-col gap-2" aria-labelledby="fresh-title">
-          <SectionLabel id="fresh-title">시작 전 {fresh.length}</SectionLabel>
-          {fresh.map((p) => (
-            <Link
-              key={p.lesson.id}
-              href={appLessonHref(p.lesson.key)}
-              className="card flex h-[62px] items-center gap-3 px-4"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-medium tracking-[-0.2px]">{p.lesson.title}</div>
-                <div className="mt-0.5 text-[13px] text-soft">
-                  {p.lesson.unit}
-                  {/* 무료 범위 밖 레슨은 당일 문제만 풀고 복습은 하지 않는다 */}
-                  {plan && !reviewsLesson(plan, p.lesson) && " · 복습은 유료 요금제"}
-                </div>
-              </div>
-              <ArrowRightIcon size={16} className="text-faint" />
-            </Link>
-          ))}
-        </section>
-      )}
-
-      {graduated.length > 0 && (
-        <section className="mx-4 mt-6 flex flex-col gap-2" aria-labelledby="graduated-title">
-          <SectionLabel id="graduated-title" note="복습에서 뺐어요">
-            장기 기억 {graduated.length}
-          </SectionLabel>
-          {graduated.map((p) => (
-            <Link
-              key={p.lesson.id}
-              href={appLessonHref(p.lesson.key)}
-              className="card flex h-[62px] items-center gap-3 px-4"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-medium tracking-[-0.2px]">{p.lesson.title}</div>
-                <div className="mt-0.5 text-[13px] text-soft">{p.lesson.unit}</div>
-              </div>
-              <RecordChip best={p.best} />
-            </Link>
-          ))}
-        </section>
-      )}
+          {graduated.length > 0 && (
+            <section className="mx-4 mt-6 flex flex-col gap-2" aria-labelledby="graduated-title">
+              <SectionLabel id="graduated-title" note="복습에서 뺐어요">
+                장기 기억 {graduated.length}
+              </SectionLabel>
+              {graduated.map((p) => (
+                <Link
+                  key={p.lesson.id}
+                  href={appLessonHref(p.lesson.key)}
+                  className="card flex h-[62px] items-center gap-3 px-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[15px] font-medium tracking-[-0.2px]">{p.lesson.title}</div>
+                    <div className="mt-0.5 text-[13px] text-soft">{p.lesson.unit}</div>
+                  </div>
+                  <RecordChip best={p.best} />
+                </Link>
+              ))}
+            </section>
+          )}
+        </div>
+      </div>
 
       <div className="mt-auto pt-6" />
-      <BottomNav active="레슨" />
 
       {helpOpen && <FirstRunSheet title="숫자의 뜻" onClose={() => setHelpOpen(false)} />}
     </main>
@@ -181,7 +187,7 @@ function Summary({ all, graduated, fresh }: { all: LessonProgress[]; graduated: 
             <span key={seg.cls} className={`min-w-2 basis-0 rounded-full ${seg.cls}`} style={{ flexGrow: seg.n }} />
           ))}
       </div>
-      <div className="mt-3 flex gap-4 text-[13px] text-muted">
+      <div className="mt-3 flex gap-4 text-[13px] text-muted lg:flex-wrap lg:gap-y-1 lg:whitespace-nowrap">
         <span className="flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
           장기 기억 {graduated}

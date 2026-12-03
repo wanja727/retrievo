@@ -36,7 +36,7 @@ export function SpokenInput({
 }) {
   return (
     <div>
-      <div className="rounded-2xl border border-accent-line px-4 py-2 focus-within:border-accent">
+      <div className="field rounded-2xl border border-accent-line px-4 py-2 focus-within:border-accent">
         <textarea
           id={id}
           value={speech.listening ? join(value, speech.interim) : value}
@@ -46,7 +46,7 @@ export function SpokenInput({
           readOnly={speech.listening}
           placeholder={speech.listening ? "듣고 있어요. 말해 보세요" : placeholder}
           aria-label={placeholder}
-          className="w-full resize-none bg-transparent py-1.5 text-[15px] leading-relaxed outline-none placeholder:text-faint disabled:text-sub"
+          className="w-full resize-none bg-transparent py-1.5 text-[15px] leading-relaxed outline-none placeholder:text-faint disabled:text-sub lg:min-h-[260px] lg:text-[16px]"
         />
       </div>
       {speech.error && (

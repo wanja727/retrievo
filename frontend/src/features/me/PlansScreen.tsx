@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { BottomNav } from "@/components/ui/BottomNav";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { LoadError } from "@/components/ui/LoadError";
@@ -93,7 +94,8 @@ export function PlansScreen() {
   };
 
   return (
-    <main className="app-frame">
+    <main className="app-frame app-wide narrow">
+      <BottomNav active="나" wideOnly />
       <header className="flex h-14 shrink-0 items-center px-3">
         <Link href="/me" aria-label="뒤로" className="flex size-10 items-center justify-center rounded-full text-sub">
           <ArrowRightIcon size={18} className="rotate-180" />
@@ -195,7 +197,7 @@ export function PlansScreen() {
       )}
 
       {data?.store && data.items.length > 0 && (
-        <BottomActions>
+        <BottomActions enter={false}>
           {message && (
             <p
               role={message.tone === "error" ? "alert" : "status"}

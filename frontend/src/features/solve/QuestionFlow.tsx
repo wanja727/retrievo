@@ -2,8 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { BottomActions, PrimaryButton } from "@/components/ui/buttons";
+import { KeyHint } from "@/components/ui/KeyHint";
 import { api, type QuestionView, type SubmissionMode, type SubmissionResult } from "@/lib/api";
 import { choiceOrder } from "@/lib/grading";
+import { choiceIndex, digitOf, keyTarget, letterRange, oxOf, plainKey, toggleLine, useKeydown, useShortcuts } from "@/lib/shortcuts";
 import { ChooseStep } from "./ChooseStep";
 import { ResultStep } from "./ResultStep";
 
@@ -55,10 +57,31 @@ export function QuestionFlow({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const shortcuts = useShortcuts();
+
   const setStep = (s: Step) => {
     setStepState(s);
     window.scrollTo(0, 0);
   };
+
+  // 글자 키로 보기를 고른다. 제출과 다음은 BottomActions가 Enter로 맡는다
+  const lineCount = question.type === "LINE_PICK" && question.code ? question.code.split("\n").length : 0;
+  useKeydown((e) => {
+    if (!shortcuts.on || step !== "choose" || submitting || !plainKey(e) || keyTarget(e.target) === "typing") return;
+    let picked: string | null | undefined;
+    if (question.type === "OX") {
+      picked = oxOf(e.code) ?? undefined;
+    } else if (lineCount > 0) {
+      const line = digitOf(e.code);
+      if (line !== null && line <= lineCount) picked = toggleLine(selected, line);
+    } else {
+      const index = choiceIndex(e.code, order.length);
+      if (index !== null) picked = String(order[index] + 1);
+    }
+    if (picked === undefined) return;
+    e.preventDefault();
+    setSelected(picked);
+  });
 
   const submit = async () => {
     if (!selected) return;
@@ -101,7 +124,14 @@ export function QuestionFlow({
           <PrimaryButton onClick={submit} disabled={!selected || submitting}>
             {submitting ? "채점하는 중" : "제출"}
           </PrimaryButton>
-          {!selected && <p className="pt-2 text-center text-[13px] text-soft">답을 고르면 제출할 수 있어요</p>}
+          {!selected && <p className="kbd-alt pt-2 text-center text-[13px] text-soft">답을 고르면 제출할 수 있어요</p>}
+          <KeyHint letters off="Enter로 제출해요.">
+            {question.type === "OX"
+              ? "O, X 키로 고르고 Enter로 제출해요."
+              : lineCount > 0
+                ? "숫자 키로 줄을 고르고 Enter로 제출해요."
+                : `${letterRange(order.length)} 키로 고르고 Enter로 제출해요.`}
+          </KeyHint>
         </BottomActions>
       </main>
     );
@@ -122,6 +152,7 @@ export function QuestionFlow({
         </PrimaryButton>
         {resultExtra}
         {nextHint && <p className="pt-2 text-center text-[13px] text-soft">{nextHint}</p>}
+        <KeyHint>Enter로 넘어가요.</KeyHint>
       </BottomActions>
     </main>
   );

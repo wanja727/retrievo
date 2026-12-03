@@ -23,9 +23,10 @@ export function ReportScreen() {
   }
 
   return (
-    <main className="app-frame">
+    <main className="app-frame app-wide">
+      <BottomNav active="기록" />
       <header className="flex h-14 shrink-0 items-center px-6">
-        <h1 className="text-[17px] font-semibold tracking-[-0.3px]">기록</h1>
+        <h1 className="text-[17px] font-semibold tracking-[-0.3px] lg:text-[22px]">기록</h1>
       </header>
       {state.status === "loading" ? (
         <div className="mx-4 mt-1" aria-busy="true" aria-label="불러오는 중">
@@ -36,18 +37,22 @@ export function ReportScreen() {
         <ReportBody report={state.data.report} home={state.data.home} />
       )}
       <div className="mt-auto" />
-      <BottomNav active="기록" />
     </main>
   );
 }
 
 function ReportBody({ report, home }: { report: Report; home: Home }) {
   return (
-    <div className="pb-8">
-      <Hero home={home} />
-      <CurveSection report={report} />
-      <ActivitySection report={report} />
-      <StageSection report={report} />
+    // 넓은 화면에서는 두 단으로 나눈다. 좁은 화면에서는 안쪽 틀이 없는 것과 같다
+    <div className="pb-8 lg:grid lg:grid-cols-2 lg:items-start">
+      <div className="contents lg:block">
+        <Hero home={home} />
+        <CurveSection report={report} />
+      </div>
+      <div className="contents lg:block lg:[&>:first-child]:mt-1">
+        <ActivitySection report={report} />
+        <StageSection report={report} />
+      </div>
     </div>
   );
 }
