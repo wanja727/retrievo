@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
 import { CheckIcon, CloseIcon } from "@/components/ui/icons";
 import { KeyHint } from "@/components/ui/KeyHint";
@@ -10,9 +10,13 @@ import {
   blankWidth,
   gradePoint,
   hintFor,
+  hintRest,
+  isRightSoFar,
   markOf,
   rightCount,
+  scriptOf,
   shownAnswer,
+  type BlankScript,
   type BlankPoint,
   type HintLevel,
   type PointResult,
@@ -25,16 +29,33 @@ import { Inline, TopBar } from "./parts";
 /**
  * 빈칸 채우기 카드 (시범으로 JPA 과정, docs/roadmap.md "빈칸 채우기 카드").
  * 질문 아래에 포인트 문장의 뼈대를 보이고 핵심 낱말만 빈칸으로 둔다. 칸의 너비가 글자 수를 알려 준다.
- * 낱말을 적고 확인하면 정해 둔 답과 같은지만 본다 (lib/blanks.ts). 모델을 부르지 않는다.
+ * 낱말을 적으면 정해 둔 답과 같은지만 본다 (lib/blanks.ts). 모델을 부르지 않는다.
  *
- * - 힌트는 포인트마다 있다. 한 번 누르면 초성, 한 번 더 누르면 첫 글자까지 보인다. 힌트를 본 포인트는 가물가물한 것으로 친다
- * - 확인한 뒤에는 뒤집는 카드의 뒷면처럼 포인트 전체와 모범 답을 보인다
+ * - 맞게 적은 칸은 그 자리에서 민트색과 체크로 바뀐다. 한글을 조합하는 중에는 판정하지 않고, 적는 도중에는 틀렸다고 하지 않는다.
+ *   맞은 칸도 잠그지 않는다 (받아 주는 답 하나가 다른 답의 앞부분일 수 있다)
+ * - 모든 칸이 맞으면 맞았다는 표시를 잠깐 보인 뒤 저절로 답(뒷면)으로 넘어간다. 모르면 "모르겠어요, 답 보기"로 넘어간다
+ * - 힌트는 포인트마다 있다. 한 번 누르면 초성, 한 번 더 누르면 첫 글자까지 칸 안에 흐리게 깔린다.
+ *   적는 동안에도 아직 적지 않은 부분은 계속 보인다. 힌트를 본 포인트는 가물가물한 것으로 친다
+ * - 칸의 앞머리에 답을 적는 글자("한", "EN", "12")가 있다. 맞으면 그 자리가 체크로 바뀐다
  * - 표시는 결과로 매긴다: 모든 빈칸을 힌트 없이 맞히면 "기억났어요", 아니면 "가물가물해요".
  *   받아 줄 답을 다 적어 두지 못했을 수 있어서, 틀렸다고 나온 답이 맞다고 보면 "기억났어요"로 바꿀 수 있다
  *
- * 키보드: Tab으로 칸을 옮긴다. Enter는 다음 칸으로 가고 마지막 칸에서는 확인한다. 폰에서는 자판의 이동 키가 같은 일을 해서
- * 자판을 내리지 않고 끝까지 적을 수 있다. 확인한 뒤의 Enter는 다음 카드다
+ * 키보드: Tab으로 칸을 옮긴다. Enter는 아직 맞히지 못한 다음 칸으로 간다. 폰에서는 자판의 이동 키가 같은 일을 해서
+ * 자판을 내리지 않고 끝까지 적을 수 있다. 답을 본 뒤의 Enter는 다음 카드다
  */
+
+/** 맞았다는 표시를 보여 주고 답으로 넘어가기까지 */
+const ADVANCE_MS = 500;
+/** 한글을 조합하다 멈춘 뒤 판정하기까지. 마지막 글자는 다음 키를 누르기 전까지 조합이 끝나지 않는다 */
+const SETTLE_MS = 400;
+/** 답으로 넘어온 직후에 Enter를 받지 않는 동안. 칸에서 누르던 Enter가 답을 건너뛰지 않게 한다 */
+const ENTER_GUARD_MS = 700;
+
+const SCRIPT: Record<BlankScript, { mark: string; name: string }> = {
+  ko: { mark: "한", name: "한글" },
+  en: { mark: "EN", name: "영문" },
+  num: { mark: "12", name: "숫자" },
+};
 export function BlankCard({
   card,
   points,
@@ -67,7 +88,38 @@ export function BlankCard({
   /** 틀렸다고 나온 답을 맞다고 보고 "기억났어요"로 바꿨는지 */
   const [overridden, setOverridden] = useState(false);
   const [peeking, setPeeking] = useState(false);
+  /** 지금 한글을 조합하고 있는 칸 ("포인트-빈칸"). 이 칸은 판정하지 않는다 */
+  const [composing, setComposing] = useState<string | null>(null);
+  const [enterReady, setEnterReady] = useState(false);
   const formRef = useRef<HTMLOListElement>(null);
+  const settle = useRef<number | undefined>(undefined);
+
+  /** 칸마다 지금 맞게 적혀 있는지 */
+  const solved = points.map((point, p) =>
+    blanksOf(point).map((blank, b) => isRightSoFar(inputs[p][b], blank, composing === `${p}-${b}`)),
+  );
+  const allSolved = solved.every((row) => row.every(Boolean));
+  const graded = results !== null;
+
+  // 모든 칸이 맞으면 표시를 잠깐 보여 준 뒤 답으로 넘어간다
+  useEffect(() => {
+    if (!allSolved || graded) return;
+    const timer = window.setTimeout(() => {
+      setResults(points.map((p, i) => gradePoint(p, inputs[i], hints[i])));
+      onGraded();
+    }, ADVANCE_MS);
+    return () => window.clearTimeout(timer);
+    // 칸이 모두 맞은 순간의 값으로 넘어간다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allSolved, graded]);
+
+  useEffect(() => {
+    if (!graded) return;
+    const timer = window.setTimeout(() => setEnterReady(true), ENTER_GUARD_MS);
+    return () => window.clearTimeout(timer);
+  }, [graded]);
+
+  useEffect(() => () => window.clearTimeout(settle.current), []);
 
   // 키보드를 쓰는 넓은 화면에서는 바로 적을 수 있게 첫 칸에 커서를 둔다. 폰에서는 자판이 질문을 가리므로 두지 않는다
   useEffect(() => {
@@ -85,17 +137,36 @@ export function BlankCard({
     onGraded();
   };
 
-  const type = (p: number, b: number, value: string) =>
+  const type = (p: number, b: number, e: ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
     setInputs((all) => all.map((row, i) => (i === p ? row.map((v, j) => (j === b ? value : v)) : row)));
+    // 조합하는 동안에는 판정을 미룬다. 조합이 끝나거나(다음 글자, Enter, 칸을 떠남) 잠깐 멈추면 판정한다
+    window.clearTimeout(settle.current);
+    if ((e.nativeEvent as InputEvent).isComposing) {
+      setComposing(`${p}-${b}`);
+      settle.current = window.setTimeout(() => setComposing(null), SETTLE_MS);
+    } else {
+      setComposing(null);
+    }
+  };
 
-  /** Enter: 다음 칸으로, 마지막 칸이면 확인한다. 한글을 조합하는 중의 Enter는 글자를 정하는 것이라 넘기지 않는다 */
+  const endComposing = () => {
+    window.clearTimeout(settle.current);
+    setComposing(null);
+  };
+
+  /**
+   * Enter: 아직 맞히지 못한 다음 칸으로 간다 (끝까지 가면 앞에서부터). 모두 맞았으면 기다리지 않고 답으로 넘어간다.
+   * 한글을 조합하는 중의 Enter는 글자를 정하는 것이라 넘기지 않는다. 모르는 채로 답을 보는 것은 아래의 버튼이 한다
+   */
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter" || e.nativeEvent.isComposing || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
+    if (allSolved) return grade();
     const all = [...(formRef.current?.querySelectorAll<HTMLInputElement>("input") ?? [])];
-    const next = all[all.indexOf(e.currentTarget) + 1];
-    if (next) next.focus();
-    else grade();
+    const from = all.indexOf(e.currentTarget);
+    const order = [...all.slice(from + 1), ...all.slice(0, from)];
+    order.find((input) => input.dataset.solved !== "true")?.focus();
   };
 
   const topBar = (
@@ -115,6 +186,8 @@ export function BlankCard({
     const final: Mark = overridden ? "known" : auto;
     const { right, total: blanks } = rightCount(results);
     const hinted = results.some((r) => r.hinted);
+    /** 비워 둔 칸이 있으면 "같은 뜻으로 적었어요"가 성립하지 않는다 */
+    const allTyped = inputs.every((row) => row.every((v) => v.trim() !== ""));
     return (
       <main className="app-frame">
         {topBar}
@@ -203,10 +276,10 @@ export function BlankCard({
             </div>
           </article>
         </div>
-        <BottomActions>
+        <BottomActions enter={enterReady}>
           <PrimaryButton onClick={() => onMark(final)}>{index + 1 < total ? "다음 카드" : "마치기"}</PrimaryButton>
           {/* 힌트를 봤으면 바꿀 수 없다: 혼자서는 꺼내지 못한 것이다 */}
-          {right < blanks && !hinted && (
+          {right < blanks && !hinted && allTyped && (
             <TextButton onClick={() => setOverridden((v) => !v)}>
               {overridden ? "가물가물해요로 되돌리기" : "같은 뜻으로 적었어요, 기억났어요로 바꾸기"}
             </TextButton>
@@ -244,23 +317,57 @@ export function BlankCard({
                       if (typeof part === "string") return <Inline key={i} text={part} />;
                       b += 1;
                       const at = b;
+                      const value = inputs[p][at];
+                      const ok = solved[p][at];
+                      const script = SCRIPT[scriptOf(part)];
                       const letters = [...shownAnswer(part)].filter((c) => c !== " ").length;
+                      const rest = level > 0 && !ok ? hintRest(hintFor(part, level), value) : "";
                       return (
-                        <input
+                        <span
                           key={i}
-                          type="text"
-                          value={inputs[p][at]}
-                          onChange={(e) => type(p, at, e.target.value)}
-                          onKeyDown={onEnter}
-                          aria-label={`포인트 ${p + 1}의 빈칸${blanks.length > 1 ? ` ${at + 1}` : ""}, ${letters}글자`}
-                          enterKeyHint={p === lastPoint && at === blanks.length - 1 ? "done" : "next"}
-                          autoComplete="off"
-                          autoCapitalize="none"
-                          autoCorrect="off"
-                          spellCheck={false}
-                          className="mx-1 inline-block h-9 max-w-full rounded-lg border border-line-strong bg-surface px-1.5 text-center align-middle text-[16px] font-semibold text-accent-ink focus:border-accent focus:bg-white"
-                          style={{ width: `calc(${blankWidth(part)}em + 18px)` }}
-                        />
+                          className={`field mx-1 inline-flex h-9 max-w-full items-center rounded-lg border align-middle transition-colors duration-150 motion-reduce:transition-none ${
+                            ok ? "border-ok bg-ok-soft" : "border-line-strong bg-surface focus-within:border-accent focus-within:bg-white"
+                          }`}
+                        >
+                          {/* 답을 적는 글자. 맞으면 체크로 바뀐다. 낭독기에는 칸의 이름으로 알린다 */}
+                          <span
+                            aria-hidden="true"
+                            className={`flex w-7 shrink-0 items-center justify-center self-stretch border-r text-[11px] leading-none font-semibold ${
+                              ok ? "border-ok/30 text-ok-ink" : "border-line text-muted"
+                            }`}
+                          >
+                            {ok ? <CheckIcon size={13} strokeWidth={3} className="pop" /> : script.mark}
+                          </span>
+                          <span className="relative flex h-full items-center pl-1.5">
+                            {rest && (
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-y-0 left-1.5 flex items-center text-[16px] font-semibold whitespace-pre"
+                              >
+                                <span className="invisible">{value}</span>
+                                <span className="text-soft/70">{rest}</span>
+                              </span>
+                            )}
+                            <input
+                              type="text"
+                              value={value}
+                              onChange={(e) => type(p, at, e)}
+                              onCompositionEnd={endComposing}
+                              onBlur={endComposing}
+                              onKeyDown={onEnter}
+                              data-solved={ok}
+                              aria-label={`포인트 ${p + 1}의 빈칸${blanks.length > 1 ? ` ${at + 1}` : ""}, ${script.name} ${letters}글자${ok ? ", 맞았어요" : ""}`}
+                              aria-describedby={level > 0 ? `hint-${p}` : undefined}
+                              enterKeyHint={p === lastPoint && at === blanks.length - 1 ? "done" : "next"}
+                              autoComplete="off"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              className={`relative h-full bg-transparent pr-1.5 text-[16px] font-semibold ${ok ? "text-ok-ink" : "text-accent-ink"}`}
+                              style={{ width: `calc(${blankWidth(part)}em + 10px)` }}
+                            />
+                          </span>
+                        </span>
                       );
                     })}
                   </p>
@@ -274,10 +381,10 @@ export function BlankCard({
                     >
                       {level === 0 ? "힌트" : level === 1 ? "첫 글자 보기" : "힌트를 다 봤어요"}
                     </button>
+                    {/* 힌트는 칸 안에 흐리게 보인다. 낭독기에는 글로 읽어 준다 */}
                     {level > 0 && (
-                      <span className="text-[15px] font-medium tracking-[1px] text-sub" aria-live="polite">
-                        <span className="sr-only">힌트: </span>
-                        {blanks.map((blank) => hintFor(blank, level)).join(",  ")}
+                      <span id={`hint-${p}`} className="sr-only" aria-live="polite">
+                        힌트: {blanks.map((blank) => hintFor(blank, level)).join(", ")}
                       </span>
                     )}
                   </div>
@@ -285,15 +392,25 @@ export function BlankCard({
               );
             })}
           </ol>
+          <p className="sr-only" aria-live="polite">
+            {allSolved ? "빈칸을 모두 맞혔어요. 답으로 넘어가요." : ""}
+          </p>
           <p className="mt-auto pt-6 text-center text-[13px] leading-relaxed text-soft">
-            모르는 칸은 비워 둬도 돼요. 힌트를 보면 가물가물해요로 표시해요
+            다 맞히면 저절로 답으로 넘어가요. 힌트를 보면 가물가물해요로 표시해요
           </p>
         </article>
       </div>
-      <BottomActions>
-        <PrimaryButton onClick={grade}>답 확인하기</PrimaryButton>
+      {/* 주 버튼이 없다: 맞히면 저절로 넘어간다. 답을 보는 버튼은 포기하는 것이라 테마 색을 주지 않고 Enter도 걸지 않는다 */}
+      <BottomActions enter={false}>
+        <button
+          type="button"
+          onClick={grade}
+          className="flex h-14 w-full items-center justify-center rounded-full border border-line-strong bg-white text-[17px] font-semibold text-ink-2 active:bg-surface"
+        >
+          모르겠어요, 답 보기
+        </button>
         {index > 0 && <TextButton onClick={onBack}>앞 카드로 돌아가기</TextButton>}
-        <KeyHint>Tab으로 칸을 옮기고, 마지막 칸에서 Enter로 확인해요.</KeyHint>
+        <KeyHint>Tab이나 Enter로 칸을 옮겨요. 다 맞히면 저절로 넘어가요.</KeyHint>
       </BottomActions>
     </main>
   );

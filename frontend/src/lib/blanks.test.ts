@@ -5,7 +5,10 @@ import {
   blankWidth,
   gradePoint,
   hintFor,
+  hintRest,
   isRight,
+  isRightSoFar,
+  scriptOf,
   markOf,
   normalize,
   parseBlankPoint,
@@ -103,6 +106,68 @@ describe("답 맞추기", () => {
 
   it("조합형으로 들어온 한글도 같은 글자로 본다", () => {
     expect(isRight("스냅샷".normalize("NFD"), blank("스냅샷"))).toBe(true);
+  });
+});
+
+describe("적는 도중의 판정", () => {
+  it("조합하는 중에는 답과 같아도 판정하지 않는다", () => {
+    const b = blank("커밋");
+    expect(isRightSoFar("커밋", b, true)).toBe(false);
+    expect(isRightSoFar("커밋", b, false)).toBe(true);
+  });
+
+  it("조합이 끝나기 전의 낱자와 덜 적은 말은 맞은 것이 아니다", () => {
+    const b = blank("스냅샷");
+    expect(isRightSoFar("ㅅ", b, false)).toBe(false);
+    expect(isRightSoFar("스냅", b, false)).toBe(false);
+    expect(isRightSoFar("스냅샤", b, false)).toBe(false);
+  });
+
+  it("답 하나가 다른 답의 앞부분이어도 잠기지 않는다: 더 적으면 꺼졌다가 다시 켜진다", () => {
+    const b = blank("커밋", "커밋하다");
+    expect(isRightSoFar("커밋", b, false)).toBe(true);
+    expect(isRightSoFar("커밋하", b, false)).toBe(false);
+    expect(isRightSoFar("커밋하다", b, true)).toBe(false);
+    expect(isRightSoFar("커밋하다", b, false)).toBe(true);
+  });
+
+  it("띄어 쓰는 답은 띄기 전의 앞부분도 받는 답일 때만 먼저 켜진다", () => {
+    const b = blank("쿼리 수", "쿼리");
+    expect(isRightSoFar("쿼리 ", b, false)).toBe(true);
+    expect(isRightSoFar("쿼리 수", b, false)).toBe(true);
+    expect(isRightSoFar("영속성 ", blank("영속성 컨텍스트"), false)).toBe(false);
+  });
+
+  it("두 표기가 모두 쓰이는 이름은 어느 쪽으로 적어도 받는다", () => {
+    const b = blank("Hibernate", "하이버네이트");
+    expect(isRightSoFar("hibernate", b, false)).toBe(true);
+    expect(isRightSoFar("하이버네이트", b, false)).toBe(true);
+    expect(isRightSoFar("하이버", b, false)).toBe(false);
+  });
+});
+
+describe("칸 안의 힌트와 글자 표시", () => {
+  it("적은 글자만큼 힌트의 앞을 걷어 낸다", () => {
+    expect(hintRest("ㅅㄴㅅ", "")).toBe("ㅅㄴㅅ");
+    expect(hintRest("ㅅㄴㅅ", "스")).toBe("ㄴㅅ");
+    expect(hintRest("ㅅㄴㅅ", "스냅ㅅ")).toBe("");
+    expect(hintRest("ㅅㄴㅅ", "스냅샷이")).toBe("");
+    expect(hintRest("f····", "fl")).toBe("···");
+  });
+
+  it("띄어쓰기는 세지 않아서 붙여 적어도 밀리지 않는다", () => {
+    expect(hintRest("ㅆㄱ ㅈㅇ", "쓰기")).toBe(" ㅈㅇ");
+    expect(hintRest("ㅆㄱ ㅈㅇ", "쓰기 ")).toBe("ㅈㅇ");
+    expect(hintRest("ㅆㄱ ㅈㅇ", "쓰기지")).toBe("ㅇ");
+    expect(hintRest("ㅆㄱ ㅈㅇ", "쓰기 지")).toBe("ㅇ");
+  });
+
+  it("문장에 원래 있던 말로 한글, 영문, 숫자를 가른다", () => {
+    expect(scriptOf(blank("스냅샷", "snapshot"))).toBe("ko");
+    expect(scriptOf(blank("1차 캐시"))).toBe("ko");
+    expect(scriptOf(blank("Hibernate", "하이버네이트"))).toBe("en");
+    expect(scriptOf(blank("`@Version`", "버전"))).toBe("en");
+    expect(scriptOf(blank("50", "오십"))).toBe("num");
   });
 });
 

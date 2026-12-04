@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { blankPoints, blanksOf, hintFor, parseBlankPoint, plainOf, shownAnswer } from "../../../lib/blanks";
+import { blankPoints, blanksOf, hintFor, parseBlankPoint, plainOf, scriptOf, shownAnswer } from "../../../lib/blanks";
 import { jpaBlanks } from "./jpa";
 
 describe("JPA 빈칸 데이터", () => {
@@ -25,6 +25,15 @@ describe("JPA 빈칸 데이터", () => {
       for (const b of points.flatMap((marked) => blanksOf(parseBlankPoint(marked)))) {
         expect(b.answers.every((a) => a.trim() !== ""), key).toBe(true);
         expect(hintFor(b, 1), key).toHaveLength([...shownAnswer(b)].length);
+      }
+    }
+  });
+
+  it("영문으로 적는 칸은 한글 표기도 받는다 (Hibernate와 하이버네이트)", () => {
+    for (const [key, points] of entries) {
+      for (const b of points.flatMap((marked) => blanksOf(parseBlankPoint(marked)))) {
+        if (scriptOf(b) !== "en") continue;
+        expect(b.answers.some((a) => /[가-힣]/.test(a)), `${key}: ${shownAnswer(b)}`).toBe(true);
       }
     }
   });

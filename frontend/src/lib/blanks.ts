@@ -4,6 +4,7 @@ import { splitPoint, type Mark } from "./cards";
 /**
  * 빈칸 채우기 카드 (docs/roadmap.md "빈칸 채우기 카드"). 포인트 문장의 뼈대는 보이고 핵심 낱말만 빈칸이다.
  * 낱말을 적으면 정해 둔 답과 같은지만 본다. 모델을 부르지 않아서 채점이 늘 같고 바로 끝난다.
+ * 이 파일은 화면을 모른다. 매일 복습의 확인을 빈칸 채우기로 바꿀 때 그대로 가져다 쓴다.
  *
  * 빈칸은 포인트 문장에 표시를 넣어 적는다: "찍어 둔 {스냅샷|snapshot}과 지금 값을 비교해요".
  * 중괄호 안의 첫 낱말이 문장에 원래 있던 말이고, 그 뒤는 같은 답으로 받아 주는 말이다.
@@ -73,6 +74,16 @@ export function isRight(input: string, blank: Blank): boolean {
   return typed !== "" && blank.answers.some((a) => normalize(a) === typed);
 }
 
+/**
+ * 적는 도중에 "맞았어요"를 보여도 되는가. 한글을 조합하는 중(composing)에는 판정하지 않는다:
+ * "커미"에 ㅅ을 붙이는 중처럼 글자가 아직 바뀌고 있어서, 스쳐 가는 모양이 답과 같아질 수 있다.
+ * 맞아도 칸을 잠그지 않는다. 받아 주는 답 하나가 다른 답의 앞부분일 때("커밋"과 "커밋하다")
+ * 더 적으면 "커밋하"에서 표시가 꺼졌다가 "커밋하다"에서 다시 켜진다. 적는 도중에는 틀렸다고 하지 않는다
+ */
+export function isRightSoFar(input: string, blank: Blank, composing: boolean): boolean {
+  return !composing && isRight(input, blank);
+}
+
 /** 화면에 보이는 정답: 코드 표시를 뗀 원래 낱말 */
 export function shownAnswer(blank: Blank): string {
   return blank.answers[0].replace(/`/g, "");
@@ -106,6 +117,33 @@ export function hintFor(blank: Blank, level: HintLevel): string {
   }
   let shown = 0;
   return chars.map((c) => (c === " " ? c : shown++ < level ? c : "·")).join("");
+}
+
+/**
+ * 칸 안에 흐리게 깔아 두는 힌트에서 아직 적지 않은 부분. 적은 글자 수만큼 힌트의 앞을 걷어 낸다.
+ * 띄어쓰기는 세지 않는다: "쓰기지연"처럼 붙여 적어도 남은 힌트가 밀리지 않는다
+ */
+export function hintRest(hint: string, typed: string): string {
+  let left = [...typed].filter((c) => c.trim() !== "").length;
+  const chars = [...hint];
+  let i = 0;
+  while (i < chars.length && left > 0) {
+    if (chars[i] !== " ") left -= 1;
+    i += 1;
+  }
+  // 띄어 쓴 바로 뒤라면 힌트의 띄어쓰기도 이미 적은 것이다
+  if (chars[i] === " " && /\s$/.test(typed)) i += 1;
+  return chars.slice(i).join("");
+}
+
+/** 답을 적는 글자: 한글, 영문, 숫자. 칸 옆의 작은 표시("한", "EN", "12")로 알려 준다 */
+export type BlankScript = "ko" | "en" | "num";
+
+/** 문장에 원래 있던 말의 글자를 따른다. 다른 표기(Hibernate, 하이버네이트)로 적어도 받아 주는 것은 그대로다 */
+export function scriptOf(blank: Blank): BlankScript {
+  const answer = shownAnswer(blank);
+  if ([...answer].some(isHangul)) return "ko";
+  return /^[\d\s.,]+$/.test(answer) ? "num" : "en";
 }
 
 /** 빈칸의 너비(em). 글자 수를 짐작할 수 있게 정답의 길이를 따른다. 한글은 한 칸, 영문과 숫자는 반 칸 남짓 */

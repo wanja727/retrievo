@@ -9,6 +9,7 @@ import type { BlankSpecs } from "@/lib/blanks";
  * - 딱 떨어지는 낱말(용어, 동작, 결과)만. 문맥으로 답이 하나로 정해지지 않으면 받아 줄 답을 넓히거나 빈칸으로 만들지 않는다
  * - 활용하는 말("지워지지")과 문장 끝 괄호 안의 말은 빈칸으로 만들지 않는다
  * - 한 질문의 다른 포인트나 질문 글에 답이 그대로 나오는 낱말은 피한다
+ * - 영문 이름(Hibernate, DTO, flush)은 한글 표기도 받고, 한글로 굳은 외래어(프록시, 트랜잭션)는 영문도 받는다. 흔한 다른 표기(플러쉬, 프락시)도 받는다
  * - 모든 포인트에 빈칸을 둘 수 없는 질문은 넣지 않는다 (뒤집는 카드로 나온다)
  */
 export const jpaBlanks: BlankSpecs = {
@@ -22,7 +23,7 @@ export const jpaBlanks: BlankSpecs = {
   // 엔티티 클래스는 어떻게 테이블이 되나요?
   "jpa-basics/q2": [
     "{어노테이션|애노테이션|annotation}으로 매핑 정보를 적어요 (`@Entity`는 클래스를 테이블로, `@Id`는 기본 키, `@Column`은 컬럼 이름과 제약)",
-    "{Hibernate|하이버네이트}가 그 어노테이션을 읽어서 처리해요 (클래스대로 테이블을 만들고, 저장하고 조회할 SQL도 대신 만들어요)",
+    "{Hibernate|하이버네이트|하이버네이트 ORM}가 그 어노테이션을 읽어서 처리해요 (클래스대로 테이블을 만들고, 저장하고 조회할 SQL도 대신 만들어요)",
   ],
   // 리포지토리는 인터페이스만 썼는데 어떻게 동작하나요?
   "jpa-basics/q3": [
@@ -39,7 +40,7 @@ export const jpaBlanks: BlankSpecs = {
   // 영속성 컨텍스트는 무엇이고 언제 생기나요?
   "jpa-persistence-context/q1": [
     "엔티티를 담아 두고 {관리|추적|보관}하는 작업 공간이에요 (id로 구분해 담고, `EntityManager`가 다뤄요)",
-    "스프링에서는 {트랜잭션|transaction|tx}이 시작될 때 생겨요 (트랜잭션이 끝날 때 닫혀요)",
+    "스프링에서는 {트랜잭션|트랜젝션|transaction|tx}이 시작될 때 생겨요 (트랜잭션이 끝날 때 닫혀요)",
   ],
   // 같은 id를 두 번 조회하면 왜 SELECT가 한 번인가요?
   "jpa-persistence-context/q2": [
@@ -47,12 +48,12 @@ export const jpaBlanks: BlankSpecs = {
   ],
   // persist한 엔티티의 INSERT는 언제, 어떤 순서로 나가나요?
   "jpa-persistence-context/q3": [
-    "바로 나가지 않고 모아 두었다가 {flush|플러시|커밋|commit}할 때 한꺼번에 나가요 (쓰기 지연. 보통 트랜잭션 커밋 직전이에요)",
+    "바로 나가지 않고 모아 두었다가 {flush|플러시|플러쉬|커밋|commit}할 때 한꺼번에 나가요 (쓰기 지연. 보통 트랜잭션 커밋 직전이에요)",
     "순서는 코드에 적은 순서가 아니라 {INSERT|인서트|삽입}, {UPDATE|업데이트|수정}, {DELETE|딜리트|삭제} 순서예요",
   ],
   // save()를 부르지 않았는데 왜 UPDATE가 나가나요?
   "jpa-persistence-context/q4": [
-    "찍어 둔 {스냅샷|스냅숏|snapshot}과 지금 값을 비교해요 (스냅샷은 조회할 때 찍어 두고, 비교는 flush할 때 해요)",
+    "찍어 둔 {스냅샷|스냅숏|스냅샵|snapshot}과 지금 값을 비교해요 (스냅샷은 조회할 때 찍어 두고, 비교는 flush할 때 해요)",
     "값이 바뀐 엔티티는 JPA가 {UPDATE|업데이트|update문|수정}를 직접 만들어 보내요 (변경 감지)",
   ],
   // 트랜잭션 밖에서 바꾼 값은 왜 저장되지 않나요?
@@ -80,7 +81,7 @@ export const jpaBlanks: BlankSpecs = {
   // 프록시와 지연 로딩
   // 지연 로딩이면 연관 필드에는 무엇이 들어 있나요?
   "proxy-lazy-loading/q1": [
-    "진짜 엔티티 대신 {프록시|proxy}(가짜 객체)가 들어 있어요 (엔티티 클래스를 상속해 Hibernate가 만든 객체예요)",
+    "진짜 엔티티 대신 {프록시|프락시|proxy}(가짜 객체)가 들어 있어요 (엔티티 클래스를 상속해 Hibernate가 만든 객체예요)",
     "프록시는 {id|아이디|식별자|pk|기본 키}만 알고 나머지 값은 비어 있어요 (연관 테이블은 아직 조회하지 않았어요)",
   ],
   // 프록시는 언제 SELECT를 보내나요?
@@ -89,11 +90,11 @@ export const jpaBlanks: BlankSpecs = {
   ],
   // LazyInitializationException은 왜 나나요?
   "proxy-lazy-loading/q3": [
-    "{영속성 컨텍스트|영속성컨텍스트|persistence context|세션|session}가 닫힌 뒤에(트랜잭션이 끝난 뒤에) 초기화되지 않은 {프록시|proxy}를 읽어서 나요 (SELECT를 부탁할 영속성 컨텍스트가 없어서 초기화하지 못해요)",
+    "{영속성 컨텍스트|영속성컨텍스트|persistence context|세션|session}가 닫힌 뒤에(트랜잭션이 끝난 뒤에) 초기화되지 않은 {프록시|프락시|proxy}를 읽어서 나요 (SELECT를 부탁할 영속성 컨텍스트가 없어서 초기화하지 못해요)",
   ],
   // LazyInitializationException은 어떻게 막나요?
   "proxy-lazy-loading/q4": [
-    "트랜잭션이 끝나기 전에 연관을 미리 읽어 두거나, 조회할 때 join해서 함께 가져오거나({fetch join|페치 조인|패치 조인}), 필요한 값을 {DTO|디티오}로 옮겨 돌려줘요 (하나 이상 말하면 돼요)",
+    "트랜잭션이 끝나기 전에 연관을 미리 읽어 두거나, 조회할 때 join해서 함께 가져오거나({fetch join|페치 조인|패치 조인}), 필요한 값을 {DTO|디티오|데이터 전송 객체}로 옮겨 돌려줘요 (하나 이상 말하면 돼요)",
   ],
 
   // JPA N+1 문제
@@ -123,7 +124,7 @@ export const jpaBlanks: BlankSpecs = {
   ],
   // OSIV를 켜면 컨트롤러에서 무엇이 되나요?
   "osiv/q2": [
-    "트랜잭션이 끝난 뒤에도 컨트롤러에서 {지연 로딩|lazy loading|레이지 로딩}이 돼요 (`LazyInitializationException`이 나지 않아요)",
+    "트랜잭션이 끝난 뒤에도 컨트롤러에서 {지연 로딩|lazy loading|레이지 로딩|lazy|레이지}이 돼요 (`LazyInitializationException`이 나지 않아요)",
   ],
   // OSIV를 켜 두면 무엇을 잃나요?
   "osiv/q3": [
@@ -133,18 +134,18 @@ export const jpaBlanks: BlankSpecs = {
   // OSIV를 켜면 컨트롤러에서 바꾼 엔티티는 어떻게 되나요?
   "osiv/q4": [
     "트랜잭션이 끝났어도 엔티티가 {영속|managed|관리} 상태로 남아 있어요",
-    "같은 요청에서 다른 쓰기 트랜잭션이 {커밋|commit|flush|플러시}될 때 함께 저장돼요 (커밋할 때 영속성 컨텍스트 전체를 flush해요)",
+    "같은 요청에서 다른 쓰기 트랜잭션이 {커밋|commit|flush|플러시|플러쉬}될 때 함께 저장돼요 (커밋할 때 영속성 컨텍스트 전체를 flush해요)",
   ],
   // OSIV를 끄면 지연 로딩은 어디서 끝내나요?
   "osiv/q5": [
-    "서비스의 {트랜잭션|transaction|tx} 안에서 끝내요",
-    "밖으로는 엔티티 대신 필요한 값만 담은 {DTO|디티오}를 돌려줘요",
+    "서비스의 {트랜잭션|트랜젝션|transaction|tx} 안에서 끝내요",
+    "밖으로는 엔티티 대신 필요한 값만 담은 {DTO|디티오|데이터 전송 객체}를 돌려줘요",
   ],
 
   // cascade와 orphanRemoval
   // 부모만 저장하면 자식은 어떻게 되나요?
   "cascade-orphan/q1": [
-    "{cascade|캐스케이드}가 없으면 자식은 저장되지 않아요 (JPA는 엔티티를 하나씩 따로 저장해요)",
+    "{cascade|캐스케이드|캐스캐이드}가 없으면 자식은 저장되지 않아요 (JPA는 엔티티를 하나씩 따로 저장해요)",
     "cascade({`PERSIST`|퍼시스트}나 `ALL`)를 붙이면 부모를 저장할 때 자식도 함께 저장돼요",
   ],
   // cascade와 orphanRemoval은 언제 쓰나요?
@@ -169,7 +170,7 @@ export const jpaBlanks: BlankSpecs = {
   ],
   // 벌크 연산에서 빠지는 것은 무엇인가요?
   "jpa-bulk-update/q4": [
-    "빠지는 것은 {`@Version`|버전}이 오르는 것, 엔티티 {콜백|callback}(`@PreUpdate`)이 불리는 것, 벌크 DELETE에서 {cascade|캐스케이드}를 따르는 것이에요 (둘 이상 말하면 돼요)",
+    "빠지는 것은 {`@Version`|버전}이 오르는 것, 엔티티 {콜백|callback|콜백 메서드}(`@PreUpdate`)이 불리는 것, 벌크 DELETE에서 {cascade|캐스케이드|캐스캐이드}를 따르는 것이에요 (둘 이상 말하면 돼요)",
   ],
 
   // 식별자 생성 전략
@@ -180,13 +181,13 @@ export const jpaBlanks: BlankSpecs = {
   ],
   // allocationSize는 무엇을 아끼나요?
   "id-generation/q2": [
-    "{시퀀스|sequence}를 부르는 횟수를 아껴요 (id를 받으려고 DB에 가는 횟수)",
+    "{시퀀스|시퀸스|sequence}를 부르는 횟수를 아껴요 (id를 받으려고 DB에 가는 횟수)",
     "번호를 여러 개(기본 {50|오십}개) 한 번에 {예약|확보|할당}해 둬요 (예약한 번호를 메모리에서 나눠 줘요)",
   ],
   // 한꺼번에 많이 넣을 때 왜 차이가 나나요?
   "id-generation/q3": [
-    "{SEQUENCE|시퀀스}는 id를 미리 받아 두어서 INSERT를 모아 JDBC 배치로 묶어 보낼 수 있어요",
-    "{IDENTITY|아이덴티티}는 INSERT마다 DB가 만든 id를 돌려받아야 해서 배치로 묶이지 않고 하나씩 나가요",
+    "{SEQUENCE|시퀀스|시퀸스}는 id를 미리 받아 두어서 INSERT를 모아 JDBC 배치로 묶어 보낼 수 있어요",
+    "{IDENTITY|아이덴티티|아이덴터티}는 INSERT마다 DB가 만든 id를 돌려받아야 해서 배치로 묶이지 않고 하나씩 나가요",
   ],
 
   // 상속 매핑과 값 타입
@@ -194,12 +195,12 @@ export const jpaBlanks: BlankSpecs = {
   "inheritance-embedded/q2": [
     "SINGLE_TABLE은 테이블 {하나|한 개|1개}만 읽어요",
     "JOINED는 부모 테이블에 자식 테이블을 {조인|join}해요",
-    "TABLE_PER_CLASS는 자식 테이블을 {UNION|유니온|union all}으로 합쳐 읽어요",
+    "TABLE_PER_CLASS는 자식 테이블을 {UNION|유니온|유니언|union all}으로 합쳐 읽어요",
   ],
   // 값 타입(@Embeddable)은 무엇이고 테이블은 어떻게 되나요?
   "inheritance-embedded/q3": [
     "여러 {필드|값|속성|컬럼}를 한 덩어리 값으로 묶은 클래스예요 (예: 주소, 금액)",
-    "컬럼이 그것을 쓰는 {엔티티|entity}의 테이블에 들어가요 (자기 테이블이 따로 없어요)",
+    "컬럼이 그것을 쓰는 {엔티티|엔터티|entity}의 테이블에 들어가요 (자기 테이블이 따로 없어요)",
   ],
   // 값 타입은 왜 불변으로 만드나요?
   "inheritance-embedded/q4": [
@@ -214,6 +215,6 @@ export const jpaBlanks: BlankSpecs = {
   ],
   // 동적 쿼리는 무엇으로 만들까요?
   "dynamic-query/q4": [
-    "{Specification|스펙|spec|스페시피케이션}이나 {Querydsl|쿼리dsl|쿼리디에스엘}로 만들어요 (하나 이상 말하면 돼요)",
+    "{Specification|스펙|spec|스페시피케이션|스펙시피케이션|명세}이나 {Querydsl|쿼리dsl|쿼리디에스엘|쿼리 DSL}로 만들어요 (하나 이상 말하면 돼요)",
   ],
 };
