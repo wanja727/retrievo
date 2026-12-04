@@ -183,8 +183,10 @@ export function LessonBody({ slug, page, after }: { slug: string; page: LessonPa
     <PredictProvider config={predictConfig}>
       <article className="lesson-doc">
         <header className="top">
+          {/* 과정 이름은 어디에 있는지 알려 주므로 제목 앞에, 시간과 먼저 배울 레슨은 제목을 읽고 판단하므로 제목 뒤에 둔다 */}
+          <p className="unit">{page.unit}</p>
+          <h1>{page.title}</h1>
           <p className="meta">
-            <span className="m-unit">{page.unit}</span>
             <span className="m-time">약 {page.minutes}분</span>
             <span className="m-pre">
               먼저 배울 레슨{" "}
@@ -198,27 +200,28 @@ export function LessonBody({ slug, page, after }: { slug: string; page: LessonPa
                   ))}
             </span>
           </p>
-          <h1>{page.title}</h1>
-          {page.intro ? (
+          {page.intro && (
             <>
+              <p className="eyebrow e-intro">들어가며</p>
               {page.intro.map((t, i) => (
                 <Rich key={i} text={t} links={links} className="lede" />
               ))}
-              <p className="muted goals-lead">
-                이 레슨을 마치면 아래 {count} 질문에 자료를 보지 않고 답할 수 있어요.
-                {practice && (
-                  <>
-                    {" "}
-                    마지막에는 <a href="#practice">실무에서 쓰는 코드</a>를 봐요.
-                  </>
-                )}
-              </p>
             </>
-          ) : (
-            <p className="lede">
-              이 레슨을 마치면 아래 {count} 질문에 자료를 보지 않고 답할 수 있어요. 장 하나가 질문 하나에 답해요.
-            </p>
           )}
+          <p className="eyebrow e-goals">이 레슨에서 답할 질문</p>
+          <p className="muted goals-lead">
+            이 레슨을 마치면 아래 {count} 질문에 자료를 보지 않고 답할 수 있어요.
+            {page.intro ? (
+              practice && (
+                <>
+                  {" "}
+                  마지막에는 <a href="#practice">실무에서 쓰는 코드</a>를 봐요.
+                </>
+              )
+            ) : (
+              <> 장 하나가 질문 하나에 답해요.</>
+            )}
+          </p>
           <ol className="goals">
             {questions.map((q) => (
               <li key={q.id}>
