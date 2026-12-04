@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AdminNavLink } from "./AdminNavLink";
 
 const items = [
   {
@@ -106,6 +107,7 @@ export function BottomNav({ active, wideOnly = false }: { active: Label; wideOnl
           </Link>
         );
       })}
+      <AdminNavLink />
     </nav>
   );
 }

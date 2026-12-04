@@ -1,0 +1,95 @@
+/*
+ * 관리자 테스트 화면(/admin/test)에 늘어놓는 "화면과 상태"의 목록. 기능이 늘어도 한곳에서 눌러 볼 수 있게 한다.
+ * 화면이나 주소로 고를 수 있는 상태가 새로 생기면 여기에 한 줄을 더한다.
+ *
+ * mockOnly: 목 API로 띄웠을 때만 그 상태가 된다 (lib/api/mock.ts와 lib/push.ts가 주소의 값을 읽는다).
+ * 운영에서는 진짜 계정의 상태가 그대로 나오므로 링크로 열지 않는다
+ */
+
+export interface TestScreen {
+  label: string;
+  href: string;
+  /** 무엇을 보면 되는지 */
+  check: string;
+  mockOnly?: boolean;
+}
+
+export interface TestGroup {
+  title: string;
+  screens: TestScreen[];
+}
+
+/** 예시로 여는 레슨 */
+const LESSON = "/lessons/jpa-n-plus-1";
+
+export const TEST_GROUPS: TestGroup[] = [
+  {
+    title: "오늘과 복습",
+    screens: [
+      { label: "오늘", href: "/", check: "오늘 복습할 질문 수, 이번 주, 처음 온 사람의 안내" },
+      { label: "오늘 복습", href: "/check", check: "핵심 질문에 답하고 채점 결과와 다음 복습 날이 나오는지" },
+      { label: "기록", href: "/report", check: "단계별 질문 수와 그래프" },
+    ],
+  },
+  {
+    title: "레슨",
+    screens: [
+      { label: "레슨 목록", href: "/lessons", check: "과정별 레슨, 진행 상태, 찾아보기 칸" },
+      { label: "레슨 본문", href: LESSON, check: "본문, 위젯, 맨 아래의 '문제로 확인하기'" },
+      {
+        label: "레슨 본문 (로그인 전)",
+        href: `${LESSON}?guest`,
+        check: "로그인 없이 문제 풀기, 두 번째 레슨부터 아래의 가입 권유 띠, 다 풀면 로그인 권유",
+        mockOnly: true,
+      },
+      {
+        label: "레슨 완료 (로그인 전에 푼 결과를 이어받음)",
+        href: `${LESSON}?done=3-2`,
+        check: "'이어받았어요' 문구, 다음 복습 날 안내, 알림 권유",
+      },
+      { label: "찾아보기", href: "/terms", check: "용어 카드 목록과 검색" },
+      { label: "찾아보기 (검색어 있음)", href: "/terms?q=persist", check: "검색 결과와 주소의 q 값" },
+    ],
+  },
+  {
+    title: "카드 복습",
+    screens: [
+      { label: "카드 복습", href: "/cards", check: "과정과 장수 고르기, 뒤집는 카드, JPA는 빈칸 채우기" },
+      { label: "카드 복습 (배운 것이 없음)", href: "/cards?empty", check: "카드가 없을 때의 안내", mockOnly: true },
+    ],
+  },
+  {
+    title: "알림",
+    screens: [
+      { label: "나: 알림 설정", href: "/me", check: "복습 알림 켜고 끄기, 받는 시각, 시험 알림" },
+      { label: "나: 아이폰 (홈 화면에 추가 필요)", href: "/me?push=ios", check: "홈 화면에 추가하라는 안내", mockOnly: true },
+      { label: "나: 브라우저에서 막음", href: "/me?push=blocked", check: "막힌 것을 푸는 방법 안내", mockOnly: true },
+      { label: "나: 알림을 못 받는 브라우저", href: "/me?push=unsupported", check: "다른 브라우저로 열라는 안내", mockOnly: true },
+      {
+        label: "레슨 완료: 아이폰의 알림 권유",
+        href: `${LESSON}?done=3-2&push=ios`,
+        check: "'알림 받기' 대신 홈 화면 추가 안내 카드",
+        mockOnly: true,
+      },
+    ],
+  },
+  {
+    title: "나와 요금제",
+    screens: [
+      { label: "나", href: "/me", check: "프로필, 요금제, 알림, 계정" },
+      { label: "요금제", href: "/me/plans", check: "무료와 유료의 차이, 결제 버튼의 상태" },
+      { label: "학습 방법 안내", href: "/me/method", check: "간격 복습 설명" },
+    ],
+  },
+  {
+    title: "로그인과 약관",
+    screens: [
+      { label: "로그인", href: "/login", check: "카카오 로그인 버튼, 약관 링크" },
+      { label: "로그인 실패", href: "/login?error", check: "실패 안내 문구" },
+      { label: "계정을 지운 뒤", href: "/login?deleted", check: "지웠다는 안내 문구" },
+      { label: "계정 삭제 안내", href: "/account-deletion", check: "지우는 방법과 지워지는 것" },
+      { label: "이용약관", href: "/legal/terms", check: "본문과 시행일" },
+      { label: "개인정보처리방침", href: "/legal/privacy", check: "본문과 시행일" },
+    ],
+  },
+];
