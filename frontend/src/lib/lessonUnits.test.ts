@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LessonProgress } from "./lessonProgress";
-import { lessonUnits, parseOpenUnits, unitToOpen } from "./lessonUnits";
+import { lessonUnits, unitToOpen, unitToShow } from "./lessonUnits";
 
 function progress(id: number, unit: string, orderInUnit: number, patch: Partial<LessonProgress> = {}): LessonProgress {
   return {
@@ -41,7 +41,7 @@ describe("lessonUnits", () => {
 });
 
 describe("unitToOpen", () => {
-  it("가장 최근에 배운 레슨이 있는 과정을 펼친다", () => {
+  it("가장 최근에 배운 레슨이 있는 과정을 보여 준다", () => {
     const units = lessonUnits([
       progress(1, "JPA", 1, learned("2026-11-20")),
       progress(2, "DB", 1, learned("2026-12-02")),
@@ -50,26 +50,21 @@ describe("unitToOpen", () => {
     expect(unitToOpen(units)).toBe("DB");
   });
 
-  it("배운 것이 없으면 첫 과정을 펼친다", () => {
+  it("배운 것이 없으면 첫 과정을 보여 준다", () => {
     expect(unitToOpen(lessonUnits([progress(1, "JPA", 1), progress(2, "DB", 1)]))).toBe("JPA");
     expect(unitToOpen([])).toBeNull();
   });
 });
 
-describe("parseOpenUnits", () => {
-  const units = lessonUnits([progress(1, "JPA", 1), progress(2, "DB", 1)]);
+describe("unitToShow", () => {
+  const units = lessonUnits([progress(1, "JPA", 1), progress(2, "DB", 1, learned("2026-12-02"))]);
 
-  it("저장한 목록에서 지금 있는 과정만 남긴다", () => {
-    expect(parseOpenUnits('["DB","없어진 과정"]', units)).toEqual(["DB"]);
+  it("저장해 둔 과정이 있으면 그 과정을 잇는다", () => {
+    expect(unitToShow("JPA", units)).toBe("JPA");
   });
 
-  it("모두 접어 둔 것도 그대로 잇는다", () => {
-    expect(parseOpenUnits("[]", units)).toEqual([]);
-  });
-
-  it("저장한 적이 없거나 읽을 수 없으면 null이다", () => {
-    expect(parseOpenUnits(null, units)).toBeNull();
-    expect(parseOpenUnits("{", units)).toBeNull();
-    expect(parseOpenUnits('"JPA"', units)).toBeNull();
+  it("저장한 적이 없거나 없어진 과정이면 처음 보여 줄 과정을 쓴다", () => {
+    expect(unitToShow(null, units)).toBe("DB");
+    expect(unitToShow("없어진 과정", units)).toBe("DB");
   });
 });

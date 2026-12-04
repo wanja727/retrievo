@@ -2,7 +2,7 @@ import type { LessonProgress } from "./lessonProgress";
 
 /*
  * 레슨 화면의 과정별 묶음.
- * 레슨이 150개에 가까워져 한 줄로 늘어놓으면 고를 수 없다. 과정마다 접어 두고 하나씩 펼쳐 본다.
+ * 레슨이 150개에 가까워져 한 줄로 늘어놓으면 고를 수 없다. 과정을 격자에서 고르고, 고른 과정의 레슨만 본다.
  */
 
 export interface LessonUnit {
@@ -26,7 +26,7 @@ export function lessonUnits(all: LessonProgress[]): LessonUnit[] {
   }));
 }
 
-/** 처음에 펼쳐 둘 과정: 가장 최근에 배운 레슨이 있는 과정. 아직 배운 것이 없으면 첫 과정 */
+/** 처음에 보여 줄 과정: 가장 최근에 배운 레슨이 있는 과정. 아직 배운 것이 없으면 첫 과정 */
 export function unitToOpen(units: LessonUnit[]): string | null {
   let latest: { unit: string; on: string } | null = null;
   for (const u of units) {
@@ -40,17 +40,9 @@ export function unitToOpen(units: LessonUnit[]): string | null {
 }
 
 /**
- * 저장해 둔 펼친 과정 목록을 읽는다. 레슨을 보고 돌아왔을 때 보던 자리를 잇는 데 쓴다.
- * 읽을 수 없거나 저장한 적이 없으면 null (처음 펼칠 과정을 쓴다). 지금 없는 과정은 뺀다
+ * 지금 보여 줄 과정. 탭에 저장해 둔 과정이 있으면 그것을 잇고(레슨을 보고 돌아왔을 때 보던 과정이 그대로 있게),
+ * 저장한 적이 없거나 그 과정이 이제 없으면 처음 보여 줄 과정을 쓴다
  */
-export function parseOpenUnits(raw: string | null, units: LessonUnit[]): string[] | null {
-  if (raw === null) return null;
-  try {
-    const v: unknown = JSON.parse(raw);
-    if (!Array.isArray(v)) return null;
-    const known = new Set(units.map((u) => u.unit));
-    return v.filter((x): x is string => typeof x === "string" && known.has(x));
-  } catch {
-    return null;
-  }
+export function unitToShow(stored: string | null, units: LessonUnit[]): string | null {
+  return stored !== null && units.some((u) => u.unit === stored) ? stored : unitToOpen(units);
 }
