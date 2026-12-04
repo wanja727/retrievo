@@ -77,8 +77,9 @@ export function isRight(input: string, blank: Blank): boolean {
 /**
  * 적는 도중에 "맞았어요"를 보여도 되는가. 한글을 조합하는 중(composing)에는 판정하지 않는다:
  * "커미"에 ㅅ을 붙이는 중처럼 글자가 아직 바뀌고 있어서, 스쳐 가는 모양이 답과 같아질 수 있다.
- * 맞아도 칸을 잠그지 않는다. 받아 주는 답 하나가 다른 답의 앞부분일 때("커밋"과 "커밋하다")
- * 더 적으면 "커밋하"에서 표시가 꺼졌다가 "커밋하다"에서 다시 켜진다. 적는 도중에는 틀렸다고 하지 않는다
+ * 맞으면 화면은 그 칸을 잠근다. 받아 주는 답 하나가 다른 답의 앞부분일 때("커밋"과 "커밋하다")는
+ * 짧은 답에서 먼저 맞아 거기서 잠긴다: 짧은 답도 받아 주는 답이라 틀리게 잠기는 일은 없다.
+ * 적는 도중에는 틀렸다고 하지 않는다
  */
 export function isRightSoFar(input: string, blank: Blank, composing: boolean): boolean {
   return !composing && isRight(input, blank);

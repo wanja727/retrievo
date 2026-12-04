@@ -124,8 +124,9 @@ describe("적는 도중의 판정", () => {
     expect(isRightSoFar("스냅샤", b, false)).toBe(false);
   });
 
-  it("답 하나가 다른 답의 앞부분이어도 잠기지 않는다: 더 적으면 꺼졌다가 다시 켜진다", () => {
+  it("답 하나가 다른 답의 앞부분이면 짧은 답에서 먼저 맞는다. 조합 중에는 거기서 잠기지 않는다", () => {
     const b = blank("커밋", "커밋하다");
+    expect(isRightSoFar("커밋", b, true)).toBe(false);
     expect(isRightSoFar("커밋", b, false)).toBe(true);
     expect(isRightSoFar("커밋하", b, false)).toBe(false);
     expect(isRightSoFar("커밋하다", b, true)).toBe(false);

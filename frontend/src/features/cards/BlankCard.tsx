@@ -31,7 +31,7 @@ import { Inline, TopBar } from "./parts";
  * 낱말을 적으면 정해 둔 답과 같은지만 본다 (lib/blanks.ts). 모델을 부르지 않는다.
  *
  * - 맞게 적은 칸은 그 자리에서 민트색과 체크로 바뀐다. 한글을 조합하는 중에는 판정하지 않고, 적는 도중에는 틀렸다고 하지 않는다.
- *   맞은 칸도 잠그지 않는다 (받아 주는 답 하나가 다른 답의 앞부분일 수 있다)
+ *   맞은 칸은 잠그고(더 고칠 수 없다) 커서를 아직 맞히지 못한 다음 칸으로 옮긴다
  * - 모든 칸이 맞으면 맞았다는 표시를 잠깐 보인 뒤 저절로 답(뒷면)으로 넘어간다. 모르면 "모르겠어요, 답 보기"로 넘어간다
  * - 힌트는 포인트마다 있다. 한 번 누르면 초성, 한 번 더 누르면 첫 글자까지 칸 안에 흐리게 깔린다.
  *   적는 동안에도 아직 적지 않은 부분은 계속 보인다. 힌트를 본 포인트는 가물가물한 것으로 친다
@@ -87,17 +87,15 @@ export function BlankCard({
   /** 틀렸다고 나온 답을 맞다고 보고 "기억났어요"로 바꿨는지 */
   const [overridden, setOverridden] = useState(false);
   const [peeking, setPeeking] = useState(false);
-  /** 지금 한글을 조합하고 있는 칸 ("포인트-빈칸"). 이 칸은 판정하지 않는다 */
-  const [composing, setComposing] = useState<string | null>(null);
+  /** 칸마다 맞혔는지. 맞힌 칸은 잠겨서 적은 말이 더 바뀌지 않는다 */
+  const [solved, setSolved] = useState<boolean[][]>(() => points.map((p) => blanksOf(p).map(() => false)));
+  /** 잠근 칸("포인트-빈칸"). 화면이 다시 그려지기 전에 들어오는 입력도 막으려고 따로 적어 둔다 */
+  const locked = useRef(new Set<string>());
   const [enterReady, setEnterReady] = useState(false);
   const formRef = useRef<HTMLOListElement>(null);
   const settle = useRef<number | undefined>(undefined);
   const lastHintKey = useRef(-1000);
 
-  /** 칸마다 지금 맞게 적혀 있는지 */
-  const solved = points.map((point, p) =>
-    blanksOf(point).map((blank, b) => isRightSoFar(inputs[p][b], blank, composing === `${p}-${b}`)),
-  );
   const allSolved = solved.every((row) => row.every(Boolean));
   const graded = results !== null;
 
@@ -135,22 +133,48 @@ export function BlankCard({
     onGraded();
   };
 
-  const type = (p: number, b: number, e: ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+  const setInput = (p: number, b: number, value: string) =>
     setInputs((all) => all.map((row, i) => (i === p ? row.map((v, j) => (j === b ? value : v)) : row)));
+
+  /**
+   * 적은 말이 답과 같으면 그 칸을 잠그고 커서를 아직 맞히지 못한 다음 칸으로 옮긴다 (끝까지 가면 앞에서부터).
+   * 커서는 한 박자 뒤에 옮긴다: 그사이 Tab이나 손가락으로 다른 곳에 갔으면 따라가지 않는다
+   */
+  const judge = (p: number, b: number, input: HTMLInputElement, move: boolean) => {
+    const key = `${p}-${b}`;
+    const value = input.value;
+    if (locked.current.has(key) || !isRightSoFar(value, blanksOf(points[p])[b], false)) return;
+    locked.current.add(key);
+    setInput(p, b, value);
+    setSolved((all) => all.map((row, i) => (i === p ? row.map((v, j) => (j === b ? true : v)) : row)));
+    if (!move) return;
+    window.setTimeout(() => {
+      if (document.activeElement !== input) return;
+      const all = [...(formRef.current?.querySelectorAll<HTMLInputElement>("input") ?? [])];
+      const from = all.indexOf(input);
+      const order = [...all.slice(from + 1), ...all.slice(0, from)];
+      order.find((other) => !locked.current.has(other.dataset.blank ?? ""))?.focus();
+    }, 0);
+  };
+
+  const type = (p: number, b: number, e: ChangeEvent<HTMLInputElement>) => {
+    // 잠근 칸에 뒤늦게 들어오는 입력(조합하던 글자)은 버린다
+    if (locked.current.has(`${p}-${b}`)) return;
+    const input = e.target;
+    setInput(p, b, input.value);
     // 조합하는 동안에는 판정을 미룬다. 조합이 끝나거나(다음 글자, Enter, 칸을 떠남) 잠깐 멈추면 판정한다
     window.clearTimeout(settle.current);
     if ((e.nativeEvent as InputEvent).isComposing) {
-      setComposing(`${p}-${b}`);
-      settle.current = window.setTimeout(() => setComposing(null), SETTLE_MS);
+      settle.current = window.setTimeout(() => judge(p, b, input, true), SETTLE_MS);
     } else {
-      setComposing(null);
+      judge(p, b, input, true);
     }
   };
 
-  const endComposing = () => {
+  /** 조합이 끝났거나 칸을 떠났다. 칸을 떠날 때는 커서를 옮기지 않는다: 가려는 곳이 따로 있다 */
+  const endComposing = (p: number, b: number, input: HTMLInputElement, move: boolean) => {
     window.clearTimeout(settle.current);
-    setComposing(null);
+    judge(p, b, input, move);
   };
 
   /**
@@ -180,7 +204,7 @@ export function BlankCard({
     const all = [...(formRef.current?.querySelectorAll<HTMLInputElement>("input") ?? [])];
     const from = all.indexOf(e.currentTarget);
     const order = [...all.slice(from + 1), ...all.slice(0, from)];
-    order.find((input) => input.dataset.solved !== "true")?.focus();
+    order.find((input) => !locked.current.has(input.dataset.blank ?? ""))?.focus();
   };
 
   const topBar = (
@@ -363,12 +387,17 @@ export function BlankCard({
                                 {slots.map((slot, k) => (
                                   <span
                                     key={k}
-                                    className={`box-border inline-block h-[1.5em] border-x border-b-2 border-x-transparent text-center leading-[1.5] text-soft/70 ${
-                                      slot.show === " " ? "border-b-transparent" : "border-b-soft/50"
-                                    }`}
-                                    style={{ width: `${slot.width}em` }}
+                                    className="box-border inline-flex h-[1.5em] justify-center leading-[1.5] text-soft/70"
+                                    // 밑줄 사이를 띄워서 글자 수를 셀 수 있게 한다. 자리의 너비는 그대로라 적은 글자와 어긋나지 않는다
+                                    style={{ width: `${slot.width}em`, padding: slot.width < 1 ? "0 1.5px" : "0 3px" }}
                                   >
-                                    {slot.show.trim()}
+                                    <span
+                                      className={`flex w-full justify-center border-b-2 ${
+                                        slot.show === " " ? "border-transparent" : "border-soft/50"
+                                      }`}
+                                    >
+                                      {slot.show.trim()}
+                                    </span>
                                   </span>
                                 ))}
                               </span>
@@ -377,8 +406,12 @@ export function BlankCard({
                               type="text"
                               value={value}
                               onChange={(e) => type(p, at, e)}
-                              onCompositionEnd={endComposing}
-                              onBlur={endComposing}
+                              onCompositionEnd={(e) => endComposing(p, at, e.currentTarget, true)}
+                              onBlur={(e) => endComposing(p, at, e.currentTarget, false)}
+                              // 맞힌 칸은 고칠 수 없고 Tab으로도 들르지 않는다
+                              readOnly={ok}
+                              tabIndex={ok ? -1 : undefined}
+                              data-blank={`${p}-${at}`}
                               onKeyDown={onKey(p)}
                               aria-keyshortcuts="ArrowDown"
                               data-solved={ok}
@@ -436,7 +469,7 @@ export function BlankCard({
           모르겠어요, 답 보기
         </button>
         {index > 0 && <TextButton onClick={onBack}>앞 카드로 돌아가기</TextButton>}
-        <KeyHint>Tab이나 Enter로 칸을 옮기고, ↓로 힌트를 봐요. 다 맞히면 저절로 넘어가요.</KeyHint>
+        <KeyHint>맞히면 다음 칸으로 넘어가요. Tab이나 Enter로도 칸을 옮기고, ↓로 힌트를 봐요.</KeyHint>
       </BottomActions>
     </main>
   );
