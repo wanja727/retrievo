@@ -9,6 +9,7 @@ import {
   isRight,
   isRightSoFar,
   scriptOf,
+  slotsLeft,
   markOf,
   normalize,
   parseBlankPoint,
@@ -168,6 +169,36 @@ describe("칸 안의 힌트와 글자 표시", () => {
     expect(scriptOf(blank("Hibernate", "하이버네이트"))).toBe("en");
     expect(scriptOf(blank("`@Version`", "버전"))).toBe("en");
     expect(scriptOf(blank("50", "오십"))).toBe("num");
+  });
+});
+
+describe("글자 수 밑줄", () => {
+  const shows = (b: Blank, level: 0 | 1 | 2, typed: string) => slotsLeft(b, level, typed).map((s) => s.show);
+
+  it("힌트가 없어도 글자 수만큼 빈 자리가 있다", () => {
+    expect(shows(blank("스냅샷"), 0, "")).toEqual(["", "", ""]);
+    expect(shows(blank("flush"), 0, "")).toHaveLength(5);
+  });
+
+  it("띄어쓰기는 밑줄 없는 틈이다", () => {
+    expect(shows(blank("쓰기 지연"), 0, "")).toEqual(["", "", " ", "", ""]);
+  });
+
+  it("적은 만큼 앞에서부터 사라지고, 다 적으면 남지 않는다", () => {
+    expect(shows(blank("스냅샷"), 0, "스")).toEqual(["", ""]);
+    expect(shows(blank("스냅샷"), 0, "스냅샷")).toEqual([]);
+    expect(shows(blank("스냅샷"), 0, "스냅샷이에요")).toEqual([]);
+  });
+
+  it("힌트를 보면 그 자리에 초성과 첫 글자가 올라온다", () => {
+    expect(shows(blank("스냅샷"), 1, "")).toEqual(["ㅅ", "ㄴ", "ㅅ"]);
+    expect(shows(blank("스냅샷"), 2, "")).toEqual(["스", "ㄴ", "ㅅ"]);
+    expect(shows(blank("flush"), 1, "f")).toEqual(["", "", "", ""]);
+  });
+
+  it("한글 자리는 영문 자리보다 넓다", () => {
+    expect(slotsLeft(blank("스냅샷"), 0, "")[0].width).toBe(1);
+    expect(slotsLeft(blank("flush"), 0, "")[0].width).toBeLessThan(1);
   });
 });
 

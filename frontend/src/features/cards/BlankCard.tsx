@@ -10,19 +10,18 @@ import {
   blankWidth,
   gradePoint,
   hintFor,
-  hintRest,
   isRightSoFar,
   markOf,
   rightCount,
   scriptOf,
   shownAnswer,
+  slotsLeft,
   type BlankScript,
   type BlankPoint,
   type HintLevel,
   type PointResult,
 } from "@/lib/blanks";
 import type { Mark } from "@/lib/cards";
-import { KEYBOARD_MEDIA } from "@/lib/shortcuts";
 import { LessonPeek } from "../check/LessonPeek";
 import { Inline, TopBar } from "./parts";
 
@@ -40,7 +39,7 @@ import { Inline, TopBar } from "./parts";
  * - 표시는 결과로 매긴다: 모든 빈칸을 힌트 없이 맞히면 "기억났어요", 아니면 "가물가물해요".
  *   받아 줄 답을 다 적어 두지 못했을 수 있어서, 틀렸다고 나온 답이 맞다고 보면 "기억났어요"로 바꿀 수 있다
  *
- * 키보드: Tab으로 칸을 옮긴다. Enter는 아직 맞히지 못한 다음 칸으로 간다. 폰에서는 자판의 이동 키가 같은 일을 해서
+ * 키보드: 카드가 열리면 첫 칸에 커서가 있다. 칸에서 아래 화살표를 누르면 그 포인트의 힌트를 본다. Tab으로 칸을 옮긴다. Enter는 아직 맞히지 못한 다음 칸으로 간다. 폰에서는 자판의 이동 키가 같은 일을 해서
  * 자판을 내리지 않고 끝까지 적을 수 있다. 답을 본 뒤의 Enter는 다음 카드다
  */
 
@@ -93,6 +92,7 @@ export function BlankCard({
   const [enterReady, setEnterReady] = useState(false);
   const formRef = useRef<HTMLOListElement>(null);
   const settle = useRef<number | undefined>(undefined);
+  const lastHintKey = useRef(-1000);
 
   /** 칸마다 지금 맞게 적혀 있는지 */
   const solved = points.map((point, p) =>
@@ -121,11 +121,9 @@ export function BlankCard({
 
   useEffect(() => () => window.clearTimeout(settle.current), []);
 
-  // 키보드를 쓰는 넓은 화면에서는 바로 적을 수 있게 첫 칸에 커서를 둔다. 폰에서는 자판이 질문을 가리므로 두지 않는다
+  // 카드가 열리면 바로 적을 수 있게 첫 칸에 커서를 둔다. 폰에서도 둔다 (자판이 뜨면 브라우저가 칸이 보이게 올려 준다)
   useEffect(() => {
-    if (!flipped && window.matchMedia(KEYBOARD_MEDIA).matches) {
-      formRef.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
-    }
+    if (!flipped) formRef.current?.querySelector<HTMLInputElement>("input")?.focus();
     // 처음 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -159,6 +157,22 @@ export function BlankCard({
    * Enter: 아직 맞히지 못한 다음 칸으로 간다 (끝까지 가면 앞에서부터). 모두 맞았으면 기다리지 않고 답으로 넘어간다.
    * 한글을 조합하는 중의 Enter는 글자를 정하는 것이라 넘기지 않는다. 모르는 채로 답을 보는 것은 아래의 버튼이 한다
    */
+  const moreHint = (p: number) => setHints((all) => all.map((h, i) => (i === p ? (Math.min(h + 1, 2) as HintLevel) : h)));
+
+  /**
+   * 칸에서 누르는 키. 아래 화살표는 그 포인트의 힌트를 한 단계 더 본다: 한 줄짜리 칸에서는 쓰임이 없고 글자를 적는 데도 쓰지 않는 키다.
+   * 한글을 조합하는 중에도 받는다 (code는 입력기와 상관없이 같다). 꾹 눌러 되풀이되는 것과, 입력기가 같은 키를 두 번 알리는 것은 한 번으로 친다
+   */
+  const onKey = (p: number) => (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.code === "ArrowDown" && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      if (e.repeat || e.timeStamp - lastHintKey.current < 80) return;
+      lastHintKey.current = e.timeStamp;
+      return moreHint(p);
+    }
+    onEnter(e);
+  };
+
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter" || e.nativeEvent.isComposing || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
@@ -321,7 +335,7 @@ export function BlankCard({
                       const ok = solved[p][at];
                       const script = SCRIPT[scriptOf(part)];
                       const letters = [...shownAnswer(part)].filter((c) => c !== " ").length;
-                      const rest = level > 0 && !ok ? hintRest(hintFor(part, level), value) : "";
+                      const slots = ok ? [] : slotsLeft(part, level, value);
                       return (
                         <span
                           key={i}
@@ -339,13 +353,24 @@ export function BlankCard({
                             {ok ? <CheckIcon size={13} strokeWidth={3} className="pop" /> : script.mark}
                           </span>
                           <span className="relative flex h-full items-center pl-1.5">
-                            {rest && (
+                            {/* 아직 적지 않은 글자의 자리: 글자 수만큼의 밑줄, 힌트를 보면 그 위에 흐린 글자 */}
+                            {slots.length > 0 && (
                               <span
                                 aria-hidden="true"
                                 className="pointer-events-none absolute inset-y-0 left-1.5 flex items-center text-[16px] font-semibold whitespace-pre"
                               >
                                 <span className="invisible">{value}</span>
-                                <span className="text-soft/70">{rest}</span>
+                                {slots.map((slot, k) => (
+                                  <span
+                                    key={k}
+                                    className={`box-border inline-block h-[1.5em] border-x border-b-2 border-x-transparent text-center leading-[1.5] text-soft/70 ${
+                                      slot.show === " " ? "border-b-transparent" : "border-b-soft/50"
+                                    }`}
+                                    style={{ width: `${slot.width}em` }}
+                                  >
+                                    {slot.show.trim()}
+                                  </span>
+                                ))}
                               </span>
                             )}
                             <input
@@ -354,7 +379,8 @@ export function BlankCard({
                               onChange={(e) => type(p, at, e)}
                               onCompositionEnd={endComposing}
                               onBlur={endComposing}
-                              onKeyDown={onEnter}
+                              onKeyDown={onKey(p)}
+                              aria-keyshortcuts="ArrowDown"
                               data-solved={ok}
                               aria-label={`포인트 ${p + 1}의 빈칸${blanks.length > 1 ? ` ${at + 1}` : ""}, ${script.name} ${letters}글자${ok ? ", 맞았어요" : ""}`}
                               aria-describedby={level > 0 ? `hint-${p}` : undefined}
@@ -374,7 +400,7 @@ export function BlankCard({
                   <div className="mt-0.5 flex min-h-9 items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() => setHints((all) => all.map((h, i) => (i === p ? (Math.min(h + 1, 2) as HintLevel) : h)))}
+                      onClick={() => moreHint(p)}
                       // disabled로 막으면 누른 버튼이 초점을 잃는다
                       aria-disabled={level === 2}
                       className="relative inline-flex h-8 shrink-0 items-center rounded-full border border-line-strong px-3 text-[13px] font-medium text-muted before:absolute before:inset-x-0 before:-inset-y-1.5 active:bg-surface aria-disabled:opacity-50"
@@ -410,7 +436,7 @@ export function BlankCard({
           모르겠어요, 답 보기
         </button>
         {index > 0 && <TextButton onClick={onBack}>앞 카드로 돌아가기</TextButton>}
-        <KeyHint>Tab이나 Enter로 칸을 옮겨요. 다 맞히면 저절로 넘어가요.</KeyHint>
+        <KeyHint>Tab이나 Enter로 칸을 옮기고, ↓로 힌트를 봐요. 다 맞히면 저절로 넘어가요.</KeyHint>
       </BottomActions>
     </main>
   );

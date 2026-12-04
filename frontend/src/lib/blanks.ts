@@ -146,9 +146,32 @@ export function scriptOf(blank: Blank): BlankScript {
   return /^[\d\s.,]+$/.test(answer) ? "num" : "en";
 }
 
-/** 빈칸의 너비(em). 글자 수를 짐작할 수 있게 정답의 길이를 따른다. 한글은 한 칸, 영문과 숫자는 반 칸 남짓 */
+/** 글자 하나가 차지하는 너비(em). 한글은 한 칸, 영문과 숫자는 반 칸 남짓 */
+function charWidth(c: string): number {
+  return isHangul(c) ? 1 : c === " " ? 0.3 : 0.62;
+}
+
+/** 칸 안에 깔아 두는 글자 자리 하나. show는 힌트로 보이는 글자이고, 아직 모르는 자리는 빈 밑줄("")이다. 띄어쓰기는 밑줄 없는 틈(" ")이다 */
+export interface Slot {
+  show: string;
+  width: number;
+}
+
+/**
+ * 아직 적지 않은 글자의 자리. 힌트가 없어도 글자 수만큼 밑줄이 깔려서 몇 글자인지 알 수 있고,
+ * 힌트를 보면 그 자리에 초성이나 첫 글자가 올라온다. 적은 만큼 앞에서부터 사라진다
+ */
+export function slotsLeft(blank: Blank, level: HintLevel, typed: string): Slot[] {
+  const answer = [...shownAnswer(blank)];
+  const shown = level === 0 ? answer.map((c) => (c === " " ? " " : "·")) : [...hintFor(blank, level)];
+  const rest = [...hintRest(shown.join(""), typed)];
+  const from = answer.length - rest.length;
+  return rest.map((c, i) => ({ show: c === "·" ? "" : c, width: charWidth(answer[from + i]) }));
+}
+
+/** 빈칸의 너비(em). 글자 수를 짐작할 수 있게 정답의 길이를 따른다 */
 export function blankWidth(blank: Blank): number {
-  const width = [...shownAnswer(blank)].reduce((sum, c) => sum + (isHangul(c) ? 1 : c === " " ? 0.3 : 0.62), 0);
+  const width = [...shownAnswer(blank)].reduce((sum, c) => sum + charWidth(c), 0);
   return Math.max(1.6, Math.round(width * 10) / 10);
 }
 
