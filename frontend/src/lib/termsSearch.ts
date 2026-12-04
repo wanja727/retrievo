@@ -104,3 +104,40 @@ export function searchTerms(cards: TermCard[], input: string): TermCard[] {
   const most = Math.max(0, ...counted.map((x) => x.m));
   return ranked(counted.filter((x) => x.m === most || x.named));
 }
+
+/** 찾아보기에서 레슨 제목으로 찾을 때 한 번에 보여 주는 수. 용어 카드가 아래로 너무 밀리지 않게 한다 */
+export const LESSON_HITS = 5;
+
+/**
+ * 레슨 제목으로 찾는다. 찾아보기의 같은 입력 칸에서 용어와 함께 찾는다: 찾는 사람은 그것이 용어인지 레슨인지 가리지 않는다.
+ * 용어와 같은 규칙이다: 검색어 전체가 제목에 맞으면 그대로 쓰고(같으면 100, 시작하면 60, 들어 있으면 40),
+ * 아니면 낱말마다 찾아 가장 많이 맞은 레슨만 둔다. 검색어가 없으면 아무것도 보여 주지 않는다 (레슨 목록은 레슨 화면에 있다).
+ * 과정 이름은 보지 않는다: "JPA"로 찾았을 때 그 과정의 레슨이 모두 나와 용어를 가리기 때문이다
+ */
+export function searchLessons<T extends { title: string }>(lessons: T[], input: string): T[] {
+  const q = normTerm(input);
+  if (!q) return [];
+  const titles = lessons.map((lesson, i) => ({ lesson, i, title: normTerm(lesson.title) }));
+  const scoreTitle = (title: string, w: string) => (title === w ? 100 : title.startsWith(w) ? 60 : title.includes(w) ? 40 : 0);
+  const top = (xs: { lesson: T; i: number; m: number; s: number }[]) =>
+    xs
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.m - a.m || b.s - a.s || a.i - b.i)
+      .slice(0, LESSON_HITS)
+      .map((x) => x.lesson);
+
+  const whole = titles.map((t) => ({ lesson: t.lesson, i: t.i, m: 1, s: scoreTitle(t.title, q) }));
+  if (whole.some((x) => x.s > 0)) return top(whole);
+
+  const words = input
+    .split(/\s+/)
+    .map(normTerm)
+    .filter((w) => w && !ASKING.has(w) && !ASKING.has(stripParticle(w)))
+    .map((w) => [...new Set([w, stripParticle(w)])]);
+  const counted = titles.map((t) => {
+    const hit = words.map((forms) => Math.max(...forms.map((f) => scoreTitle(t.title, f)))).filter((s) => s > 0);
+    return { lesson: t.lesson, i: t.i, m: hit.length, s: hit.reduce((a, b) => a + b, 0) };
+  });
+  const most = Math.max(0, ...counted.map((x) => x.m));
+  return top(counted.filter((x) => x.m === most));
+}

@@ -94,7 +94,7 @@ export function LessonsScreen() {
       <div className="contents lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
         <div className="contents lg:sticky lg:top-5 lg:block">
           {/*
-            찾아보기: 용어를 찾아 짧게 보고 레슨으로 간다. 레슨을 고르는 화면이라 여기에 둔다.
+            찾아보기: 용어를 찾아 짧게 보고 레슨으로 간다. 레슨 제목으로도 찾는다. 레슨을 고르는 화면이라 여기에 둔다.
             아이콘만 두면 레슨 목록 안에서 찾는 것으로 읽혀서, 찾아보기의 입력 칸과 같은 모양으로 보여 준다. 누르면 그 칸에 커서가 간다
           */}
           <Link
@@ -102,7 +102,7 @@ export function LessonsScreen() {
             className="tile mx-4 mt-1 mb-3 flex h-12 shrink-0 items-center gap-2.5 rounded-full px-4 text-[15px] text-faint active:bg-surface"
           >
             <SearchIcon size={18} className="shrink-0 text-muted" />
-            <span className="truncate">궁금한 용어 찾기 · 예: persist가 뭐였지?</span>
+            <span className="truncate">레슨이나 용어 찾기 · 예: persist가 뭐였지?</span>
           </Link>
 
           {state.status === "loading" ? (

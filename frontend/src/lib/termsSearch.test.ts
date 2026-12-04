@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TermCard } from "./lessonData";
-import { searchTerms as search } from "./termsSearch";
+import { LESSON_HITS, searchLessons, searchTerms as search } from "./termsSearch";
 
 const place = { slug: "jpa-basics", at: "q1", lesson: "ORM과 JPA", where: "질문 1", title: "" };
 const card = (key: string, name: string, aliases: string[], summary: string): TermCard => ({
@@ -60,5 +60,37 @@ describe("찾아보기 검색", () => {
     const tie = [card("constraints", "제약 조건", ["NOT NULL"], "열에 거는 규칙이에요."), card("not-blank", "@NotBlank", ["@NotNull"], "요청 값을 검사해요.")];
     expect(search(tie, "@NotNull").map((c) => c.key)).toEqual(["not-blank", "constraints"]);
     expect(search(tie, "NOT NULL").map((c) => c.key)).toEqual(["constraints", "not-blank"]);
+  });
+});
+
+describe("찾아보기의 레슨 검색", () => {
+  const lesson = (title: string) => ({ title });
+  const lessons = ["ORM과 JPA", "영속성 컨텍스트", "N+1 문제", "낙관적 락", "비관적 락", "락과 교착 상태"].map(lesson);
+  const titles = (q: string) => searchLessons(lessons, q).map((l) => l.title);
+
+  it("검색어가 없으면 레슨을 보여 주지 않는다", () => {
+    expect(titles("  ")).toEqual([]);
+  });
+
+  it("제목에 든 말로 찾고, 기호와 띄어쓰기를 무시한다", () => {
+    expect(titles("n+1")).toEqual(["N+1 문제"]);
+    expect(titles("영속성컨텍스트")).toEqual(["영속성 컨텍스트"]);
+  });
+
+  it("제목이 그 말로 시작하는 레슨이 먼저 온다", () => {
+    expect(titles("락")).toEqual(["락과 교착 상태", "낙관적 락", "비관적 락"]);
+  });
+
+  it("문장으로 물어도 제목의 낱말로 찾는다", () => {
+    expect(titles("낙관적 락이 뭐였지?")).toEqual(["낙관적 락"]);
+  });
+
+  it("맞는 제목이 없으면 비어 있다", () => {
+    expect(titles("쿠버네티스")).toEqual([]);
+  });
+
+  it("많이 맞아도 정해 둔 수까지만 보여 준다", () => {
+    const many = Array.from({ length: 12 }, (_, i) => lesson(`인덱스 ${i + 1}`));
+    expect(searchLessons(many, "인덱스")).toHaveLength(LESSON_HITS);
   });
 });
