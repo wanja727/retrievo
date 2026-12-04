@@ -6,10 +6,13 @@ import { splitPoint, type Mark } from "./cards";
  * 낱말을 적으면 정해 둔 답과 같은지만 본다. 모델을 부르지 않아서 채점이 늘 같고 바로 끝난다.
  * 이 파일은 화면을 모른다. 매일 복습의 확인을 빈칸 채우기로 바꿀 때 그대로 가져다 쓴다.
  *
- * 빈칸은 포인트 문장에 표시를 넣어 적는다: "찍어 둔 {스냅샷|snapshot}과 지금 값을 비교해요".
+ * 빈칸은 문장에 표시를 넣어 적는다: "찍어 둔 {스냅샷|snapshot}과 지금 값을 비교해요".
  * 중괄호 안의 첫 낱말이 문장에 원래 있던 말이고, 그 뒤는 같은 답으로 받아 주는 말이다.
- * 표시를 걷어 낸 문장이 서버가 준 포인트와 글자까지 같아야 빈칸 카드가 된다.
- * 콘텐츠 저장소에서 포인트를 고치면 그 질문은 저절로 뒤집는 카드로 돌아간다 (엉뚱한 자리에 빈칸이 생기지 않는다).
+ *
+ * 빈칸 문장은 채점용 포인트(points)와 따로 쓴다 (2026-12-05). 포인트는 말로 한 답을 모델이 채점하려고 쓴
+ * 완결된 문장이라 길고, "하나 이상 말하면 돼요"처럼 빈칸에는 뜻이 없는 조건이 붙는다.
+ * 빈칸 문장은 꺼내기 위한 줄이다: 한 줄에 한 가지, 짧게, 답이 다른 줄이나 질문에 보이지 않게 쓴다 (checkSpec).
+ * 카드 복습의 뒷면도 이 줄을 빈칸 없이 보여 준다 (recallLines). 질문 하나의 짧은 답이 한 벌이다.
  */
 
 /** 빈칸 하나. answers의 첫 낱말이 문장에 원래 있던 말이다 */
@@ -48,19 +51,70 @@ export function blanksOf(point: BlankPoint): Blank[] {
   return point.parts.filter((p): p is Blank => typeof p !== "string");
 }
 
-/** 질문마다 적어 둔 빈칸. 열쇠는 "레슨 키/질문 키"(예: jpa-n-plus-1/q1), 값은 포인트 순서대로 표시를 넣은 문장 */
+/** 질문마다 적어 둔 빈칸 문장. 열쇠는 "레슨 키/질문 키"(예: jpa-n-plus-1/q1), 값은 표시를 넣은 줄 */
 export type BlankSpecs = Record<string, string[]>;
 
+type CardKey = Pick<QuestionCard, "lessonKey" | "anchor">;
+
 /**
- * 이 카드를 빈칸 카드로 낼 수 있으면 포인트마다의 빈칸을, 아니면 null(뒤집는 카드로 낸다).
- * 모든 포인트에 빈칸이 있어야 한다: 빈칸 없는 포인트를 그대로 보여 주면 답의 일부를 먼저 보여 주게 된다
+ * 이 카드를 빈칸 카드로 낼 수 있으면 줄마다의 빈칸을, 아니면 null(뒤집는 카드로 낸다).
+ * 모든 줄에 빈칸이 있어야 한다: 빈칸 없는 줄을 그대로 보여 주면 답의 일부를 먼저 보여 주게 된다
  */
-export function blankPoints(card: Pick<QuestionCard, "lessonKey" | "anchor" | "points">, specs: BlankSpecs): BlankPoint[] | null {
+export function blankPoints(card: CardKey, specs: BlankSpecs): BlankPoint[] | null {
   const spec = specs[`${card.lessonKey}/${card.anchor}`];
-  if (!spec || spec.length !== card.points.length) return null;
-  if (spec.some((marked, i) => plainOf(marked) !== card.points[i])) return null;
+  if (!spec || spec.length === 0) return null;
   const points = spec.map(parseBlankPoint);
   return points.every((p) => blanksOf(p).length > 0) ? points : null;
+}
+
+/** 뒤집는 카드의 뒷면에 보일 줄: 빈칸 문장을 적어 둔 질문은 그 줄을 빈칸 없이, 아니면 null(포인트를 보인다) */
+export function recallLines(card: CardKey, specs: BlankSpecs): string[] | null {
+  return blankPoints(card, specs) ? specs[`${card.lessonKey}/${card.anchor}`].map(plainOf) : null;
+}
+
+/** 한 줄의 길이 한도(괄호 덧붙임은 빼고 센다). 넘으면 한 줄에 두 가지를 담은 것이다 */
+export const MAX_LINE = 45;
+/** 질문 하나의 줄 수 한도. 넘으면 질문이 너무 크다 */
+export const MAX_LINES = 4;
+
+/** 글에 낱말이 보이는가. 영문과 숫자는 낱말 단위로 본다 ("id"는 "IDENTITY" 안에 있어도 보이는 것이 아니다) */
+function shows(text: string, word: string): boolean {
+  const t = text.toLowerCase().replace(/`/g, "");
+  const w = word.toLowerCase();
+  if (/^[\x20-\x7e]+$/.test(w)) {
+    const inWord = (ch: string | undefined) => ch !== undefined && /[a-z0-9_]/.test(ch);
+    for (let at = t.indexOf(w); at !== -1; at = t.indexOf(w, at + 1)) {
+      if (!inWord(t[at - 1]) && !inWord(t[at + w.length])) return true;
+    }
+    return false;
+  }
+  return t.replace(/\s/g, "").includes(w.replace(/\s/g, ""));
+}
+
+/**
+ * 빈칸 문장이 기준에 맞는지 본다. 어긋난 곳을 글로 돌려주고, 없으면 빈 목록이다.
+ * - 줄은 1~4개이고 모든 줄에 빈칸이 있다
+ * - 한 줄은 괄호 덧붙임을 빼고 45자를 넘지 않는다
+ * - 빈칸의 답이 화면에 함께 보이는 글(질문, 다른 줄, 같은 줄의 빈칸 밖)에 나오지 않는다. 괄호 덧붙임은 답을 확인한 뒤에만 보여서 따지지 않는다
+ */
+export function checkSpec(lines: readonly string[], question = ""): string[] {
+  const issues: string[] = [];
+  if (lines.length < 1 || lines.length > MAX_LINES) issues.push(`줄이 ${lines.length}개예요 (1~${MAX_LINES}개)`);
+  const points = lines.map(parseBlankPoint);
+  const visible = points.map((p) => p.parts.map((part) => (typeof part === "string" ? part : "□")).join(""));
+  points.forEach((point, i) => {
+    const length = [...point.parts.map((part) => (typeof part === "string" ? part : shownAnswer(part))).join("")].length;
+    if (blanksOf(point).length === 0) issues.push(`${i + 1}번째 줄에 빈칸이 없어요`);
+    if (length > MAX_LINE) issues.push(`${i + 1}번째 줄이 ${length}자예요 (${MAX_LINE}자까지)`);
+    for (const blank of blanksOf(point)) {
+      const answer = shownAnswer(blank);
+      if (shows(question, answer)) issues.push(`${i + 1}번째 줄의 답 "${answer}"가 질문에 보여요`);
+      visible.forEach((text, j) => {
+        if (shows(text, answer)) issues.push(`${i + 1}번째 줄의 답 "${answer}"가 ${j + 1}번째 줄에 보여요`);
+      });
+    }
+  });
+  return issues;
 }
 
 /** 견줄 때 무시하는 것: 띄어쓰기, 영문 대소문자, 코드 표시(`)와 낱말을 잇는 기호(@ _ - .) */

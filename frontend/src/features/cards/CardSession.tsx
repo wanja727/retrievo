@@ -7,7 +7,7 @@ import { KeyHint } from "@/components/ui/KeyHint";
 import { LoadError } from "@/components/ui/LoadError";
 import { SessionSkeleton } from "@/components/ui/SessionSkeleton";
 import { api, type QuestionCard } from "@/lib/api";
-import { blankPoints } from "@/lib/blanks";
+import { blankPoints, recallLines } from "@/lib/blanks";
 import {
   back,
   buildDeck,
@@ -39,7 +39,8 @@ const fetchCards = () => api.cards();
  *
  * - 앞면에는 질문만 있다. 답을 떠올린 뒤 눌러야 뒷면(포인트와 모범 답)이 보인다. 답을 먼저 보여 주면 읽기일 뿐 꺼내기가 아니다
  * - 뒷면을 본 뒤 "기억났어요"나 "가물가물해요"로 스스로 표시한다
- * - 빈칸을 적어 둔 질문(시범으로 JPA 과정, blanks/jpa.ts)은 빈칸 채우기 카드로 낸다 (BlankCard). 낱말을 적어 확인하고 표시는 결과로 매긴다
+ * - 빈칸을 적어 둔 질문(시범으로 JPA 과정, blanks/jpa.ts)은 빈칸 채우기 카드로 낸다 (BlankCard). 낱말을 적어 확인하고 표시는 결과로 매긴다.
+ *   빈칸 문장은 채점용 포인트와 따로 쓴 짧은 줄이고, 뒤집는 카드의 뒷면도 그 줄을 보인다
  * - 표시는 이 화면 안에서만 쓴다. 서버에 보내지 않고 복습 일정도 바꾸지 않는다: 스스로 매긴 표시는 채점보다 후하다
  * - 다 넘기면 몇 장을 봤고 몇 장이 가물가물했는지 보여 주고, 가물가물한 카드만 다시 볼 수 있다
  */
@@ -90,6 +91,8 @@ export function CardSession() {
     <Flip
       key={`${again}-${run.index}`}
       card={card}
+      // 빈칸 문장을 적어 둔 질문은 뒷면에도 그 줄을 보인다: 빈칸 카드와 뒤집는 카드의 답이 한 벌이다
+      points={recallLines(card, jpaBlanks) ?? card.points}
       index={run.index}
       total={deck.length}
       flipped={run.flipped}
@@ -248,6 +251,7 @@ function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: Ques
  */
 function Flip({
   card,
+  points,
   index,
   total,
   flipped,
@@ -257,6 +261,8 @@ function Flip({
   onBack,
 }: {
   card: QuestionCard;
+  /** 뒷면에 보일 줄. 빈칸 문장이 있으면 그 줄, 없으면 채점용 포인트 */
+  points: string[];
   index: number;
   total: number;
   flipped: boolean;
@@ -310,7 +316,7 @@ function Flip({
             <div className="fade-up mt-6 border-t border-line pt-5" aria-live="polite">
               <h2 className="text-[13px] font-medium text-soft">답에 들어 있어야 하는 것</h2>
               <ul className="mt-2.5 flex flex-col gap-3">
-                {card.points.map((point) => {
+                {points.map((point) => {
                   const { main, aside } = splitPoint(point);
                   return (
                     <li key={point} className="flex gap-2.5 text-[15px] leading-relaxed">

@@ -2,13 +2,13 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { blankPoints, blanksOf, hintFor, parseBlankPoint, plainOf, scriptOf, shownAnswer } from "../../../lib/blanks";
+import { blanksOf, checkSpec, hintFor, parseBlankPoint, scriptOf, shownAnswer } from "../../../lib/blanks";
 import { jpaBlanks } from "./jpa";
 
 describe("JPA 빈칸 데이터", () => {
   const entries = Object.entries(jpaBlanks);
 
-  it("모든 포인트에 빈칸이 있고, 빈칸은 문장 끝 괄호 밖에만 있다", () => {
+  it("모든 줄에 빈칸이 있고, 빈칸은 문장 끝 괄호 밖에만 있다", () => {
     for (const [key, points] of entries) {
       for (const marked of points) {
         const point = parseBlankPoint(marked);
@@ -38,21 +38,25 @@ describe("JPA 빈칸 데이터", () => {
     }
   });
 
-  // 옆에 dev-lessons 저장소가 있을 때만 확인한다 (CI와 Vercel에는 없다). 포인트가 고쳐져 어긋난 질문을 올리기 전에 알려 준다
+  it("줄이 기준에 맞는다: 짧고, 줄마다 빈칸이 있고, 답이 다른 줄에 보이지 않는다", () => {
+    for (const [key, lines] of entries) expect(checkSpec(lines), key).toEqual([]);
+  });
+
+  // 옆에 dev-lessons 저장소가 있을 때만 확인한다 (CI와 Vercel에는 없다). 없어진 질문과, 질문 글에 답이 보이는 빈칸을 올리기 전에 알려 준다
   const questions = path.resolve(process.cwd(), "../../dev-lessons/content/questions");
-  it.skipIf(!existsSync(questions))("문장이 dev-lessons의 포인트와 같다", () => {
-    const points = new Map<string, string[]>();
+  it.skipIf(!existsSync(questions))("질문이 dev-lessons에 있고, 질문 글에 답이 보이지 않는다", () => {
+    const texts = new Map<string, string>();
     for (const name of readdirSync(questions).filter((n) => n.endsWith(".yaml"))) {
       const file = parse(readFileSync(path.join(questions, name), "utf8")) as {
         lesson: { key: string };
-        coreQuestions?: { key: string; points?: string[] }[];
+        coreQuestions?: { key: string; text: string; points?: string[] }[];
       };
-      for (const q of file.coreQuestions ?? []) points.set(`${file.lesson.key}/${q.key}`, q.points ?? []);
+      // 포인트를 적지 않은 질문은 카드로 나오지 않는다
+      for (const q of file.coreQuestions ?? []) if (q.points?.length) texts.set(`${file.lesson.key}/${q.key}`, q.text);
     }
-    for (const [key, marked] of entries) {
-      expect(marked.map(plainOf), key).toEqual(points.get(key));
-      const [lessonKey, anchor] = key.split("/");
-      expect(blankPoints({ lessonKey, anchor, points: points.get(key) ?? [] }, jpaBlanks), key).not.toBeNull();
+    for (const [key, lines] of entries) {
+      expect(texts.has(key), key).toBe(true);
+      expect(checkSpec(lines, texts.get(key)), key).toEqual([]);
     }
   });
 });

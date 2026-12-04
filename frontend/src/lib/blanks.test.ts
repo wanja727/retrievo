@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blankPoints,
+  checkSpec,
   blanksOf,
   blankWidth,
   gradePoint,
@@ -14,6 +15,7 @@ import {
   normalize,
   parseBlankPoint,
   plainOf,
+  recallLines,
   rightCount,
   shownAnswer,
   type Blank,
@@ -48,10 +50,10 @@ describe("빈칸 표시 읽기", () => {
 });
 
 describe("빈칸 카드로 낼 수 있는지", () => {
-  const card = { lessonKey: "tx", anchor: "q1", points: ["전부 반영하거나 전부 취소해요", "커밋하면 남아요 (지속성)"] };
+  const card = { lessonKey: "tx", anchor: "q1" };
   const specs = { "tx/q1": ["전부 {반영}하거나 전부 {취소|롤백}해요", "{커밋|commit}하면 남아요 (지속성)"] };
 
-  it("표시를 걷어 낸 문장이 포인트와 같으면 빈칸 카드다", () => {
+  it("빈칸 문장을 적어 둔 질문은 빈칸 카드다. 포인트와 글이 같지 않아도 된다", () => {
     const points = blankPoints(card, specs);
     expect(points).toHaveLength(2);
     expect(points?.[1].aside).toBe("지속성");
@@ -59,15 +61,49 @@ describe("빈칸 카드로 낼 수 있는지", () => {
 
   it("적어 둔 것이 없는 질문은 뒤집는 카드다", () => {
     expect(blankPoints({ ...card, anchor: "q2" }, specs)).toBeNull();
+    expect(blankPoints(card, { "tx/q1": [] })).toBeNull();
   });
 
-  it("포인트가 고쳐져 글이 달라지면 뒤집는 카드로 돌아간다", () => {
-    expect(blankPoints({ ...card, points: ["전부 반영하거나 모두 취소해요", card.points[1]] }, specs)).toBeNull();
-    expect(blankPoints({ ...card, points: [card.points[0]] }, specs)).toBeNull();
-  });
-
-  it("빈칸 없는 포인트가 하나라도 있으면 뒤집는 카드다", () => {
+  it("빈칸 없는 줄이 하나라도 있으면 뒤집는 카드다", () => {
     expect(blankPoints(card, { "tx/q1": [specs["tx/q1"][0], "커밋하면 남아요 (지속성)"] })).toBeNull();
+  });
+
+  it("뒤집는 카드의 뒷면에는 같은 줄을 빈칸 없이 보인다", () => {
+    expect(recallLines(card, specs)).toEqual(["전부 반영하거나 전부 취소해요", "커밋하면 남아요 (지속성)"]);
+    expect(recallLines({ ...card, anchor: "q2" }, specs)).toBeNull();
+  });
+});
+
+describe("빈칸 문장의 기준", () => {
+  it("기준에 맞으면 어긋난 곳이 없다", () => {
+    expect(checkSpec(["SEQUENCE는 INSERT하기 {전}에 얻어요", "IDENTITY는 INSERT를 한 {뒤}에 얻어요"], "id를 언제 얻나요?")).toEqual([]);
+  });
+
+  it("줄이 없거나 넷을 넘으면 알린다", () => {
+    expect(checkSpec([])).toHaveLength(1);
+    expect(checkSpec(["{a}예요", "{b}예요", "{c}예요", "{d}예요", "{e}예요"])).toHaveLength(1);
+  });
+
+  it("빈칸 없는 줄과 긴 줄을 알린다. 길이에 괄호 덧붙임은 넣지 않는다", () => {
+    expect(checkSpec(["커밋하면 남아요"])).toEqual(["1번째 줄에 빈칸이 없어요"]);
+    expect(checkSpec([`{답}${"가".repeat(45)}`])).toEqual(["1번째 줄이 46자예요 (45자까지)"]);
+    expect(checkSpec([`{답}이에요 (${"가".repeat(60)})`])).toEqual([]);
+  });
+
+  it("답이 질문, 다른 줄, 같은 줄에 보이면 알린다", () => {
+    expect(checkSpec(["{프록시}가 들어 있어요", "프록시는 {id}만 알아요"])).toEqual(['1번째 줄의 답 "프록시"가 2번째 줄에 보여요']);
+    expect(checkSpec(["Hibernate가 JPQL을 {SQL}로 바꿔요"], "JPQL은 SQL과 무엇이 다른가요?")).toEqual(['1번째 줄의 답 "SQL"가 질문에 보여요']);
+    expect(checkSpec(["외래 키는 {외래 키}예요"])).toHaveLength(1);
+  });
+
+  it("괄호 덧붙임과 다른 빈칸 안의 답은 보이는 것이 아니다", () => {
+    expect(checkSpec(["{프록시}가 들어 있어요 (id만 알아요)", "{id}만 알아요 (프록시는 가짜 객체예요)"])).toEqual([]);
+    expect(checkSpec(["{DB}만 바꿔요", "{1차 캐시|DB}에 남아요"])).toEqual([]);
+  });
+
+  it("영문 답은 낱말 단위로 본다", () => {
+    expect(checkSpec(["{id}만 알아요", "IDENTITY는 {INSERT}할 때 얻어요"])).toEqual([]);
+    expect(checkSpec(["{IN} 절로 묶어요", "join으로 {함께} 가져와요"])).toEqual([]);
   });
 });
 
