@@ -39,6 +39,8 @@ export interface Block {
   ul?: string[];
   code?: string;
   notes?: CodeNote[];
+  /** 앞에서 이미 본 코드를 다시 보여 주는 블록. 코드 위에 "앞에서 본 코드" 표시가 붙는다 */
+  again?: boolean;
   prewrap?: string;
   table?: { head: string[]; rows: string[][] };
   callout?: string;

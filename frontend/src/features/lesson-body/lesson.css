@@ -276,7 +276,7 @@
     }
 
     /* 선 아이콘: 구역의 종류를 글자 옆 작은 아이콘으로. 글자색을 따라가도록 mask로 그린다 */
-    & :is(.meta span, header.top > .eyebrow, section > .eyebrow, section .stack > .eyebrow, .answer .label, .quiz > .label, .next)::before {
+    & :is(.meta span, header.top > .eyebrow, section > .eyebrow, section .stack > .eyebrow, .answer .label, .again .label, .quiz > .label, .next)::before {
       content: "";
       display: inline-block;
       width: 1.15em;
@@ -397,6 +397,28 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+    }
+
+    /* 앞에서 본 코드를 다시 보여 주는 상자: 코드와 같은 면 위에 표시 한 줄을 얹는다 */
+    & .again {
+      background: var(--panel-soft);
+      border-radius: 16px;
+      padding-top: 12px;
+    }
+    & .again .label {
+      display: block;
+      padding: 0 18px;
+      color: var(--accent-ink);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    & .again pre {
+      padding-top: 6px;
+      background: none;
+    }
+    & .again .label {
+      --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14L4 9l5-5'/%3E%3Cpath d='M4 9h10a6 6 0 0 1 0 12h-3'/%3E%3C/svg%3E");
     }
 
     /* 코드 아래 설명: 표시한 부분이 무엇인지 */

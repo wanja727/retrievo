@@ -58,7 +58,16 @@ function Blocks({ blocks, slug, page }: { blocks: Block[]; slug: string; page: L
               ))}
             </ul>
           )}
-          {b.code !== undefined && <Code code={codes[b.code]} />}
+          {b.code !== undefined &&
+            (b.again ? (
+              // 위로 올라가 다시 찾지 않도록 앞의 코드를 그 자리에 다시 보여 준다
+              <div className="again">
+                <span className="label">앞에서 본 코드</span>
+                <Code code={codes[b.code]} />
+              </div>
+            ) : (
+              <Code code={codes[b.code]} />
+            ))}
           {b.code !== undefined && b.notes && (
             <ul className="code-note">
               {b.notes.map((n, j) => (
