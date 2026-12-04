@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
-import { ArrowRightIcon, CloseIcon } from "@/components/ui/icons";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { LoadError } from "@/components/ui/LoadError";
 import { SessionSkeleton } from "@/components/ui/SessionSkeleton";
 import { api, type QuestionCard } from "@/lib/api";
+import { blankPoints } from "@/lib/blanks";
 import {
   back,
   buildDeck,
@@ -27,6 +27,9 @@ import {
 import { digitOf, keyTarget, plainKey, useKeydown, useShortcuts } from "@/lib/shortcuts";
 import { useRemote } from "@/lib/useRemote";
 import { LessonPeek } from "../check/LessonPeek";
+import { BlankCard } from "./BlankCard";
+import { jpaBlanks } from "./blanks/jpa";
+import { Inline, TopBar } from "./parts";
 
 const fetchCards = () => api.cards();
 
@@ -36,6 +39,7 @@ const fetchCards = () => api.cards();
  *
  * - 앞면에는 질문만 있다. 답을 떠올린 뒤 눌러야 뒷면(포인트와 모범 답)이 보인다. 답을 먼저 보여 주면 읽기일 뿐 꺼내기가 아니다
  * - 뒷면을 본 뒤 "기억났어요"나 "가물가물해요"로 스스로 표시한다
+ * - 빈칸을 적어 둔 질문(시범으로 JPA 과정, blanks/jpa.ts)은 빈칸 채우기 카드로 낸다 (BlankCard). 낱말을 적어 확인하고 표시는 결과로 매긴다
  * - 표시는 이 화면 안에서만 쓴다. 서버에 보내지 않고 복습 일정도 바꾸지 않는다: 스스로 매긴 표시는 채점보다 후하다
  * - 다 넘기면 몇 장을 봤고 몇 장이 가물가물했는지 보여 주고, 가물가물한 카드만 다시 볼 수 있다
  */
@@ -80,10 +84,12 @@ export function CardSession() {
       />
     );
   }
-  return (
+  const card = deck[run.index];
+  const blanks = blankPoints(card, jpaBlanks);
+  const flipCard = (
     <Flip
       key={`${again}-${run.index}`}
-      card={deck[run.index]}
+      card={card}
       index={run.index}
       total={deck.length}
       flipped={run.flipped}
@@ -96,34 +102,28 @@ export function CardSession() {
       onBack={() => setRun(back)}
     />
   );
-}
-
-/** 위쪽 줄: 닫기와 제목. 넘기는 동안에는 진행 막대를 함께 보인다. 장수가 많아도 되게 칸으로 나누지 않고 이어진 막대로 그린다 */
-function TopBar({ title, current, total }: { title: string; current?: number; total?: number }) {
+  if (!blanks) return flipCard;
   return (
-    <header className="shrink-0">
-      <div className="grid h-14 grid-cols-[44px_1fr_44px] items-center px-3">
-        <Link href="/" aria-label="닫기" className="flex size-11 items-center justify-center">
-          <CloseIcon />
-        </Link>
-        <div className="text-center text-[13px] font-medium text-muted">{title}</div>
-      </div>
-      {current !== undefined && total !== undefined && (
-        <div
-          role="progressbar"
-          aria-label="진행"
-          aria-valuenow={current}
-          aria-valuemin={0}
-          aria-valuemax={total}
-          className="mx-6 h-1 overflow-hidden rounded-full bg-line-strong"
-        >
-          <div
-            className="bar-fill h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none"
-            style={{ width: `${(current / total) * 100}%` }}
-          />
-        </div>
-      )}
-    </header>
+    <BlankCard
+      key={`${again}-${run.index}`}
+      card={card}
+      points={blanks}
+      index={run.index}
+      total={deck.length}
+      flipped={run.flipped}
+      again={again}
+      // 앞 카드로 돌아왔을 때는 적은 답이 남아 있지 않다. 뒷면을 보이고 스스로 표시하게 한다
+      revisit={flipCard}
+      onGraded={() => {
+        setRun(flip);
+        window.scrollTo(0, 0);
+      }}
+      onMark={(value) => {
+        setRun((r) => mark(r, value));
+        window.scrollTo(0, 0);
+      }}
+      onBack={() => setRun(back)}
+    />
   );
 }
 
@@ -161,6 +161,7 @@ function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: Ques
   const size = wanted !== null && sizes.includes(wanted) ? wanted : null;
   const count = size ?? pool.length;
   const weak = pool.filter((c) => c.weak).length;
+  const blanked = pool.filter((c) => blankPoints(c, jpaBlanks)).length;
 
   return (
     <main className="app-frame">
@@ -216,7 +217,13 @@ function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: Ques
           </section>
         )}
 
-        <p className="mt-7 text-[13px] leading-relaxed text-soft">
+        {blanked > 0 && (
+          <p className="mt-7 rounded-2xl bg-accent-soft px-4 py-3 text-[13px] leading-relaxed text-ink-2">
+            {blanked === pool.length ? "이 카드들은" : `이 가운데 ${blanked}장은`} 빈칸을 채우는 카드예요. 포인트의 빈칸에 들어갈 말을 적어서
+            확인해요. JPA 과정에 먼저 넣어 보고 있어요.
+          </p>
+        )}
+        <p className={`${blanked > 0 ? "mt-3" : "mt-7"} text-[13px] leading-relaxed text-soft`}>
           {weak > 0 && `복습에서 놓친 적이 있는 질문 ${weak}개를 먼저 넣어요. `}
           카드 복습은 연습이에요. 다음 복습 날은 바뀌지 않아요.
         </p>
@@ -309,8 +316,14 @@ function Flip({
                     <li key={point} className="flex gap-2.5 text-[15px] leading-relaxed">
                       <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
                       <span>
-                        <span className="font-semibold text-ink">{main}</span>
-                        {aside && <span className="mt-0.5 block text-[13px] text-muted">{aside}</span>}
+                        <span className="font-semibold text-ink">
+                          <Inline text={main} />
+                        </span>
+                        {aside && (
+                          <span className="mt-0.5 block text-[13px] text-muted">
+                            <Inline text={aside} />
+                          </span>
+                        )}
                       </span>
                     </li>
                   );
@@ -320,7 +333,9 @@ function Flip({
                 <h2 id="card-model-title" className="text-[13px] font-medium text-accent-ink">
                   모범 답
                 </h2>
-                <p className="mt-1.5 text-[15px] leading-[1.7] text-ink-2">{card.modelAnswer}</p>
+                <p className="mt-1.5 text-[15px] leading-[1.7] text-ink-2">
+                  <Inline text={card.modelAnswer} />
+                </p>
               </section>
               <button
                 type="button"
