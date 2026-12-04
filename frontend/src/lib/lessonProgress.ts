@@ -18,6 +18,8 @@ export interface LessonProgress {
   dueDate: string | null;
   /** 이 레슨의 기억 기록: 개념들이 도달한 가장 높은 단계 가운데 가장 낮은 값(0~4). 줄지 않는다 */
   best: number;
+  /** 가장 최근에 배운 날. 개념이 여럿이면 가장 늦은 날. 시작 전이면 null */
+  learnedOn: string | null;
 }
 
 export function lessonProgress(lessons: LessonSummary[], concepts: ConceptStatus[]): LessonProgress[] {
@@ -29,12 +31,15 @@ export function lessonProgress(lessons: LessonSummary[], concepts: ConceptStatus
   return lessons.map((lesson) => {
     const cs = byLesson.get(lesson.id) ?? [];
     if (cs.length === 0) {
-      return { lesson, state: "new", passed: 0, dueDate: null, best: 0 };
+      return { lesson, state: "new", passed: 0, dueDate: null, best: 0, learnedOn: null };
     }
     const best = Math.min(...cs.map((c) => c.bestStage));
+    const learnedOn = cs
+      .map((c) => c.learnedOn)
+      .reduce((a, b) => (a === null ? b : b === null || a > b ? a : b), null);
     const open = cs.filter((c) => !c.graduated);
     if (open.length === 0) {
-      return { lesson, state: "graduated", passed: LONG_TERM, dueDate: null, best };
+      return { lesson, state: "graduated", passed: LONG_TERM, dueDate: null, best, learnedOn };
     }
     const dues = open.map((c) => c.dueDate).filter((d): d is string => d !== null);
     return {
@@ -43,6 +48,7 @@ export function lessonProgress(lessons: LessonSummary[], concepts: ConceptStatus
       passed: Math.min(...open.map((c) => c.stage)),
       dueDate: dues.length ? dues.reduce((a, b) => (a < b ? a : b)) : null,
       best,
+      learnedOn,
     };
   });
 }

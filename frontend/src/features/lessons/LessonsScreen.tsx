@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { BottomNav } from "@/components/ui/BottomNav";
-import { ArrowRightIcon, SearchIcon } from "@/components/ui/icons";
+import { ArrowRightIcon, ChevronDownIcon, SearchIcon } from "@/components/ui/icons";
 import { LoadError } from "@/components/ui/LoadError";
 import { RecordChip } from "@/components/ui/Record";
 import { api } from "@/lib/api";
+import type { MyPlan } from "@/lib/api/types";
 import {
   appLessonHref,
   byNextCheck,
@@ -15,6 +16,7 @@ import {
   nextCheckLabel,
   type LessonProgress,
 } from "@/lib/lessonProgress";
+import { lessonUnits, parseOpenUnits, unitToOpen, type LessonUnit } from "@/lib/lessonUnits";
 import { reviewsLesson } from "@/lib/plan";
 import { serviceDate } from "@/lib/schedule";
 import { useClientValue, useRemote } from "@/lib/useRemote";
@@ -26,15 +28,32 @@ const fetchLessons = async () => {
   return { progress: lessonProgress(lessons, concepts), plan };
 };
 
+/** 기억하는 중인 레슨은 곧 확인할 몇 개만 먼저 보여 준다. 복습 일정은 오늘 화면이 맡는다 */
+const MANAGED_PREVIEW = 3;
+
+/** 펼친 과정을 탭이 열려 있는 동안 기억한다. 레슨을 보고 돌아왔을 때 보던 과정이 그대로 펼쳐져 있게 하려는 것이다 */
+const OPEN_KEY = "retrievo.lessons.openUnits";
+const readOpen = () => {
+  try {
+    return sessionStorage.getItem(OPEN_KEY);
+  } catch {
+    return null;
+  }
+};
+
 /**
  * 레슨 목록. 레슨마다 기억 기록(학습 완료, 3일·7일 뒤에도 기억, 장기 기억)을 보여준다. 가장 길게 기억한 기록이라 줄지 않는다.
  * 지금 몇 번째 확인인지는 시스템이 관리할 일이라 보여주지 않는다.
- * 기억하는 중인 레슨을 다음 확인이 가까운 순으로 보여주고, 마지막 복습까지 통과한 레슨은 복습에서 뺐다고 알린다.
+ * 기억하는 중인 레슨은 다음 확인이 가까운 순으로 몇 개만 위에 두고, 모든 레슨은 과정별로 접어서 보여 준다 (2026-12-04).
+ * 레슨이 150개에 가까워져 한 줄로 늘어놓으면 고를 수 없어서다. 가장 최근에 배운 과정 하나만 펼쳐 둔다.
  */
 export function LessonsScreen() {
   const [state, retry] = useRemote(fetchLessons);
   const today = useClientValue(() => serviceDate(), "");
   const [helpOpen, setHelpOpen] = useState(false);
+  const [allManaged, setAllManaged] = useState(false);
+  const storedOpen = useClientValue(readOpen, null);
+  const [pickedOpen, setPickedOpen] = useState<string[] | null>(null);
 
   if (state.status === "error") {
     return <LoadError what="레슨을" message={state.message} onRetry={retry} />;
@@ -45,6 +64,18 @@ export function LessonsScreen() {
   const managed = all.filter((p) => p.state === "managed").sort(byNextCheck);
   const graduated = all.filter((p) => p.state === "graduated");
   const fresh = all.filter((p) => p.state === "new");
+  const units = lessonUnits(all);
+  const firstOpen = unitToOpen(units);
+  const open = pickedOpen ?? parseOpenUnits(storedOpen, units) ?? (firstOpen ? [firstOpen] : []);
+  const toggle = (unit: string) => {
+    const next = open.includes(unit) ? open.filter((u) => u !== unit) : [...open, unit];
+    setPickedOpen(next);
+    try {
+      sessionStorage.setItem(OPEN_KEY, JSON.stringify(next));
+    } catch {
+      // 저장하지 못해도 이 화면에서는 그대로 동작한다
+    }
+  };
 
   return (
     <main className="app-frame app-wide">
@@ -92,52 +123,37 @@ export function LessonsScreen() {
               <SectionLabel id="managed-title" note="다음 확인이 가까운 순">
                 기억하는 중 {managed.length}
               </SectionLabel>
-              {managed.map((p) => (
+              {(allManaged ? managed : managed.slice(0, MANAGED_PREVIEW)).map((p) => (
                 <ManagedRow key={p.lesson.id} progress={p} today={today} />
               ))}
-            </section>
-          )}
-
-          {fresh.length > 0 && (
-            <section className="mx-4 mt-6 flex flex-col gap-2" aria-labelledby="fresh-title">
-              <SectionLabel id="fresh-title">시작 전 {fresh.length}</SectionLabel>
-              {fresh.map((p) => (
-                <Link
-                  key={p.lesson.id}
-                  href={appLessonHref(p.lesson.key)}
-                  className="card flex h-[62px] items-center gap-3 px-4"
+              {managed.length > MANAGED_PREVIEW && (
+                <button
+                  type="button"
+                  onClick={() => setAllManaged((v) => !v)}
+                  aria-expanded={allManaged}
+                  className="mx-auto min-h-11 px-4 text-[13px] font-medium text-accent-ink"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[15px] font-medium tracking-[-0.2px]">{p.lesson.title}</div>
-                    <div className="mt-0.5 text-[13px] text-soft">
-                      {p.lesson.unit}
-                      {/* 무료 범위 밖 레슨은 당일 문제만 풀고 복습은 하지 않는다 */}
-                      {plan && !reviewsLesson(plan, p.lesson) && " · 복습은 유료 요금제"}
-                    </div>
-                  </div>
-                  <ArrowRightIcon size={16} className="text-faint" />
-                </Link>
-              ))}
+                  {allManaged ? "접기" : `${managed.length}개 모두 보기`}
+                </button>
+              )}
             </section>
           )}
 
-          {graduated.length > 0 && (
-            <section className="mx-4 mt-6 flex flex-col gap-2" aria-labelledby="graduated-title">
-              <SectionLabel id="graduated-title" note="복습에서 뺐어요">
-                장기 기억 {graduated.length}
+          {units.length > 0 && (
+            <section className="mx-4 mt-6 flex flex-col gap-2" aria-labelledby="units-title">
+              <SectionLabel id="units-title" note="배우는 순서대로">
+                과정 {units.length}
               </SectionLabel>
-              {graduated.map((p) => (
-                <Link
-                  key={p.lesson.id}
-                  href={appLessonHref(p.lesson.key)}
-                  className="card flex h-[62px] items-center gap-3 px-4"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[15px] font-medium tracking-[-0.2px]">{p.lesson.title}</div>
-                    <div className="mt-0.5 text-[13px] text-soft">{p.lesson.unit}</div>
-                  </div>
-                  <RecordChip best={p.best} />
-                </Link>
+              {units.map((u, i) => (
+                <UnitCard
+                  key={u.unit}
+                  index={i}
+                  unit={u}
+                  open={open.includes(u.unit)}
+                  onToggle={() => toggle(u.unit)}
+                  today={today}
+                  plan={plan}
+                />
               ))}
             </section>
           )}
@@ -204,6 +220,90 @@ function Summary({ all, graduated, fresh }: { all: LessonProgress[]; graduated: 
         </span>
       </div>
     </section>
+  );
+}
+
+/** 과정 하나. 접혀 있을 때는 이름과 배운 수만 보이고, 누르면 레슨이 배우는 순서대로 펼쳐진다 */
+function UnitCard({
+  index,
+  unit: u,
+  open,
+  onToggle,
+  today,
+  plan,
+}: {
+  index: number;
+  unit: LessonUnit;
+  open: boolean;
+  onToggle: () => void;
+  today: string;
+  plan: MyPlan | null;
+}) {
+  const listId = `unit-lessons-${index}`;
+  return (
+    <div className="card overflow-hidden">
+      <h3>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={listId}
+          className="flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-left active:bg-surface"
+        >
+          <span className="min-w-0 flex-1 text-[15px] font-semibold tracking-[-0.2px]">{u.unit}</span>
+          <span className="shrink-0 text-[13px] text-muted tabular-nums">
+            <span className="sr-only">
+              레슨 {u.lessons.length}개 가운데 {u.learned}개 배움
+            </span>
+            <span aria-hidden="true">
+              <b className="font-semibold text-ink">{u.learned}</b>/{u.lessons.length}
+            </span>
+          </span>
+          <ChevronDownIcon
+            className={`shrink-0 text-muted motion-safe:transition-transform motion-safe:duration-150 ${open ? "rotate-180" : ""}`}
+          />
+        </button>
+      </h3>
+      {open && (
+        <ul id={listId} className="fade-up border-t border-line">
+          {u.lessons.map((p) => (
+            <UnitLessonRow key={p.lesson.id} progress={p} today={today} plan={plan} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** 과정 안의 레슨 한 줄. 과정 이름은 위에 있으니 적지 않고, 알려 줄 것이 있을 때만 둘째 줄을 둔다 */
+function UnitLessonRow({ progress: p, today, plan }: { progress: LessonProgress; today: string; plan: MyPlan | null }) {
+  const due = today !== "" && isDueToday(p, today);
+  const note =
+    p.state === "managed"
+      ? today === ""
+        ? " "
+        : nextCheckLabel(p, today)
+      : // 무료 범위 밖 레슨은 당일 문제만 풀고 복습은 하지 않는다
+        p.state === "new" && plan && !reviewsLesson(plan, p.lesson)
+        ? "복습은 유료 요금제"
+        : null;
+  return (
+    <li className="border-t border-line first:border-t-0">
+      <Link
+        href={appLessonHref(p.lesson.key)}
+        className="flex min-h-[56px] items-center gap-3 px-4 py-2.5 active:bg-surface"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[15px] font-medium tracking-[-0.2px]">{p.lesson.title}</div>
+          {note && (
+            <div className={`mt-0.5 truncate text-[13px] ${due ? "font-medium text-accent-ink" : "text-soft"}`}>
+              {note}
+            </div>
+          )}
+        </div>
+        {p.best >= 1 ? <RecordChip best={p.best} /> : <ArrowRightIcon size={16} className="shrink-0 text-faint" />}
+      </Link>
+    </li>
   );
 }
 

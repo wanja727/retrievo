@@ -22,6 +22,7 @@ const lesson = (id: number, unit: string, best: number): LessonProgress => ({
   passed: 0,
   dueDate: null,
   best,
+  learnedOn: null,
 });
 
 describe("greeting", () => {
