@@ -60,7 +60,7 @@ export const jpaBlanks: BlankSpecs = {
     "INSERT는 모아 두었다가 {flush|플러시|플러쉬|커밋|commit}할 때 한꺼번에 나가요 (쓰기 지연. 보통 트랜잭션 커밋 직전이에요)",
     "순서는 INSERT, {UPDATE|업데이트|수정}, {DELETE|딜리트|삭제}예요 (코드에 적은 순서가 아니에요)",
   ],
-  // save()를 부르지 않았는데 왜 UPDATE가 나가나요?
+  // 엔티티의 값만 바꾸고 save()를 부르지 않았는데 왜 UPDATE가 나가나요?
   "jpa-persistence-context/q4": [
     "조회할 때 찍어 둔 {스냅샷|스냅숏|스냅샵|snapshot}과 지금 값을 비교해요 (비교는 flush할 때 해요)",
     "값이 다르면 JPA가 쿼리를 직접 만드는 것이 {변경 감지|더티 체킹|dirty checking}예요",
@@ -77,16 +77,16 @@ export const jpaBlanks: BlankSpecs = {
     "테이블은 외래 키 {하나|한 개|1개}로 양쪽 어디서든 조인해요 (방향이 없어요)",
     "객체의 참조는 {한쪽|한 방향|단방향|한쪽 방향}으로만 가요 (양쪽으로 가려면 필드가 둘 필요해요)",
   ],
-  // 양방향일 때 DB에 반영되는 쪽은 어디인가요?
+  // 양방향 연관관계에서 DB에 반영되는 쪽은 어디인가요?
   "association-owner/q2": [
     "{외래 키|외래키|FK|포린 키|foreign key}를 가진 쪽의 필드만 반영돼요 (연관관계의 주인이에요. 다 쪽의 `@ManyToOne` 필드예요)",
     "{`mappedBy`|mapped by|맵드바이}를 적은 반대쪽은 {읽기|조회|read}만 해요 (넣거나 빼도 외래 키는 바뀌지 않아요)",
   ],
-  // 주인만 바꾸면 무엇이 어긋나나요?
+  // 양방향에서 연관관계의 주인만 바꾸면 무엇이 어긋나나요?
   "association-owner/q3": [
     "반대쪽 {컬렉션|collection|리스트|목록}은 그대로라 {DB|디비|데이터베이스|database|테이블}와 어긋나요 (같은 트랜잭션 안에서요. DB의 외래 키는 맞게 저장돼요)",
   ],
-  // 양방향은 언제 쓰고, 일대다 단방향은 왜 피하나요?
+  // 양방향 연관관계는 언제 쓰고, 일대다 단방향은 왜 피하나요?
   "association-owner/q4": [
     "{다대일|many to one|ManyToOne|N:1} 단방향으로 시작하고, 필요할 때 양방향을 더해요 (반대쪽에서도 따라가야 할 때)",
     "일대다 단방향은 INSERT 뒤에 {UPDATE|업데이트|수정}가 더 나가요 (외래 키가 다른 테이블에 있어서 그래요)",
@@ -119,17 +119,17 @@ export const jpaBlanks: BlankSpecs = {
   "jpa-n-plus-1/q1": [
     "엔티티마다 연관을 가져오는 {쿼리|SELECT|SQL|select문}가 {하나|한 번|1번|한 개|1개}씩 더 나가요 (연관을 한꺼번에 가져오지 않아서 생겨요)",
   ],
-  // EAGER로 바꾸면 왜 해결되지 않나요?
+  // N+1 문제는 EAGER로 바꾸면 왜 해결되지 않나요?
   "jpa-n-plus-1/q2": [
     "EAGER는 연관을 가져오는 {시점|때|타이밍|시기}만 앞당겨요",
     "따로 조회하는 방식은 그대로라 {쿼리 수|쿼리|쿼리 개수|쿼리 횟수|SQL 수}가 줄지 않아요 (join으로 바뀌지 않아요)",
   ],
-  // 어떻게 해결하나요?
+  // N+1 문제는 어떻게 해결하나요?
   "jpa-n-plus-1/q3": [
     "{fetch join|페치 조인|패치 조인}은 join으로 쿼리 한 번에 함께 가져와요",
     "{배치 페치|배치 패치|batch fetch|배치 사이즈|batch size}는 연관을 {IN|인} 절로 묶어 가져와요",
   ],
-  // 페이징이 필요하면 어떤 방법을 써야 하나요?
+  // 페이징이 필요하면 N+1 문제를 어떤 방법으로 해결해야 하나요?
   "jpa-n-plus-1/q4": [
     "컬렉션을 붙여 페이징할 때는 {배치 페치|배치 패치|batch fetch|배치 사이즈|batch size}를 써요 (목록만 페이징하고 컬렉션은 IN 쿼리로 가져와요)",
     "컬렉션을 {fetch join|페치 조인|패치 조인}하면 DB에서 페이지를 자르지 못해요 (전체를 메모리로 가져온 뒤에 잘라요)",
@@ -160,17 +160,17 @@ export const jpaBlanks: BlankSpecs = {
   ],
 
   // cascade와 orphanRemoval
-  // 부모만 저장하면 자식은 어떻게 되나요?
+  // 부모 엔티티만 저장하면 자식 엔티티는 어떻게 되나요?
   "cascade-orphan/q1": [
     "{cascade|캐스케이드|캐스캐이드}가 없으면 자식은 저장되지 않아요 (JPA는 엔티티를 하나씩 따로 저장해요)",
     "{`PERSIST`|퍼시스트}나 `ALL`을 붙이면 자식도 함께 저장돼요",
   ],
-  // 부모를 지우면 자식은 어떻게 되나요?
+  // 부모 엔티티를 지우면 자식 엔티티는 어떻게 되나요?
   "cascade-orphan/q2": [
     "cascade `REMOVE`가 없으면 {외래 키|외래키|FK|포린 키|foreign key} 제약이 삭제를 막아요",
     "cascade `REMOVE`가 있으면 자식을 {먼저|우선|앞서} 지워요 (그 뒤에 부모를 지워요)",
   ],
-  // 컬렉션에서 자식을 빼면 어떻게 되나요?
+  // 부모의 컬렉션에서 자식 엔티티를 빼면 어떻게 되나요?
   "cascade-orphan/q3": [
     "{`orphanRemoval`|orphan removal|오펀 리무벌|고아 제거}을 켜면 DB에서도 지워져요 (끄면 아무 일도 없어요)",
   ],
@@ -195,7 +195,7 @@ export const jpaBlanks: BlankSpecs = {
     "벌크 연산 뒤에 {clear|클리어|em.clear|clearAutomatically}로 비워요 (`em.clear`나 `clearAutomatically = true`)",
     "벌크 연산을 트랜잭션의 {맨 앞|앞|처음|맨 처음|시작}에서 해요",
   ],
-  // 벌크 연산에서 빠지는 것은 무엇인가요?
+  // 벌크 연산에서는 엔티티에 걸어 둔 동작 가운데 무엇이 빠지나요?
   "jpa-bulk-update/q4": [
     "낙관적 락에 쓰는 {`@Version`|버전}이 오르지 않아요",
     "엔티티 {콜백|callback|콜백 메서드}이 불리지 않아요 (`@PreUpdate` 같은 것)",
@@ -213,12 +213,12 @@ export const jpaBlanks: BlankSpecs = {
     "{시퀀스|시퀸스|sequence}를 부르는 횟수를 아껴요 (id를 받으려고 DB에 가는 횟수)",
     "번호를 기본 {50|오십}개씩 한 번에 {예약|확보|할당}해 둬요 (예약한 번호를 메모리에서 나눠 줘요)",
   ],
-  // 한꺼번에 많이 넣을 때 왜 차이가 나나요?
+  // 한꺼번에 많이 넣을 때 IDENTITY와 SEQUENCE는 왜 차이가 나나요?
   "id-generation/q3": [
-    "{SEQUENCE|시퀀스|시퀸스}는 id를 미리 받아 INSERT를 배치로 묶어 보내요",
-    "{IDENTITY|아이덴티티|아이덴터티}는 INSERT마다 id를 돌려받아야 해서 하나씩 나가요",
+    "SEQUENCE는 id를 미리 받아 INSERT를 {배치|batch|JDBC 배치|묶음}로 묶어 보내요",
+    "IDENTITY는 INSERT마다 id를 돌려받아야 해서 {하나|한 건|1건|한 개|1개}씩 나가요",
   ],
-  // 롤백하면 받은 번호는 돌아오나요?
+  // 롤백하면 이미 받은 id 번호는 돌아오나요?
   "id-generation/q4": [
     "번호는 돌아오지 않고 {구멍|빈 번호|빈자리|gap|갭}으로 남아요 (시퀀스와 identity는 한 번 준 번호를 다시 주지 않아요)",
   ],
@@ -230,7 +230,7 @@ export const jpaBlanks: BlankSpecs = {
     "{JOINED|조인드|조인}는 부모와 자식 테이블을 나눠 조인으로 이어요",
     "{TABLE_PER_CLASS|테이블 퍼 클래스|클래스마다 테이블|구현 클래스마다 테이블}는 자식마다 테이블을 따로 둬요",
   ],
-  // 부모 타입으로 조회하면 SQL은 어떻게 다른가요?
+  // 부모 타입으로 조회하면 상속 매핑 전략마다 SQL은 어떻게 다른가요?
   "inheritance-embedded/q2": [
     "SINGLE_TABLE은 테이블 {하나|한 개|1개}만 읽어요",
     "JOINED는 부모 테이블에 자식 테이블을 {조인|join}해요",
@@ -248,7 +248,7 @@ export const jpaBlanks: BlankSpecs = {
   ],
 
   // 동적 쿼리
-  // Querydsl은 무엇이 다른가요?
+  // Querydsl은 Specification과 무엇이 다른가요?
   "dynamic-query/q3": [
     "쿼리를 {자바 코드|자바|코드|java|java 코드}로 써요 (엔티티로 만든 Q 클래스를 써요)",
     "필드 이름의 오타를 {컴파일|compile|빌드}할 때 잡아요 (문자열로 쓰는 방식은 실행해야 드러나요)",
