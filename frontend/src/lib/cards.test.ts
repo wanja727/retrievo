@@ -87,7 +87,30 @@ describe("카드 고르기", () => {
     expect(deck.some((c) => c.coreQuestionId === 4)).toBe(true);
   });
 
-  it("낼 순서를 섞는다", () => {
+  it("한 레슨의 질문은 붙여서 질문 순서대로 낸다", () => {
+    const lessons = ["a", "b", "c", "d", "e"].flatMap((key, l) =>
+      [1, 2, 3, 4].map((q) => ({ ...card(l * 10 + q, "JPA", q === 3), lessonKey: key, anchor: `q${q}` })),
+    );
+    for (const seed of [1, 2, 3]) {
+      const deck = buildDeck(lessons, null, null, seeded(seed));
+      expect(deck).toHaveLength(20);
+      for (let i = 0; i < deck.length; i += 4) {
+        const group = deck.slice(i, i + 4);
+        expect(new Set(group.map((c) => c.lessonKey)).size).toBe(1);
+        expect(group.map((c) => c.anchor)).toEqual(["q1", "q2", "q3", "q4"]);
+      }
+    }
+    // 장수를 줄여 레슨의 일부만 뽑혀도 남은 질문의 순서는 지킨다
+    const few = buildDeck(lessons, null, 7, seeded());
+    for (const key of new Set(few.map((c) => c.lessonKey))) {
+      const ids = few.filter((c) => c.lessonKey === key).map((c) => c.coreQuestionId);
+      expect(ids).toEqual([...ids].sort((x, y) => x - y));
+      const at = few.map((c, i) => (c.lessonKey === key ? i : -1)).filter((i) => i >= 0);
+      expect(at[at.length - 1] - at[0]).toBe(at.length - 1);
+    }
+  });
+
+  it("레슨의 순서는 섞는다", () => {
     const many = Array.from({ length: 20 }, (_, i) => card(i + 1, "JPA"));
     const order = buildDeck(many, null, null, seeded()).map((c) => c.coreQuestionId);
     expect(order).not.toEqual(many.map((c) => c.coreQuestionId));

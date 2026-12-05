@@ -38,8 +38,10 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
 }
 
 /**
- * 이번에 넘겨 볼 카드 묶음. 복습에서 놓친 적이 있는 질문(weak)을 먼저 넣고 나머지로 채운 뒤, 낼 순서는 섞는다.
- * 섞는 이유: 레슨 순서대로 내면 앞 카드가 다음 카드의 단서가 되고, 놓친 것만 앞에 몰려 있으면 처음부터 기가 꺾인다
+ * 이번에 넘겨 볼 카드 묶음. 복습에서 놓친 적이 있는 질문(weak)을 먼저 넣고 나머지로 채운 뒤, 낼 순서는 레슨 단위로 섞는다.
+ * 레슨의 순서는 섞는다: 놓친 것만 앞에 몰려 있으면 처음부터 기가 꺾이고, 과정의 순서대로면 늘 같은 차례가 된다.
+ * 한 레슨의 질문은 붙여서 질문 순서(q1, q2, ...)대로 낸다 (2026-12-06). 한 레슨의 질문은 앞 질문 위에 다음 질문을 쌓아서,
+ * 흩어지면 무엇을 묻는지 알기 어렵다. 처음에는 앞 카드가 다음 카드의 단서가 되지 않게 전부 섞었는데, 그 단서가 레슨의 흐름이었다
  */
 export function buildDeck(
   cards: readonly QuestionCard[],
@@ -50,8 +52,14 @@ export function buildDeck(
   const pool = inUnit(cards, unit);
   const weak = shuffled(pool.filter((c) => c.weak), random);
   const rest = shuffled(pool.filter((c) => !c.weak), random);
-  const picked = [...weak, ...rest].slice(0, size ?? pool.length);
-  return shuffled(picked, random);
+  const picked = new Set([...weak, ...rest].slice(0, size ?? pool.length));
+  // pool은 서버가 준 순서(레슨 순서, 질문 순서)라서, 걸러 내기만 하면 레슨 안의 질문 순서가 남는다
+  const lessons = new Map<string, QuestionCard[]>();
+  for (const c of pool) {
+    if (!picked.has(c)) continue;
+    lessons.set(c.lessonKey, [...(lessons.get(c.lessonKey) ?? []), c]);
+  }
+  return shuffled([...lessons.values()], random).flat();
 }
 
 /** 뒷면을 본 뒤 스스로 매긴 표시 */

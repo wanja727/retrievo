@@ -8,7 +8,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -330,10 +334,31 @@ class CoreQuestionProgresses {
     }
 
     /**
-     * 오늘 복습할 질문을 limit개까지. 놓친 질문을 먼저, 그다음 오래 밀린 순으로 준다.
-     * 같은 날짜면 레슨 순서와 질문 순서를 따라서, 한 레슨의 질문이 이어서 나온다
+     * 오늘 복습할 질문을 limit개까지. 놓친 질문을 먼저, 그다음 오래 밀린 순으로 고른다.
+     * 고른 질문은 레슨별로 모아 질문 순서대로 준다 ({@link #byLesson})
      */
     List<Due> due(long userId, LocalDate today, int limit, ReviewScope scope) {
+        return byLesson(dueByPriority(userId, today, limit, scope));
+    }
+
+    /**
+     * 고른 질문을 레슨별로 모은다. 한 레슨의 질문은 앞 질문 위에 다음 질문을 쌓는 순서라서,
+     * 흩어지거나 뒤집혀 나오면 무엇을 묻는지 알기 어렵다 (2026-12-06).
+     * 레슨은 처음 나온 자리를 지킨다: 놓친 질문이 있는 레슨, 오래 밀린 레슨이 여전히 먼저다.
+     * 레슨 안에서는 놓쳤는지나 예정일과 상관없이 질문 순서(q1, q2, ...)를 따른다.
+     * 무엇을 고를지는 바꾸지 않는다. 하루 한도에 걸려 한 레슨의 질문 일부만 뽑힐 수 있다
+     */
+    static List<Due> byLesson(List<Due> picked) {
+        Map<Long, List<Due>> lessons = new LinkedHashMap<>();
+        for (Due due : picked) {
+            lessons.computeIfAbsent(due.core().lessonId(), id -> new ArrayList<>()).add(due);
+        }
+        return lessons.values().stream()
+                .flatMap(group -> group.stream().sorted(Comparator.comparingInt((Due due) -> due.core().index())))
+                .toList();
+    }
+
+    private List<Due> dueByPriority(long userId, LocalDate today, int limit, ReviewScope scope) {
         return jdbc.sql(CORE_SELECT + """
                                , p.stage, p.misses, p.due_date
                         from core_question_progress p

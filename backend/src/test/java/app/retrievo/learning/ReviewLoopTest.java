@@ -319,20 +319,21 @@ class ReviewLoopTest extends IntegrationTest {
     }
 
     @Test
-    void 놓친_질문을_먼저_묻는다() throws Exception {
+    void 같은_레슨의_질문은_놓친_것이_있어도_질문_순서대로_묻는다() throws Exception {
         answerProblem("a1", "1", "LESSON");
         answerProblem("b1", "1", "LESSON");
         nextDays(1);
         body(explain("q1", "전부"));
         reviewProblem("q2", "2");
 
-        // q1은 3일째, 놓친 q2는 2일째가 예정일이다. 3일째에 함께 보면 놓친 q2가 먼저 나온다
+        // q1은 3일째, 놓친 q2는 2일째가 예정일이다. 3일째에 함께 보면 q1 다음에 q2가 나온다:
+        // 한 레슨의 질문은 앞 질문 위에 쌓여서, 놓친 것을 앞세우지 않는다. 놓친 질문은 레슨 사이의 순서에서만 앞선다 (CoreQuestionProgressesOrderTest)
         nextDays(2);
         JsonNode items = today().get("items");
         assertThat(items).hasSize(2);
-        assertThat(items.get(0).get("anchor").asText()).isEqualTo("q2");
-        assertThat(items.get(0).get("kind").asText()).isEqualTo("EXPLAIN");
-        assertThat(items.get(1).get("anchor").asText()).isEqualTo("q1");
+        assertThat(items.get(0).get("anchor").asText()).isEqualTo("q1");
+        assertThat(items.get(1).get("anchor").asText()).isEqualTo("q2");
+        assertThat(items.get(1).get("kind").asText()).isEqualTo("EXPLAIN");
     }
 
     @Test

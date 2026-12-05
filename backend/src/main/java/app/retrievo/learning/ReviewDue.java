@@ -42,7 +42,8 @@ public class ReviewDue {
 
     /**
      * 오늘 복습에서 처음 나올 질문과 가장 오래 밀린 날. 복습 알림의 문구에 쓴다. 기다리는 복습이 없으면 null.
-     * 순서는 오늘의 복습 목록({@link CoreQuestionProgresses})과 같다: 놓친 질문 먼저, 그다음 오래 기다린 순
+     * 고르는 순서는 오늘의 복습 목록({@link CoreQuestionProgresses})과 같다: 놓친 질문 먼저, 그다음 오래 기다린 순.
+     * 목록은 고른 질문을 레슨별로 모으지만 레슨은 처음 나온 자리를 지켜서, 처음 나올 레슨은 여기서 고른 것과 같다
      */
     public First first(long userId, LocalDate today) {
         String from = """
