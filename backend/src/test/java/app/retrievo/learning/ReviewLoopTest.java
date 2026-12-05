@@ -445,9 +445,13 @@ class ReviewLoopTest extends IntegrationTest {
         assertThat(first.get("unit").asText()).isEqualTo("시험");
         assertThat(first.get("text").asText()).isEqualTo("첫째 질문은 무엇인가요?");
         assertThat(first.get("points")).hasSize(2);
+        assertThat(first.get("blanks")).hasSize(2);
+        assertThat(first.get("blanks").get(1).asText()).isEqualTo("첫째 질문의 {둘째|두 번째} 줄이에요");
         assertThat(first.get("modelAnswer").asText()).isEqualTo("첫째 질문의 모범 답이에요.");
         assertThat(first.get("weak").asBoolean()).isFalse();
         assertThat(cards.get(1).get("anchor").asText()).isEqualTo("q2");
+        // 빈칸 문장이 없는 질문은 null이다. 화면은 뒤집는 카드로 낸다
+        assertThat(cards.get(1).get("blanks").isNull()).isTrue();
 
         // 복습에서 놓친 질문은 약한 카드로 표시한다. 그 뒤에 통과해도 30일 동안은 남는다
         nextDays(1);

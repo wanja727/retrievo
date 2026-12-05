@@ -38,10 +38,10 @@ class CoreQuestionProgresses {
 
     /**
      * 핵심 질문 하나. lessonKey는 주제를 뺀 레슨 키, key는 레슨 안의 질문 키(q1)이고 레슨 페이지의 구간 id와 같다.
-     * answer와 points는 아직 적지 않은 질문이면 null이다
+     * answer와 points는 아직 적지 않은 질문이면 null이다. blanks(빈칸 문장)도 적지 않았으면 null이다
      */
     record Core(long id, long lessonId, String lessonKey, String lessonTitle, String key, int index, String text,
-            String answer, List<String> points) {
+            String answer, List<String> points, List<String> blanks) {
 
         boolean hasPoints() {
             return points != null;
@@ -421,20 +421,22 @@ class CoreQuestionProgresses {
 
     private static final String CORE_SELECT = """
             select c.id, c.lesson_id, l.external_key as lesson_key, l.title as lesson_title,
-                   c.external_key, c.sort_order, c.text, c.answer, c.points
+                   c.external_key, c.sort_order, c.text, c.answer, c.points, c.blanks
             """;
 
     private Core toCore(java.sql.ResultSet rs) throws java.sql.SQLException {
         String lessonKey = rs.getString("lesson_key");
         String key = rs.getString("external_key");
         String points = rs.getString("points");
+        String blanks = rs.getString("blanks");
         try {
             return new Core(rs.getLong("id"), rs.getLong("lesson_id"),
                     lessonKey.substring(lessonKey.indexOf('/') + 1), rs.getString("lesson_title"),
                     key.substring(key.lastIndexOf('/') + 1), rs.getInt("sort_order"), rs.getString("text"),
-                    rs.getString("answer"), points == null ? null : json.readValue(points, STRING_LIST));
+                    rs.getString("answer"), points == null ? null : json.readValue(points, STRING_LIST),
+                    blanks == null ? null : json.readValue(blanks, STRING_LIST));
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("포인트 JSON을 읽을 수 없다: " + points, e);
+            throw new IllegalStateException("포인트나 빈칸 문장의 JSON을 읽을 수 없다: " + points + " / " + blanks, e);
         }
     }
 }

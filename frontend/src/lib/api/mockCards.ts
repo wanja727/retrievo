@@ -8,7 +8,7 @@ import type { QuestionCard } from "./types";
 type Row = [unit: string, lessonKey: string, lessonTitle: string, anchor: string, text: string, points: string[], modelAnswer: string, weak?: boolean];
 
 const rows: Row[] = [
-  // JPA 과정은 dev-lessons의 실제 포인트와 같은 글이다. 빈칸 채우기 카드(features/cards/blanks/jpa.ts)가 글이 같을 때만 나온다
+  // JPA 과정의 카드는 빈칸 문장(mockBlanks)이 있어 빈칸 채우기 카드로 나온다
   [
     "JPA",
     "jpa-persistence-context",
@@ -168,6 +168,15 @@ const rows: Row[] = [
   ],
 ];
 
+/** 빈칸 문장. dev-lessons의 실제 blanks와 같은 글이다. 없는 카드는 뒤집는 카드로 나온다 */
+const mockBlanks: Record<string, string[]> = {
+  "cascade-orphan/q2": ["cascade `REMOVE`가 없으면 {외래 키|외래키|FK|포린 키|foreign key} 제약이 삭제를 막아요", "cascade `REMOVE`가 있으면 자식을 {먼저|우선|앞서} 지워요 (그 뒤에 부모를 지워요)"],
+  "jpa-bulk-update/q4": ["낙관적 락에 쓰는 {`@Version`|버전}이 오르지 않아요", "엔티티 {콜백|callback|콜백 메서드}이 불리지 않아요 (`@PreUpdate` 같은 것)", "벌크 DELETE는 {cascade|캐스케이드|캐스캐이드}를 따르지 않아요"],
+  "jpa-n-plus-1/q2": ["EAGER는 연관을 가져오는 {시점|때|타이밍|시기}만 앞당겨요", "따로 조회하는 방식은 그대로라 {쿼리 수|쿼리|쿼리 개수|쿼리 횟수|SQL 수}가 줄지 않아요 (join으로 바뀌지 않아요)"],
+  "jpa-persistence-context/q3": ["INSERT는 모아 두었다가 {flush|플러시|플러쉬|커밋|commit}할 때 한꺼번에 나가요 (쓰기 지연. 보통 트랜잭션 커밋 직전이에요)", "순서는 INSERT, {UPDATE|업데이트|수정}, {DELETE|딜리트|삭제}예요 (코드에 적은 순서가 아니에요)"],
+  "jpa-persistence-context/q4": ["조회할 때 찍어 둔 {스냅샷|스냅숏|스냅샵|snapshot}과 지금 값을 비교해요 (비교는 flush할 때 해요)", "값이 다르면 JPA가 쿼리를 직접 만드는 것이 {변경 감지|더티 체킹|dirty checking}예요"],
+};
+
 export const mockCards: QuestionCard[] = rows.map(([unit, lessonKey, lessonTitle, anchor, text, points, modelAnswer, weak], i) => ({
   coreQuestionId: 501 + i,
   unit,
@@ -176,6 +185,7 @@ export const mockCards: QuestionCard[] = rows.map(([unit, lessonKey, lessonTitle
   anchor,
   text,
   points,
+  blanks: mockBlanks[`${lessonKey}/${anchor}`] ?? null,
   modelAnswer,
   weak: weak ?? false,
 }));

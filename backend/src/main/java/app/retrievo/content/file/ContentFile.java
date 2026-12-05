@@ -27,8 +27,10 @@ public record ContentFile(
      * 레슨의 핵심 질문. 문제가 어느 질문에서 나왔는지 묶는다.
      * answer(모범 답)와 points(답에 들어 있어야 하는 핵심 포인트)는 복습에서 사용자가 이 질문에 직접 답할 때 쓴다.
      * 둘은 선택이고, 적을 때는 함께 적는다.
+     * blanks(빈칸 문장)는 빈칸 채우기 카드의 줄이다. 선택이고, points가 있는 질문에만 적는다.
+     * 줄마다 빈칸을 {답|받아 줄 다른 답}으로 표시한다. 형식과 쓰는 기준은 docs/content-format.md "빈칸 문장".
      */
-    public record CoreQuestionDef(String key, String text, String answer, List<String> points) {
+    public record CoreQuestionDef(String key, String text, String answer, List<String> points, List<String> blanks) {
     }
 
     public record QuestionDef(

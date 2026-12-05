@@ -23,6 +23,7 @@ function card(id: number, unit: string, weak = false): QuestionCard {
     anchor: "q1",
     text: `질문 ${id}`,
     points: ["포인트"],
+    blanks: null,
     modelAnswer: "모범 답",
     weak,
   };

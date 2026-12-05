@@ -27,6 +27,10 @@ public final class ContentValidator {
     private static final int RECOMMENDED_CHECKLIST = 4;
     private static final int CORE_POINTS_MIN = 1;
     private static final int CORE_POINTS_MAX = 4;
+    private static final int CORE_BLANKS_MIN = 1;
+    private static final int CORE_BLANKS_MAX = 4;
+    /** 빈칸 표시 하나: {답|받아 줄 다른 답} */
+    private static final Pattern BLANK_MARK = Pattern.compile("\\{[^{}]*[^{}\\s|][^{}]*\\}");
     /** 문제의 coreQuestion에 쓰는 값: 핵심 질문 전체를 아우르는 문제 */
     public static final String ALL_CORE_QUESTIONS = "all";
 
@@ -108,6 +112,7 @@ public final class ContentValidator {
                 checkKey(label + ".key", c.key(), errors);
                 checkText(label + ".text", c.text(), errors);
                 checkCoreAnswer(label, c, errors);
+                checkBlanks(label, c, errors);
                 if (ALL_CORE_QUESTIONS.equals(c.key())) {
                     errors.add(label + ": '" + ALL_CORE_QUESTIONS + "'은 핵심 질문 전체를 뜻하는 값이라 키로 쓸 수 없다");
                 } else if (c.key() != null && !coreQuestionKeys.add(c.key())) {
@@ -269,6 +274,32 @@ public final class ContentValidator {
         }
         for (int i = 0; i < c.points().size(); i++) {
             checkText(label + ".points[" + i + "]", c.points().get(i), errors);
+        }
+    }
+
+    /**
+     * 빈칸 문장은 선택이다. 카드의 줄이라 포인트가 있는 질문에만 두고, 줄마다 빈칸이 있어야 한다.
+     * 줄의 길이, 답이 다른 줄에 보이는지 같은 쓰는 기준은 콘텐츠 저장소의 검사(dev-lessons scripts/check-questions.mjs)가 본다.
+     * 앱은 빈칸이 하나라도 없는 줄이 있으면 그 질문을 뒤집는 카드로 내므로, 여기서는 앱이 읽을 수 있는지만 본다
+     */
+    private static void checkBlanks(String label, CoreQuestionDef c, List<String> errors) {
+        if (c.blanks() == null) {
+            return;
+        }
+        if (c.points() == null) {
+            errors.add(label + ": blanks는 points가 있는 질문에만 적는다");
+        }
+        if (c.blanks().size() < CORE_BLANKS_MIN || c.blanks().size() > CORE_BLANKS_MAX) {
+            errors.add(label + ": blanks가 " + c.blanks().size() + "줄이다. "
+                    + CORE_BLANKS_MIN + "~" + CORE_BLANKS_MAX + "줄로 적는다");
+        }
+        for (int i = 0; i < c.blanks().size(); i++) {
+            String line = c.blanks().get(i);
+            String lineLabel = label + ".blanks[" + i + "]";
+            checkText(lineLabel, line, errors);
+            if (line != null && !line.isBlank() && !BLANK_MARK.matcher(line).find()) {
+                errors.add(lineLabel + ": 빈칸이 없다. 빈칸으로 둘 낱말을 {답}으로 표시한다");
+            }
         }
     }
 
