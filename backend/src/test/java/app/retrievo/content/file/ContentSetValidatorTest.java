@@ -118,6 +118,32 @@ class ContentSetValidatorTest {
     }
 
     @Test
+    void 빈칸_문장은_포인트가_있는_질문에만_1줄에서_4줄로_적고_줄마다_빈칸이_있다() {
+        String base = LINE_PICK
+                .replace("questions:\n", "coreQuestions:\n  - key: q1\n    text: 경쟁 상태가 생기는 이유\nANSWER"
+                        + "questions:\n")
+                .replace("    concept: race\n", "    concept: race\n    coreQuestion: q1\n");
+        String answer = "    answer: 읽고 쓰는 사이에 다른 스레드가 끼어들기 때문이에요.\n"
+                + "    points: [읽기와 쓰기가 한 동작이 아니에요]\n";
+
+        // 없어도 된다
+        assertThat(errors(base.replace("ANSWER", answer))).isEmpty();
+        assertThat(errors(base.replace("ANSWER", answer
+                + "    blanks: [\"읽기와 쓰기 사이에 다른 {스레드|thread}가 끼어들어요 (풀이)\"]\n"))).isEmpty();
+
+        assertThat(errors(base.replace("ANSWER", "    blanks: [\"다른 {스레드}가 끼어들어요\"]\n")))
+                .anyMatch(e -> e.contains("blanks는 points가 있는 질문에만 적는다"));
+        assertThat(errors(base.replace("ANSWER", answer + "    blanks: []\n")))
+                .anyMatch(e -> e.contains("blanks가 0줄이다"));
+        assertThat(errors(base.replace("ANSWER",
+                answer + "    blanks: [\"{a}\", \"{b}\", \"{c}\", \"{d}\", \"{e}\"]\n")))
+                .anyMatch(e -> e.contains("blanks가 5줄이다"));
+        assertThat(errors(base.replace("ANSWER", answer + "    blanks: [\"빈칸이 없는 줄이에요\", \"{ }\"]\n")))
+                .anyMatch(e -> e.contains("blanks[0]: 빈칸이 없다"))
+                .anyMatch(e -> e.contains("blanks[1]: 빈칸이 없다"));
+    }
+
+    @Test
     void 핵심_질문의_모범_답과_포인트는_함께_적고_포인트는_1개에서_4개다() {
         String base = LINE_PICK
                 .replace("questions:\n", "coreQuestions:\n  - key: q1\n    text: 경쟁 상태가 생기는 이유\nANSWER"

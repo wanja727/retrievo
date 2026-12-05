@@ -15,7 +15,7 @@ class CoreQuestionProgressesOrderTest {
 
     private static Due due(long lessonId, int index, int misses) {
         Core core = new Core(lessonId * 10 + index, lessonId, "lesson-" + lessonId, "레슨 " + lessonId, "q" + index,
-                index, "질문", null, null);
+                index, "질문", null, null, null);
         return new Due(core, 1, misses, DAY);
     }
 

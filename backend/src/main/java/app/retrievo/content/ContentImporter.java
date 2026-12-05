@@ -150,7 +150,7 @@ public class ContentImporter {
 
     /**
      * 핵심 질문을 가져온다. 키(주제/레슨/질문)로 기존 행을 찾아 글과 포인트를 고친다.
-     * 포인트는 채점 기준일 뿐이라 고쳐도 버전을 만들지 않는다. 답할 때의 포인트는 답 기록에 함께 남는다.
+     * 포인트는 채점 기준일 뿐이라 고쳐도 버전을 만들지 않는다. 빈칸 문장도 같다. 답할 때의 포인트는 답 기록에 함께 남는다.
      * 파일에서 빠진 질문은 지우지 않고 끈다.
      */
     private Map<String, CoreQuestion> importCoreQuestions(ContentFile file, String lessonKey, Long lessonId) {
@@ -165,9 +165,10 @@ public class ContentImporter {
                     .orElse(null);
             if (core == null) {
                 core = coreQuestions.save(
-                        new CoreQuestion(key, lessonId, order, def.text(), def.answer(), def.points()));
+                        new CoreQuestion(key, lessonId, order, def.text(), def.answer(), def.points(),
+                                def.blanks()));
             } else {
-                core.update(lessonId, order, def.text(), def.answer(), def.points());
+                core.update(lessonId, order, def.text(), def.answer(), def.points(), def.blanks());
             }
             byKey.put(def.key(), core);
         }

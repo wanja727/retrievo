@@ -9,7 +9,8 @@ import { splitPoint, type Mark } from "./cards";
  * 빈칸은 문장에 표시를 넣어 적는다: "찍어 둔 {스냅샷|snapshot}과 지금 값을 비교해요".
  * 중괄호 안의 첫 낱말이 문장에 원래 있던 말이고, 그 뒤는 같은 답으로 받아 주는 말이다.
  *
- * 빈칸 문장은 채점용 포인트(points)와 따로 쓴다 (2026-12-05). 포인트는 말로 한 답을 모델이 채점하려고 쓴
+ * 빈칸 문장은 채점용 포인트(points)와 따로 쓴다 (2026-12-05). 문제 파일의 질문마다 blanks 항목으로 적고, 카드에 실려 온다 (2026-12-06).
+ * 쓰는 기준은 docs/content-format.md "빈칸 문장". 콘텐츠 저장소의 검사(dev-lessons scripts/blanks.mjs)가 checkSpec과 같은 기준으로 본다. 포인트는 말로 한 답을 모델이 채점하려고 쓴
  * 완결된 문장이라 길고, "하나 이상 말하면 돼요"처럼 빈칸에는 뜻이 없는 조건이 붙는다.
  * 빈칸 문장은 꺼내기 위한 줄이다: 한 줄에 한 가지, 짧게, 답이 다른 줄이나 질문에 보이지 않게 쓴다 (checkSpec).
  * 카드 복습의 뒷면도 이 줄을 빈칸 없이 보여 준다 (recallLines). 질문 하나의 짧은 답이 한 벌이다.
@@ -51,25 +52,20 @@ export function blanksOf(point: BlankPoint): Blank[] {
   return point.parts.filter((p): p is Blank => typeof p !== "string");
 }
 
-/** 질문마다 적어 둔 빈칸 문장. 열쇠는 "레슨 키/질문 키"(예: jpa-n-plus-1/q1), 값은 표시를 넣은 줄 */
-export type BlankSpecs = Record<string, string[]>;
-
-type CardKey = Pick<QuestionCard, "lessonKey" | "anchor">;
-
 /**
  * 이 카드를 빈칸 카드로 낼 수 있으면 줄마다의 빈칸을, 아니면 null(뒤집는 카드로 낸다).
  * 모든 줄에 빈칸이 있어야 한다: 빈칸 없는 줄을 그대로 보여 주면 답의 일부를 먼저 보여 주게 된다
  */
-export function blankPoints(card: CardKey, specs: BlankSpecs): BlankPoint[] | null {
-  const spec = specs[`${card.lessonKey}/${card.anchor}`];
+export function blankPoints(card: Pick<QuestionCard, "blanks">): BlankPoint[] | null {
+  const spec = card.blanks;
   if (!spec || spec.length === 0) return null;
   const points = spec.map(parseBlankPoint);
   return points.every((p) => blanksOf(p).length > 0) ? points : null;
 }
 
 /** 뒤집는 카드의 뒷면에 보일 줄: 빈칸 문장을 적어 둔 질문은 그 줄을 빈칸 없이, 아니면 null(포인트를 보인다) */
-export function recallLines(card: CardKey, specs: BlankSpecs): string[] | null {
-  return blankPoints(card, specs) ? specs[`${card.lessonKey}/${card.anchor}`].map(plainOf) : null;
+export function recallLines(card: Pick<QuestionCard, "blanks">): string[] | null {
+  return blankPoints(card) && card.blanks ? card.blanks.map(plainOf) : null;
 }
 
 /** 한 줄의 길이 한도(괄호 덧붙임은 빼고 센다). 넘으면 한 줄에 두 가지를 담은 것이다 */
@@ -93,6 +89,7 @@ function shows(text: string, word: string): boolean {
 
 /**
  * 빈칸 문장이 기준에 맞는지 본다. 어긋난 곳을 글로 돌려주고, 없으면 빈 목록이다.
+ * 콘텐츠 저장소가 올리기 전에 같은 기준으로 검사한다(dev-lessons scripts/blanks.mjs). 기준을 바꾸면 두 곳을 함께 고친다.
  * - 줄은 1~4개이고 모든 줄에 빈칸이 있다
  * - 한 줄은 괄호 덧붙임을 빼고 45자를 넘지 않는다
  * - 빈칸의 답이 화면에 함께 보이는 글(질문, 다른 줄, 같은 줄의 빈칸 밖)에 나오지 않는다. 괄호 덧붙임은 답을 확인한 뒤에만 보여서 따지지 않는다

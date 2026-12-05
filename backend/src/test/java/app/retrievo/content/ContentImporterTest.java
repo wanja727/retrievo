@@ -47,13 +47,17 @@ class ContentImporterTest extends IntegrationTest {
         importer.importYaml("review.yaml", review);
 
         List<Map<String, Object>> cores = jdbc.queryForList(
-                "select external_key, sort_order, text, answer, points::text as points, active from core_question"
+                "select external_key, sort_order, text, answer, points::text as points, blanks::text as blanks,"
+                        + " active from core_question"
                         + " order by sort_order");
         assertThat(cores).extracting(r -> r.get("external_key"))
                 .containsExactly("dev/review/q1", "dev/review/q2", "dev/review/q3");
         assertThat(cores.get(0)).containsEntry("text", "첫째 질문은 무엇인가요?")
                 .containsEntry("answer", "첫째 질문의 모범 답이에요.");
         assertThat((String) cores.get(0).get("points")).contains("첫째 질문의 첫 포인트예요", "첫째 질문의 둘째 포인트예요");
+        assertThat((String) cores.get(0).get("blanks")).contains("첫째 질문의 {첫|처음} 줄이에요 (풀이예요)");
+        // 빈칸 문장은 선택이다
+        assertThat(cores.get(1)).containsEntry("blanks", null);
         // 포인트를 아직 적지 않은 질문
         assertThat(cores.get(2)).containsEntry("answer", null).containsEntry("points", null);
 

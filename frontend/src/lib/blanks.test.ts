@@ -50,27 +50,27 @@ describe("빈칸 표시 읽기", () => {
 });
 
 describe("빈칸 카드로 낼 수 있는지", () => {
-  const card = { lessonKey: "tx", anchor: "q1" };
-  const specs = { "tx/q1": ["전부 {반영}하거나 전부 {취소|롤백}해요", "{커밋|commit}하면 남아요 (지속성)"] };
+  const lines = ["전부 {반영}하거나 전부 {취소|롤백}해요", "{커밋|commit}하면 남아요 (지속성)"];
+  const card = { blanks: lines };
 
   it("빈칸 문장을 적어 둔 질문은 빈칸 카드다. 포인트와 글이 같지 않아도 된다", () => {
-    const points = blankPoints(card, specs);
+    const points = blankPoints(card);
     expect(points).toHaveLength(2);
     expect(points?.[1].aside).toBe("지속성");
   });
 
   it("적어 둔 것이 없는 질문은 뒤집는 카드다", () => {
-    expect(blankPoints({ ...card, anchor: "q2" }, specs)).toBeNull();
-    expect(blankPoints(card, { "tx/q1": [] })).toBeNull();
+    expect(blankPoints({ blanks: null })).toBeNull();
+    expect(blankPoints({ blanks: [] })).toBeNull();
   });
 
   it("빈칸 없는 줄이 하나라도 있으면 뒤집는 카드다", () => {
-    expect(blankPoints(card, { "tx/q1": [specs["tx/q1"][0], "커밋하면 남아요 (지속성)"] })).toBeNull();
+    expect(blankPoints({ blanks: [lines[0], "커밋하면 남아요 (지속성)"] })).toBeNull();
   });
 
   it("뒤집는 카드의 뒷면에는 같은 줄을 빈칸 없이 보인다", () => {
-    expect(recallLines(card, specs)).toEqual(["전부 반영하거나 전부 취소해요", "커밋하면 남아요 (지속성)"]);
-    expect(recallLines({ ...card, anchor: "q2" }, specs)).toBeNull();
+    expect(recallLines(card)).toEqual(["전부 반영하거나 전부 취소해요", "커밋하면 남아요 (지속성)"]);
+    expect(recallLines({ blanks: null })).toBeNull();
   });
 });
 

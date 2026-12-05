@@ -111,10 +111,11 @@ public class ReviewController {
 
     /**
      * 카드 복습의 카드 한 장. 앞면은 질문(text), 뒷면은 포인트와 모범 답이다.
-     * unit: 과정 이름. 화면이 과정별로 고를 때 쓴다. weak: 최근 30일의 복습에서 놓친 적이 있는 질문
+     * unit: 과정 이름. 화면이 과정별로 고를 때 쓴다. weak: 최근 30일의 복습에서 놓친 적이 있는 질문.
+     * blanks: 빈칸 채우기 카드의 줄({답|다른 답} 표시가 든 글). 적지 않은 질문은 null이고 화면은 뒤집는 카드로 낸다
      */
     public record Card(long coreQuestionId, String lessonKey, String lessonTitle, String unit, String anchor,
-            String text, List<String> points, String modelAnswer, boolean weak) {
+            String text, List<String> points, List<String> blanks, String modelAnswer, boolean weak) {
     }
 
     /** 카드 복습에서 "놓친 적이 있다"고 보는 기간(일) */
@@ -131,7 +132,7 @@ public class ReviewController {
         return progresses.cards(userId, since, ReviewScope.of(plans.access(userId))).stream()
                 .map(card -> new Card(card.core().id(), card.core().lessonKey(), card.core().lessonTitle(),
                         card.unit(), card.core().key(), card.core().text(), card.core().points(),
-                        card.core().answer(), card.weak()))
+                        card.core().blanks(), card.core().answer(), card.weak()))
                 .toList();
     }
 

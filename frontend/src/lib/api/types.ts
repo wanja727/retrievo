@@ -125,6 +125,11 @@ export interface QuestionCard {
   anchor: string;
   text: string;
   points: string[];
+  /**
+   * 빈칸 채우기 카드의 줄. 빈칸은 {답|받아 줄 다른 답}으로 표시돼 있다 (lib/blanks.ts).
+   * 문제 파일의 coreQuestions[].blanks에서 온다. 적지 않은 질문은 null이고 뒤집는 카드로 낸다
+   */
+  blanks: string[] | null;
   modelAnswer: string;
   /** 최근 30일의 복습에서 놓친 적이 있는 질문. 카드 복습은 이런 질문을 먼저 낸다 */
   weak: boolean;
