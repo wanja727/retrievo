@@ -96,7 +96,11 @@ function shows(text: string, word: string): boolean {
  * - 줄은 1~4개이고 모든 줄에 빈칸이 있다
  * - 한 줄은 괄호 덧붙임을 빼고 45자를 넘지 않는다
  * - 빈칸의 답이 화면에 함께 보이는 글(질문, 다른 줄, 같은 줄의 빈칸 밖)에 나오지 않는다. 괄호 덧붙임은 답을 확인한 뒤에만 보여서 따지지 않는다
+ * - 줄이 앞줄에 기대는 말로 시작하거나 "그것", "거기"로 앞줄을 가리키지 않는다. 줄만 읽어도 무엇을 묻는지 알 수 있어야 한다
+ *   (주어가 빠진 줄까지는 잡지 못한다. 그것은 쓰는 사람이 본다)
  */
+const LEANING = /^(그 뒤|그래서|그러면|그럼|그때|이때|있으면|없으면|아니면)|그것|거기/;
+
 export function checkSpec(lines: readonly string[], question = ""): string[] {
   const issues: string[] = [];
   if (lines.length < 1 || lines.length > MAX_LINES) issues.push(`줄이 ${lines.length}개예요 (1~${MAX_LINES}개)`);
@@ -106,6 +110,8 @@ export function checkSpec(lines: readonly string[], question = ""): string[] {
     const length = [...point.parts.map((part) => (typeof part === "string" ? part : shownAnswer(part))).join("")].length;
     if (blanksOf(point).length === 0) issues.push(`${i + 1}번째 줄에 빈칸이 없어요`);
     if (length > MAX_LINE) issues.push(`${i + 1}번째 줄이 ${length}자예요 (${MAX_LINE}자까지)`);
+    const leaning = LEANING.exec(visible[i].trim());
+    if (leaning) issues.push(`${i + 1}번째 줄이 앞줄에 기대요 ("${leaning[0]}")`);
     for (const blank of blanksOf(point)) {
       const answer = shownAnswer(blank);
       if (shows(question, answer)) issues.push(`${i + 1}번째 줄의 답 "${answer}"가 질문에 보여요`);

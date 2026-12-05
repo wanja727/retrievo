@@ -96,6 +96,12 @@ describe("빈칸 문장의 기준", () => {
     expect(checkSpec(["외래 키는 {외래 키}예요"])).toHaveLength(1);
   });
 
+  it("앞줄에 기대는 줄을 알린다. 괄호 덧붙임 안은 따지지 않는다", () => {
+    expect(checkSpec(["{커넥션}을 쥐고 있어요", "그래서 {풀}이 모자라져요"])).toEqual(['2번째 줄이 앞줄에 기대요 ("그래서")']);
+    expect(checkSpec(["{Hibernate}가 그것을 읽어요"])).toEqual(['1번째 줄이 앞줄에 기대요 ("그것")']);
+    expect(checkSpec(["자식을 {먼저} 지워요 (그 뒤에 부모를 지워요)"])).toEqual([]);
+  });
+
   it("괄호 덧붙임과 다른 빈칸 안의 답은 보이는 것이 아니다", () => {
     expect(checkSpec(["{프록시}가 들어 있어요 (id만 알아요)", "{id}만 알아요 (프록시는 가짜 객체예요)"])).toEqual([]);
     expect(checkSpec(["{DB}만 바꿔요", "{1차 캐시|DB}에 남아요"])).toEqual([]);
