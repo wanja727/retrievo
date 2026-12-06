@@ -137,6 +137,27 @@ function stripMarks(s: string): string {
   return s.replace(/\*\*|`/g, "");
 }
 
+/**
+ * 예측의 답을 밝히는 문단({{predict-result}}가 든 문단)을 찾는다. 예측의 해설 아래에 그 질문으로 가는 링크를 단다.
+ * 레슨에 predict.explain이 없으면 이 문단을 해설로 쓴다.
+ */
+function findReveal(page: LessonPageData): { id: string; label: string; text: string } | undefined {
+  const search = (blocks: Block[]): string | undefined => {
+    for (const b of blocks) {
+      if (b.p?.includes("{{predict-result}}")) return b.p;
+      const inner = b.more && search(b.more.body);
+      if (inner) return inner;
+    }
+  };
+  const strip = (s: string) => s.replace(/\s*\{\{predict-result\}\}/g, "");
+  for (const [i, q] of page.questions.entries()) {
+    const text = search(q.body);
+    if (text) return { id: q.id, label: `질문 ${i + 1}`, text: strip(text) };
+  }
+  const text = page.practice && search(page.practice.body);
+  if (text) return { id: "practice", label: "실무에서는", text: strip(text) };
+}
+
 /** 본문을 읽는 구역과 위젯으로 나눈다. 위젯은 읽는 폭보다 넓게 쓰므로 읽는 구역 밖에 둔다 */
 function groups(body: Block[]): ({ widget: NonNullable<Block["widget"]> } | { blocks: Block[] })[] {
   const out: ({ widget: NonNullable<Block["widget"]> } | { blocks: Block[] })[] = [{ blocks: [] }];
@@ -181,6 +202,7 @@ export function LessonBody({ slug, page, after }: { slug: string; page: LessonPa
   const count = countWord(questions.length);
   // 면접 답의 순서: 모범 답의 칸 이름을 잇는다. 마지막 "경험"은 "내 경험"으로 읽는다
   const order = interview.model.map((m) => (m.label === "경험" ? "내 경험" : m.label)).join(" → ");
+  const reveal = findReveal(page);
   const predictConfig = {
     storageKey: predict.storageKey,
     answer: predict.answer,
@@ -250,7 +272,11 @@ export function LessonBody({ slug, page, after }: { slug: string; page: LessonPa
           {predict.code && <Code code={codes[predict.code]} />}
           <div className="panel">
             <span className="label">{predict.label}</span>
-            <PredictChoices options={predict.options} />
+            <PredictChoices
+              options={predict.options}
+              explainHtml={predict.explain ? inline(predict.explain, links) : reveal && inline(reveal.text, links)}
+              reveal={reveal && { id: reveal.id, label: reveal.label }}
+            />
           </div>
         </section>
 

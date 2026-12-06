@@ -156,6 +156,8 @@ export interface LessonPageData {
     storageKey: string;
     /** 예측이 틀렸을 때의 글. {value}, {label}을 고른 것으로 바꾼다 */
     wrong: string;
+    /** 예측을 고른 자리에서 바로 보여 주는 해설. 없으면 본문에서 답을 밝히는 문단을 대신 보여 준다 */
+    explain?: string;
   };
   questions: LessonQuestion[];
   practice?: { title?: string; body: Block[] };

@@ -46,6 +46,8 @@
     line-height: 1.75;
     word-break: keep-all;
     overflow-wrap: anywhere;
+    /* 글꼴의 합자를 끈다. JetBrains Mono가 !=, >=, -> 를 한 글자로 합쳐 그리면 입력한 글자와 달라 보인다 */
+    font-variant-ligatures: none;
 
     & *,
     & *::before,
@@ -492,6 +494,12 @@
       font-size: 15px;
       border-radius: 8px;
       padding: 10px 14px;
+    }
+    /* 예측의 해설: 판정, 해설 문단, 답을 밝히는 질문으로 가는 링크를 줄을 나눠 쌓는다 */
+    & #predict .feedback {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
     & .feedback.right {
       background: var(--ok-soft);

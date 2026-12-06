@@ -48,22 +48,50 @@ export function PredictProvider({ config, children }: { config: PredictConfig; c
   return <PredictContext.Provider value={{ picked, pick, config }}>{children}</PredictContext.Provider>;
 }
 
-export function PredictChoices({ options }: { options: { value: string; label: string }[] }) {
+/**
+ * 예측의 보기. 고르면 확인 문제(Quiz)처럼 바로 맞았는지와 해설을 보여 준다.
+ * 해설은 레슨 자료의 predict.explain이다. LessonBody가 HTML로 바꿔 넘기고, 답을 밝히는 질문(reveal)도 함께 넘긴다.
+ */
+export function PredictChoices({
+  options,
+  explainHtml,
+  reveal,
+}: {
+  options: { value: string; label: string }[];
+  explainHtml?: string;
+  reveal?: { id: string; label: string };
+}) {
   const ctx = useContext(PredictContext);
+  const picked = ctx?.picked ?? null;
+  const right = picked !== null && picked === ctx?.config.answer;
+  const answerLabel = ctx ? (ctx.config.labels[ctx.config.answer] ?? ctx.config.answer) : "";
   return (
-    <div className="choice-row">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          className="chip"
-          type="button"
-          aria-pressed={ctx?.picked === o.value}
-          onClick={() => ctx?.pick(o.value)}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="choice-row">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            className="chip"
+            type="button"
+            aria-pressed={picked === o.value}
+            onClick={() => ctx?.pick(o.value)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {picked !== null && (
+        <div className={`feedback ${right ? "right" : "wrong"}`} role="status">
+          <strong>{right ? "맞아요." : `정답은 "${answerLabel}"이에요.`}</strong>
+          {explainHtml && <p dangerouslySetInnerHTML={{ __html: explainHtml }} />}
+          {reveal && (
+            <a className="back-link" href={`#${reveal.id}`}>
+              {reveal.label}에서 자세히 보기
+            </a>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
