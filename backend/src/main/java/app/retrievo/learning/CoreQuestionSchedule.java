@@ -14,8 +14,10 @@ import java.time.LocalDate;
  *   <li>네 번째 확인을 통과하면 졸업. 더는 묻지 않는다
  * </ul>
  *
- * 확인은 문제를 풀거나 직접 설명하는 것이다. 처음에는 문제가 많고 갈수록 설명이 늘며, 졸업 확인은 늘 설명이다.
+ * 확인은 문제를 풀거나 직접 답하는 것이다. 처음에는 문제가 많고 갈수록 직접 답하는 것이 늘며, 졸업 확인은 늘 직접 답한다.
  * 떠올리기에 성공하는 것이 먼저이고, 뒤로 갈수록 더 어렵게 꺼내야 오래 남는다.
+ * 직접 답하는 확인은 빈칸 채우기다 (2026-12-07). 처음에는 말이나 글로 답하고 모델이 채점했는데, 판정을 맞추기 어렵고
+ * 소리 내어 답하는 것이 부담이었다. 말로 답하기는 면접 대비 연습으로 옮겼고, 빈칸 문장이 없는 질문에만 남아 있다.
  *
  * 근거: 첫 복습은 하루 뒤(망각은 첫 하루에 가장 가파르다. Anki, SM-2, Leitner도 같다),
  * 맞힐 때까지 배운 뒤 간격을 둔 재학습 서너 번(Rawson &amp; Dunlosky),
@@ -37,10 +39,14 @@ final class CoreQuestionSchedule {
     private CoreQuestionSchedule() {
     }
 
-    /** 확인 방식 */
+    /**
+     * 확인 방식. 직접 답하는 확인은 빈칸 문장이 있으면 빈칸 채우기(BLANKS), 없으면 말이나 글로 답하기(EXPLAIN)다.
+     * 복습 기록(review_check.kind)에는 둘 다 EXPLAIN으로 남는다: 어떤 방식이었는지는 답의 method가 말한다
+     */
     enum Kind {
         PROBLEM,
-        EXPLAIN
+        EXPLAIN,
+        BLANKS
     }
 
     /** 확인 뒤 상태. 졸업했으면 dueDate는 null */
@@ -93,16 +99,18 @@ final class CoreQuestionSchedule {
      *   <li>그 밖에는 단계와 질문의 순서로 나눈다. 질문 넷 가운데 1단계는 하나, 2단계는 둘, 3단계는 셋이 설명이다
      * </ul>
      *
-     * index는 레슨 안에서 질문의 순서(0부터).
+     * index는 레슨 안에서 질문의 순서(0부터). 설명으로 정해진 확인은 빈칸 문장이 있으면 빈칸 채우기로 낸다
      */
-    static Kind kind(int stage, int index, int misses, boolean hasPoints, boolean hasFreshProblem) {
+    static Kind kind(int stage, int index, int misses, boolean hasPoints, boolean hasBlanks,
+            boolean hasFreshProblem) {
         if (!hasPoints) {
             return Kind.PROBLEM;
         }
+        Kind direct = hasBlanks ? Kind.BLANKS : Kind.EXPLAIN;
         if (stage >= LAST || misses > 0 || !hasFreshProblem) {
-            return Kind.EXPLAIN;
+            return direct;
         }
-        return (index + rotation(stage)) % 4 < stage ? Kind.EXPLAIN : Kind.PROBLEM;
+        return (index + rotation(stage)) % 4 < stage ? direct : Kind.PROBLEM;
     }
 
     /** 단계마다 설명을 맡는 질문이 달라지게 민다. 한 질문만 계속 설명하거나 계속 문제로 남지 않는다 */

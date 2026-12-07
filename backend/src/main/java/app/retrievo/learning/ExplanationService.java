@@ -11,6 +11,8 @@ import app.retrievo.learning.ExplanationAnswers.NewAnswer;
 import app.retrievo.learning.ExplanationAnswers.PointView;
 import app.retrievo.learning.ExplanationAnswers.Saved;
 import app.retrievo.plan.Plans;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -31,14 +33,20 @@ import org.springframework.web.server.ResponseStatusException;
  * 핵심 질문에 사용자가 직접 답한 것을 채점하고 기록한다 (ADR-027).
  *
  * <ul>
- *   <li>글이나 음성으로 답하면 모델이 포인트마다 들어 있는지를 판정한다. 머릿속으로 답했으면 포인트를 스스로 체크한다
- *   <li>모든 포인트가 들어 있어야 통과다
+ *   <li>빈칸 문장의 빈칸에 낱말을 적으면 정해 둔 답과 같은지를 본다 ({@link Blanks}). 매일 복습의 확인이 이 방식이다.
+ *       힌트를 본 줄은 맞혔어도 놓친 것이다: 혼자서는 꺼내지 못했다
+ *   <li>글이나 음성으로 답하면 모델이 포인트마다 들어 있는지를 판정한다. 머릿속으로 답했으면 포인트를 스스로 체크한다.
+ *       면접 대비 연습과, 빈칸 문장이 없는 질문의 복습이 이 방식이다
+ *   <li>모든 포인트(빈칸은 모든 줄)가 들어 있어야 통과다
+ *   <li>면접 대비 연습으로 낸 답(practice)은 복습이 오늘 예정되어 있어도 일정에 반영하지 않는다
  *   <li>그 질문의 복습이 오늘 예정되어 있으면 일정에 반영하고, 아니면 연습으로 기록만 한다.
  *       같은 날 다시 답한 것은 연습이다 (첫 답으로 일정이 이미 내일 이후로 옮겨졌다)
  *   <li>모델을 부르는 동안에는 DB 트랜잭션을 잡지 않는다. 몇 초가 걸리는 호출이 커넥션을 붙들지 않게 한다
  *   <li>모델을 부를 수 없으면 503, 하루 한도를 넘으면 429를 준다. 화면은 스스로 체크하기로 넘어간다
  *   <li>모델이 빠졌다고 판정한 포인트를 학습자가 "맞게 말했어요"라고 인정할 수 있다 ({@link #accept}).
  *       인정한 포인트는 통과로 센다. 포인트 문장이 사실을 여럿 묶어 요구할 때 맞게 말한 답이 떨어지는 것을 막는 안전망이다
+ *   <li>빈칸에서 틀렸다고 나온 줄도 "같은 뜻으로 적었어요"라고 인정할 수 있다. 받아 줄 말을 다 적어 둘 수 없어서다.
+ *       힌트를 봤거나 비워 둔 칸이 있는 줄은 인정할 수 없다. 인정한 기록(point_override)은 받아 줄 답을 넓히는 자료다
  * </ul>
  */
 @Service
@@ -55,10 +63,13 @@ class ExplanationService {
     private final String model;
     private final Plans plans;
     private final GradingIncidents incidents;
+    private final ObjectMapper json;
 
     ExplanationService(CoreQuestionProgresses progresses, ExplanationAnswers answers, PointOverrides overrides,
             AnswerGrader grader, TransactionTemplate transaction, Clock clock,
-            @Value("${retrievo.grading.model}") String model, Plans plans, GradingIncidents incidents) {
+            @Value("${retrievo.grading.model}") String model, Plans plans, GradingIncidents incidents,
+            ObjectMapper json) {
+        this.json = json;
         this.progresses = progresses;
         this.answers = answers;
         this.overrides = overrides;
@@ -101,9 +112,12 @@ class ExplanationService {
         Instant now = clock.instant();
         LocalDate today = ServiceDates.of(now);
 
-        NewAnswer answer = request.selfChecks() != null
-                ? selfChecked(userId, core, request, today, now)
-                : graded(userId, core, request, today, now);
+        NewAnswer answer = request.blankInputs() != null
+                ? blanked(userId, core, request, today, now)
+                : request.selfChecks() != null
+                        ? selfChecked(userId, core, request, today, now)
+                        : graded(userId, core, request, today, now);
+        boolean practice = Boolean.TRUE.equals(request.practice());
 
         try {
             return transaction.execute(status -> {
@@ -111,7 +125,8 @@ class ExplanationService {
                 long id = answers.insert(answer);
                 // 요금제 범위는 explainable에서 이미 확인했다
                 int bestBefore = progresses.lessonBestStage(userId, core.lessonId());
-                ReviewNext review = progresses.lockDue(userId, core.id(), today, ReviewScope.ALL)
+                ReviewNext review = (practice ? Optional.<CoreQuestionProgresses.Scheduled>empty()
+                        : progresses.lockDue(userId, core.id(), today, ReviewScope.ALL))
                         .map(scheduled -> ReviewNext.of(progresses.recordCheck(userId, core.id(), scheduled,
                                 answer.passed(), CoreQuestionSchedule.Kind.EXPLAIN, null, id, today, now)))
                         .orElse(null);
@@ -154,7 +169,7 @@ class ExplanationService {
         return transaction.execute(status -> {
             Saved saved = answers.lock(userId, answerId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 답이다"));
-            if (saved.method() != Method.AI) {
+            if (saved.method() == Method.SELF) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "스스로 체크한 답에는 바로잡을 판정이 없다");
             }
             if (pointIndex < 0 || pointIndex >= saved.points().size()) {
@@ -163,6 +178,9 @@ class ExplanationService {
             PointView point = saved.points().get(pointIndex);
             if (point.included()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 말했다고 판정된 포인트다");
+            }
+            if (accept && saved.method() == Method.BLANK && !typedAlone(saved.answerText(), pointIndex)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "힌트를 봤거나 비워 둔 칸이 있는 줄은 인정할 수 없다");
             }
             long coreQuestionId = saved.coreQuestionId();
             if (accept) {
@@ -226,6 +244,60 @@ class ExplanationService {
         return core;
     }
 
+    /** 빈칸에 적은 것. inputs는 줄마다 빈칸에 적은 말, hints는 줄마다 본 힌트 단계(0이면 보지 않음) */
+    record BlankAnswer(List<List<String>> inputs, List<Integer> hints) {
+    }
+
+    /** 줄마다 힌트 없이 모든 빈칸을 맞혔는지 본다. 적은 말과 힌트는 그대로 남긴다 */
+    private NewAnswer blanked(long userId, Core core, ExplanationRequest request, LocalDate today, Instant now) {
+        if (!core.hasBlanks()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "빈칸 문장이 없는 질문이다");
+        }
+        List<String> lines = core.blanks();
+        List<List<String>> inputs = request.blankInputs();
+        List<Integer> hints = request.blankHints();
+        if (inputs.size() != lines.size() || inputs.contains(null) || hints == null || hints.size() != lines.size()
+                || hints.contains(null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "줄마다 적은 답과 힌트를 하나씩 보낸다");
+        }
+        List<List<String>> typed = new ArrayList<>();
+        List<PointView> points = new ArrayList<>();
+        boolean passed = true;
+        for (int i = 0; i < lines.size(); i++) {
+            List<String> row = inputs.get(i).stream().map(v -> clip(v == null ? "" : v.strip())).toList();
+            if (row.size() != Blanks.answers(lines.get(i)).size()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "빈칸마다 답을 하나씩 보낸다");
+            }
+            boolean included = hints.get(i) == 0 && Blanks.lineRight(lines.get(i), row);
+            typed.add(row);
+            points.add(new PointView(lines.get(i), included, ""));
+            passed &= included;
+        }
+        String text;
+        try {
+            text = json.writeValueAsString(new BlankAnswer(typed, hints));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        return new NewAnswer(userId, core.id(), request.clientSubmissionId(), Method.BLANK, text, points, passed,
+                null, null, null, null, today, now);
+    }
+
+    /** 빈칸 하나에 적는 말은 낱말 하나다. 길게 온 것은 잘라 남긴다 */
+    private static String clip(String input) {
+        return input.length() > 100 ? input.substring(0, 100) : input;
+    }
+
+    /** 그 줄을 힌트 없이, 비운 칸 없이 적었는가. 그래야 "같은 뜻으로 적었어요"가 성립한다 */
+    private boolean typedAlone(String answerText, int line) {
+        try {
+            BlankAnswer answer = json.readValue(answerText, BlankAnswer.class);
+            return answer.hints().get(line) == 0 && answer.inputs().get(line).stream().noneMatch(String::isBlank);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("빈칸 답을 읽을 수 없다: " + answerText, e);
+        }
+    }
+
     private NewAnswer selfChecked(long userId, Core core, ExplanationRequest request, LocalDate today, Instant now) {
         List<Boolean> checks = request.selfChecks();
         if (checks.size() != core.points().size() || checks.contains(null)) {
@@ -287,11 +359,18 @@ class ExplanationService {
                 core == null ? null : core.lessonTitle(), core == null ? null : core.key(), review, record);
     }
 
-    /** 설명 답 제출. answer(글)와 selfChecks(스스로 체크) 가운데 하나만 보낸다 */
+    /**
+     * 직접 답한 것의 제출. answer(글), selfChecks(스스로 체크), blankInputs(빈칸에 적은 말) 가운데 하나만 보낸다.
+     * blankInputs는 줄마다 빈칸에 적은 말이고, 그때 blankHints(줄마다 본 힌트 단계, 0이면 보지 않음)를 함께 보낸다.
+     * practice: 면접 대비 연습이다. 복습이 오늘 예정된 질문이어도 일정에 반영하지 않는다
+     */
     public record ExplanationRequest(
             @jakarta.validation.constraints.NotNull UUID clientSubmissionId,
             @jakarta.validation.constraints.NotNull Long coreQuestionId,
             String answer,
-            List<Boolean> selfChecks) {
+            List<Boolean> selfChecks,
+            List<List<String>> blankInputs,
+            List<Integer> blankHints,
+            Boolean practice) {
     }
 }

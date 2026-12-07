@@ -46,6 +46,12 @@ class CoreQuestionProgresses {
         boolean hasPoints() {
             return points != null;
         }
+
+        /** 빈칸 채우기로 확인할 수 있는가: 줄이 있고 모든 줄에 빈칸이 있다. 빈칸 없는 줄은 답을 먼저 보여 주게 된다 */
+        boolean hasBlanks() {
+            return blanks != null && !blanks.isEmpty()
+                    && blanks.stream().noneMatch(line -> Blanks.answers(line).isEmpty());
+        }
     }
 
     /** 오늘 복습할 질문. stage는 확인 전 단계(1~4), misses는 연속으로 놓친 횟수 */

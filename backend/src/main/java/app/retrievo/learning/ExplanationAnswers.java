@@ -31,9 +31,11 @@ class ExplanationAnswers {
     public record PointView(String point, boolean included, String comment) {
     }
 
+    /** AI: 글이나 말로 답하고 모델이 채점. SELF: 머릿속으로 답하고 스스로 체크. BLANK: 빈칸에 낱말을 적고 정해 둔 답과 견줌 */
     enum Method {
         AI,
-        SELF
+        SELF,
+        BLANK
     }
 
     /** 저장할 답. AI로 채점했으면 answerText와 채점 정보가 있고, 스스로 체크했으면 null이다 */

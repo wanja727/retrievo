@@ -48,14 +48,17 @@ public class ReviewController {
 
     /**
      * 오늘 복습할 핵심 질문 하나.
-     * kind: PROBLEM이면 problem의 문제를 풀어 mode=REVIEW로 제출하고, EXPLAIN이면 질문에 직접 답해 설명 답으로 제출한다.
+     * kind: PROBLEM이면 problem의 문제를 풀어 mode=REVIEW로 제출한다. BLANKS면 blanks의 빈칸에 낱말을 적어, EXPLAIN이면
+     * 말이나 글로 답해 설명 답으로 제출한다. EXPLAIN은 빈칸 문장이 없는 질문에만 나온다.
+     * blanks: kind가 BLANKS일 때만. 빈칸 문장({답|다른 답} 표시가 든 줄)이다. 화면이 적는 동안 맞은 칸을 바로 알려 주려고 답을 함께 준다.
+     *   이미 배운 질문의 답이고 카드 복습도 같은 것을 준다. 일정에 반영하는 판정은 서버가 다시 한다.
      * anchor: 레슨 페이지에서 이 질문의 구간 id (예: q2). 놓쳤을 때 다시 읽을 곳이다.
      * last: 졸업 확인(마지막 복습)인지.
      * relearn: 두 번 연속 놓친 질문이다. 묻기 전에 레슨의 그 구간을 다시 읽게 한다.
      * 포인트와 모범 답은 여기서 주지 않는다. 답을 낸 뒤에 받는다
      */
     public record ReviewItem(long coreQuestionId, String lessonKey, String lessonTitle, String anchor, String text,
-            Kind kind, boolean last, boolean relearn, LocalDate dueDate, QuestionView problem) {
+            Kind kind, boolean last, boolean relearn, LocalDate dueDate, QuestionView problem, List<String> blanks) {
     }
 
     /**
@@ -79,7 +82,10 @@ public class ReviewController {
         return new TodayReviews(items, Math.max(0, progresses.dueCount(userId, today, scope) - items.size()), done);
     }
 
-    /** 질문에 직접 답한 것을 채점한다. 오늘 복습이 예정된 질문이면 일정에 반영하고, 아니면 연습으로 기록한다 */
+    /**
+     * 질문에 직접 답한 것(빈칸, 글이나 말, 스스로 체크)을 판정한다. 오늘 복습이 예정된 질문이면 일정에 반영하고, 아니면 연습으로 기록한다.
+     * 면접 대비 연습(practice)은 예정된 질문이어도 일정에 반영하지 않는다
+     */
     @PostMapping("/api/me/reviews/explanations")
     public ExplanationService.Result explain(@CurrentUser long userId, @Valid @RequestBody ExplanationRequest request) {
         return explanations.submit(userId, request);
@@ -141,13 +147,14 @@ public class ReviewController {
         Optional<ReviewProblem> problem = lessons.problemForCoreQuestion(userId, due.core().id());
         boolean fresh = problem.map(ReviewProblem::fresh).orElse(false);
         Kind kind = CoreQuestionSchedule.kind(due.stage(), due.core().index(), due.misses(),
-                due.core().hasPoints(), fresh);
+                due.core().hasPoints(), due.core().hasBlanks(), fresh);
         if (kind == Kind.PROBLEM && problem.isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(new ReviewItem(due.core().id(), due.core().lessonKey(), due.core().lessonTitle(),
                 due.core().key(), due.core().text(), kind, due.stage() == CoreQuestionSchedule.LAST,
                 CoreQuestionSchedule.relearn(due.misses()), due.dueDate(),
-                kind == Kind.PROBLEM ? problem.get().question() : null));
+                kind == Kind.PROBLEM ? problem.get().question() : null,
+                kind == Kind.BLANKS ? due.core().blanks() : null));
     }
 }
