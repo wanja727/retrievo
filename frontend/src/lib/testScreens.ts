@@ -27,7 +27,11 @@ export const TEST_GROUPS: TestGroup[] = [
     title: "오늘과 복습",
     screens: [
       { label: "오늘", href: "/", check: "오늘 복습할 질문 수, 이번 주, 처음 온 사람의 안내" },
-      { label: "오늘 복습", href: "/check", check: "핵심 질문에 답하고 채점 결과와 다음 복습 날이 나오는지" },
+      {
+        label: "오늘 복습",
+        href: "/check",
+        check: "빈칸을 채우면 줄마다의 판정과 다음 복습 날이 나오는지, 틀린 줄의 '같은 뜻으로 적었어요'와 되돌리기, 힌트를 본 줄이 놓친 것으로 남는지",
+      },
       { label: "기록", href: "/report", check: "단계별 질문 수와 그래프" },
     ],
   },
@@ -54,8 +58,15 @@ export const TEST_GROUPS: TestGroup[] = [
   {
     title: "카드 복습",
     screens: [
-      { label: "카드 복습", href: "/cards", check: "과정과 장수 고르기, 뒤집는 카드, JPA는 빈칸 채우기" },
+      { label: "카드 복습", href: "/cards", check: "과정과 장수 고르기, 빈칸 채우기 카드, 빈칸 문장이 없는 질문은 뒤집는 카드" },
       { label: "카드 복습 (배운 것이 없음)", href: "/cards?empty", check: "카드가 없을 때의 안내", mockOnly: true },
+    ],
+  },
+  {
+    title: "면접 대비",
+    screens: [
+      { label: "면접 대비", href: "/interview", check: "과정과 질문 수 고르기, 말이나 글로 답하면 포인트별 채점, 마친 화면. 다음 복습 날이 바뀌지 않는지" },
+      { label: "면접 대비 (배운 것이 없음)", href: "/interview?empty", check: "질문이 없을 때의 안내", mockOnly: true },
     ],
   },
   {

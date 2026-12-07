@@ -221,8 +221,7 @@ function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: Ques
 
         {blanked > 0 && (
           <p className="mt-7 rounded-2xl bg-accent-soft px-4 py-3 text-[13px] leading-relaxed text-ink-2">
-            {blanked === pool.length ? "이 카드들은" : `이 가운데 ${blanked}장은`} 빈칸을 채우는 카드예요. 포인트의 빈칸에 들어갈 말을 적어서
-            확인해요. JPA 과정에 먼저 넣어 보고 있어요.
+            {blanked === pool.length ? "이 카드들은" : `이 가운데 ${blanked}장은`} 빈칸을 채우는 카드예요. 빈칸에 들어갈 말을 적어서 확인해요.
           </p>
         )}
         <p className={`${blanked > 0 ? "mt-3" : "mt-7"} text-[13px] leading-relaxed text-soft`}>
@@ -445,7 +444,7 @@ function Done({
         )}
 
         <p className="mt-6 text-[15px] leading-relaxed text-muted">
-          카드 복습은 연습으로만 남아요. 다음 복습 날은 그대로이고, 그날에는 직접 답해서 확인해요.
+          카드 복습은 연습으로만 남아요. 다음 복습 날은 그대로이고, 그날에는 빈칸을 채워서 확인해요.
         </p>
       </div>
       <BottomActions>
