@@ -18,7 +18,8 @@ const MAX_ANSWER_LENGTH = 1000;
 type Step = "answer" | "self" | "result";
 
 /**
- * 핵심 질문에 직접 답하는 흐름 (ADR-027): 답하기 → 포인트별 결과.
+ * 핵심 질문에 말이나 글로 답하는 흐름 (ADR-027): 답하기 → 포인트별 결과.
+ * 면접 대비 연습(features/interview)이 쓴다. 매일 복습은 빈칸 채우기(BlankReview)로 확인하고, 빈칸 문장이 없는 질문만 이 흐름으로 묻는다 (2026-12-07).
  * 글이나 말로 답하면 모델이 포인트마다 들어 있는지를 판정한다. 머릿속으로 답했으면 포인트를 스스로 체크한다.
  * 모델이 채점할 수 없을 때도 스스로 체크하기로 넘어간다. 포인트와 모범 답은 답을 낸 뒤에만 보인다 (답 먼저).
  * 모델이 빠졌다고 판정한 포인트는 결과 화면에서 "맞게 말했어요"라고 인정할 수 있고, 되돌릴 수 있다.
@@ -31,10 +32,13 @@ export function ExplainFlow({
   topBar,
   nextLabel,
   nextHint,
+  practice = false,
   onAnswered,
   onNext,
 }: {
   item: Pick<ReviewItem, "coreQuestionId" | "text" | "lessonKey" | "lessonTitle" | "anchor">;
+  /** 면접 대비 연습인지. 연습으로 낸 답은 복습이 오늘 예정된 질문이어도 일정에 반영되지 않는다 */
+  practice?: boolean;
   /** 질문 위에 작게 보이는 맥락. 예: "전략 패턴, 마지막 복습" */
   context: string;
   topBar: ReactNode;
@@ -114,7 +118,7 @@ export function ExplainFlow({
     setBusy(true);
     setError(null);
     try {
-      finish(await api.explain({ clientSubmissionId: ids.current.answer, coreQuestionId: item.coreQuestionId, answer }));
+      finish(await api.explain({ clientSubmissionId: ids.current.answer, coreQuestionId: item.coreQuestionId, answer, practice }));
     } catch (e) {
       if (e instanceof ApiError && (e.status === 503 || e.status === 429)) {
         await openSelfCheck(
@@ -136,7 +140,7 @@ export function ExplainFlow({
     setError(null);
     try {
       finish(
-        await api.explain({ clientSubmissionId: ids.current.self, coreQuestionId: item.coreQuestionId, selfChecks: checks }),
+        await api.explain({ clientSubmissionId: ids.current.self, coreQuestionId: item.coreQuestionId, selfChecks: checks, practice }),
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "제출하지 못했어요");

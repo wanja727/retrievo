@@ -23,6 +23,7 @@ import { minutesFor } from "@/lib/schedule";
 import { useCountUp } from "@/lib/useCountUp";
 import { useClientValue, useRemote } from "@/lib/useRemote";
 import { CardsEntry } from "../cards/CardsEntry";
+import { InterviewEntry } from "../interview/InterviewEntry";
 import { FirstRunSheet } from "./FirstRunSheet";
 
 const FIRST_RUN_KEY = "retrievo.firstRunSeen";
@@ -115,6 +116,7 @@ export function TodayScreen() {
             <Tasks tasks={tasks} onHelp={() => setSheetOpen(true)} />
             {/* 오늘 할 일이 아니라 틈날 때 하는 연습이라, 할 일 아래에 작은 줄로 둔다. 배운 레슨이 있을 때만 */}
             {data.home.learned > 0 && <CardsEntry className="mt-2" />}
+            {data.home.learned > 0 && <InterviewEntry className="mt-2" />}
             <Streak home={data.home} />
             <Week home={data.home} lessons={tasks.lessonsThisWeek} />
           </div>

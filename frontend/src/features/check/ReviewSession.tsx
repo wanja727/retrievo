@@ -6,10 +6,12 @@ import { LoadError } from "@/components/ui/LoadError";
 import { SessionSkeleton } from "@/components/ui/SessionSkeleton";
 import { SessionTopBar } from "@/components/ui/SessionTopBar";
 import { api, type ReviewItem } from "@/lib/api";
+import { blankPoints } from "@/lib/blanks";
 import { LONG_TERM } from "@/lib/stages";
 import { useRemote } from "@/lib/useRemote";
 import { QuestionFlow } from "../solve/QuestionFlow";
 import { DoneView, type RecordGain } from "./DoneView";
+import { BlankReview } from "./BlankReview";
 import { ExplainFlow } from "./ExplainFlow";
 import { GraduateView } from "./GraduateView";
 import { LessonPeek } from "./LessonPeek";
@@ -24,7 +26,8 @@ interface Outcome {
 
 /**
  * 오늘의 복습 (ADR-027). 복습할 때가 된 핵심 질문을 하나씩 묻는다.
- * 질문마다 전에 푼 것과 다른 문제를 풀거나, 질문에 직접 답한다. 어느 쪽인지는 서버가 정한다.
+ * 질문마다 전에 푼 것과 다른 문제를 풀거나, 빈칸 문장의 빈칸에 낱말을 적어 직접 답한다. 어느 쪽인지는 서버가 정한다.
+ * 빈칸 문장이 없는 질문만 말이나 글로 답한다 (말로 답하기는 면접 대비 연습으로 옮겼다, 2026-12-07).
  * 두 번 연속 놓친 질문은 묻기 전에 레슨의 그 구간을 다시 읽게 한다.
  * 놓친 질문은 오늘 복습을 다 마친 뒤 맞힐 때까지 다시 묻는다. 그것은 연습으로만 남고 일정은 바뀌지 않는다.
  * 레슨의 모든 질문이 마지막 복습까지 통과하면 졸업 화면을 보여 준다.
@@ -150,7 +153,8 @@ export function ReviewSession() {
   };
   const missedNow = outcome?.passed === false;
   const nextHint = missedNow ? "놓친 질문은 오늘 복습을 마친 뒤 맞힐 때까지 다시 물어요." : undefined;
-  const context = `${item.lessonTitle}, ${item.last ? "마지막 복습" : item.kind === "PROBLEM" ? "전에 푼 것과 다른 문제" : "직접 답하기"}`;
+  const blanks = item.kind === "BLANKS" ? blankPoints({ blanks: item.blanks ?? null }) : null;
+  const context = `${item.lessonTitle}, ${item.last ? "마지막 복습" : item.kind === "PROBLEM" ? "전에 푼 것과 다른 문제" : blanks ? "빈칸 채우기" : "직접 답하기"}`;
 
   if (item.kind === "PROBLEM" && item.problem) {
     return (
@@ -169,6 +173,22 @@ export function ReviewSession() {
         />
         {peek}
       </>
+    );
+  }
+
+  if (blanks) {
+    return (
+      <BlankReview
+        key={item.coreQuestionId}
+        item={item}
+        points={blanks}
+        context={context}
+        topBar={topBar}
+        nextLabel={nextLabel}
+        nextHint={nextHint}
+        onAnswered={(result) => record({ passed: result.passed, record: result.record })}
+        onNext={leave}
+      />
     );
   }
 
@@ -244,6 +264,22 @@ function RetryRound({ items, onDone }: { items: ReviewItem[]; onDone: () => void
         nextLabel={nextLabel}
         nextHint={nextHint}
         onAnswered={answer}
+        onNext={next}
+      />
+    );
+  }
+  const blanks = item.kind === "BLANKS" ? blankPoints({ blanks: item.blanks ?? null }) : null;
+  if (blanks) {
+    return (
+      <BlankReview
+        key={key}
+        item={item}
+        points={blanks}
+        context={context}
+        topBar={topBar}
+        nextLabel={nextLabel}
+        nextHint={nextHint}
+        onAnswered={(result) => answer(result.passed)}
         onNext={next}
       />
     );

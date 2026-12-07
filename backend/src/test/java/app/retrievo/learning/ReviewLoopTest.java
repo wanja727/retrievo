@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.retrievo.content.ContentImporter;
@@ -102,7 +103,8 @@ class ReviewLoopTest extends IntegrationTest {
     void 설명으로_확인하면_포인트마다_판정과_모범_답을_받는다() throws Exception {
         answerProblem("a1", "1", "LESSON");
         nextDays(1);
-        assertThat(today().get("items").get(0).get("kind").asText()).isEqualTo("EXPLAIN");
+        // q1은 빈칸 문장이 있어 빈칸 채우기로 묻는다. 글로 낸 답도 그 질문의 복습으로 받는다 (빈칸 문장이 없던 때의 화면이 보내는 답)
+        assertThat(today().get("items").get(0).get("kind").asText()).isEqualTo("BLANKS");
 
         JsonNode result = body(explain("q1", "포인트1을 말하고 포인트2도 말했어요"));
 
@@ -147,7 +149,7 @@ class ReviewLoopTest extends IntegrationTest {
         // 놓친 질문은 다음 날 설명으로 다시 묻는다. 또 놓치면 그 구간을 다시 배우게 한다
         nextDays(1);
         JsonNode again = today().get("items").get(0);
-        assertThat(again.get("kind").asText()).isEqualTo("EXPLAIN");
+        assertThat(again.get("kind").asText()).isEqualTo("BLANKS");
         assertThat(again.get("relearn").asBoolean()).isFalse();
         assertThat(body(explain("q1", "모르겠어요")).get("review").get("relearn").asBoolean()).isTrue();
 
@@ -186,7 +188,7 @@ class ReviewLoopTest extends IntegrationTest {
         answerProblem("a1", "1", "LESSON");
 
         nextDays(1);
-        assertThat(only().get("kind").asText()).isEqualTo("EXPLAIN");
+        assertThat(only().get("kind").asText()).isEqualTo("BLANKS");
         body(explain("q1", "전부"));
 
         // 둘째 복습은 아직 안 푼 문제로 확인한다
@@ -196,7 +198,7 @@ class ReviewLoopTest extends IntegrationTest {
         reviewProblem("q1", "1");
 
         nextDays(4);
-        assertThat(only().get("kind").asText()).isEqualTo("EXPLAIN");
+        assertThat(only().get("kind").asText()).isEqualTo("BLANKS");
         assertThat(only().get("last").asBoolean()).isFalse();
         assertThat(body(explain("q1", "전부")).get("review").get("dueDate").asText())
                 .isEqualTo(DAY0.plusDays(18).toString());
@@ -205,7 +207,7 @@ class ReviewLoopTest extends IntegrationTest {
         nextDays(10);
         assertThat(today().get("items")).isEmpty();
         nextDays(1);
-        assertThat(only().get("kind").asText()).isEqualTo("EXPLAIN");
+        assertThat(only().get("kind").asText()).isEqualTo("BLANKS");
         assertThat(only().get("last").asBoolean()).isTrue();
         JsonNode graduated = body(explain("q1", "전부"));
         assertThat(graduated.get("review").get("graduated").asBoolean()).isTrue();
@@ -305,6 +307,101 @@ class ReviewLoopTest extends IntegrationTest {
         selfCheck("q3", "[true]").andExpect(status().isConflict());
         assertThat(body(submitProblem(version("c1"), "1", "REVIEW")).get("review").get("stage").asInt())
                 .isEqualTo(2);
+    }
+
+    @Test
+    void 빈칸_문장이_있는_질문은_빈칸_채우기로_확인하고_모두_맞히면_통과한다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        nextDays(1);
+
+        JsonNode item = only();
+        assertThat(item.get("kind").asText()).isEqualTo("BLANKS");
+        assertThat(item.get("blanks")).hasSize(2);
+        assertThat(item.get("blanks").get(0).asText()).isEqualTo("첫째 질문의 {첫|처음} 줄이에요 (풀이예요)");
+
+        // 받아 주는 다른 답과, 띄어쓰기를 달리 적은 답도 맞다
+        JsonNode result = body(blanks("q1", "[[\"처음\"], [\" 두번째 \"]]", "[0, 0]"));
+        assertThat(result.get("passed").asBoolean()).isTrue();
+        assertThat(result.get("method").asText()).isEqualTo("BLANK");
+        assertThat(result.get("points")).hasSize(2);
+        assertThat(result.get("modelAnswer").asText()).isEqualTo("첫째 질문의 모범 답이에요.");
+        assertThat(result.get("review").get("stage").asInt()).isEqualTo(2);
+        assertThat(progress("q1")).containsEntry("stage", 2).containsEntry("due_date", date(DAY0.plusDays(3)));
+
+        // 복습 기록에는 직접 답한 확인으로 남고, 적은 말은 답에 남는다
+        assertThat(jdbc.queryForObject("select kind from review_check", String.class)).isEqualTo("EXPLAIN");
+        assertThat(jdbc.queryForObject("select answer_text from explanation_answer", String.class))
+                .contains("처음").contains("두번째");
+        assertThat(today().get("items")).isEmpty();
+    }
+
+    @Test
+    void 빈칸을_틀리거나_힌트를_보면_놓친_것이고_힌트_없이_적은_줄만_같은_뜻으로_인정할_수_있다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        nextDays(1);
+
+        // 첫 줄은 힌트를 보고 맞혔고, 둘째 줄은 받아 주지 않는 말로 적었다
+        JsonNode result = body(blanks("q1", "[[\"첫\"], [\"2번째\"]]", "[1, 0]"));
+        assertThat(result.get("passed").asBoolean()).isFalse();
+        assertThat(result.get("points").get(0).get("included").asBoolean()).isFalse();
+        assertThat(result.get("points").get(1).get("included").asBoolean()).isFalse();
+        assertThat(progress("q1")).containsEntry("stage", 1).containsEntry("misses", 1);
+        long answerId = result.get("id").asLong();
+
+        // 힌트를 본 줄은 혼자 꺼낸 것이 아니라 인정할 수 없다
+        acceptLine(answerId, 0).andExpect(status().isConflict());
+        // 힌트 없이 적은 줄은 인정할 수 있다. 다른 줄이 남아 있어 아직 놓친 것이다
+        JsonNode accepted = body(acceptLine(answerId, 1));
+        assertThat(accepted.get("accepted")).hasSize(1);
+        assertThat(accepted.get("passed").asBoolean()).isFalse();
+        assertThat(count("point_override")).isEqualTo(1);
+    }
+
+    @Test
+    void 틀렸다고_나온_줄을_같은_뜻으로_인정해_모두_맞으면_놓친_복습이_통과로_바뀐다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        nextDays(1);
+
+        JsonNode result = body(blanks("q1", "[[\"첫\"], [\"2번째\"]]", "[0, 0]"));
+        assertThat(result.get("passed").asBoolean()).isFalse();
+        JsonNode accepted = body(acceptLine(result.get("id").asLong(), 1));
+        assertThat(accepted.get("passed").asBoolean()).isTrue();
+        assertThat(accepted.get("review").get("stage").asInt()).isEqualTo(2);
+        assertThat(progress("q1")).containsEntry("stage", 2).containsEntry("misses", 0);
+
+        // 비워 둔 칸이 있는 줄은 같은 뜻으로 적은 것이 아니다
+        nextDays(2);
+        JsonNode empty = body(blanks("q1", "[[\"첫\"], [\"\"]]", "[0, 0]"));
+        acceptLine(empty.get("id").asLong(), 1).andExpect(status().isConflict());
+    }
+
+    @Test
+    void 빈칸_답은_줄과_빈칸의_수가_맞아야_하고_빈칸_문장이_없는_질문에는_낼_수_없다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        answerProblem("b1", "1", "LESSON");
+        nextDays(1);
+
+        blanks("q1", "[[\"첫\"]]", "[0]").andExpect(status().isBadRequest());
+        blanks("q1", "[[\"첫\", \"둘째\"], [\"둘째\"]]", "[0, 0]").andExpect(status().isBadRequest());
+        blanks("q1", "[[\"첫\"], [\"둘째\"]]", "[0]").andExpect(status().isBadRequest());
+        blanks("q2", "[[\"첫\"]]", "[0]").andExpect(status().isConflict());
+        assertThat(count("explanation_answer")).isZero();
+    }
+
+    @Test
+    void 면접_대비_연습으로_낸_답은_복습이_오늘_예정되어_있어도_일정을_바꾸지_않는다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        nextDays(1);
+        Map<String, Object> before = progress("q1");
+
+        String body = json.writeValueAsString(Map.of("clientSubmissionId", UUID.randomUUID(),
+                "coreQuestionId", coreQuestionId("q1"), "answer", "전부", "practice", true));
+        JsonNode result = body(postExplanation(body));
+        assertThat(result.get("review").isNull()).isTrue();
+        assertThat(progress("q1")).isEqualTo(before);
+        assertThat(count("review_check")).isZero();
+        // 오늘의 복습에는 그대로 남아 있다
+        assertThat(only().get("anchor").asText()).isEqualTo("q1");
     }
 
     @Test
@@ -586,6 +683,19 @@ class ReviewLoopTest extends IntegrationTest {
         String body = json.writeValueAsString(Map.of(
                 "clientSubmissionId", clientId, "coreQuestionId", coreQuestionId(coreKey), "answer", answer));
         return postExplanation(body);
+    }
+
+    /** 빈칸에 적은 답. inputs는 줄마다 빈칸에 적은 말, hints는 줄마다 본 힌트 단계 */
+    private ResultActions blanks(String coreKey, String inputs, String hints) throws Exception {
+        String body = """
+                {"clientSubmissionId": "%s", "coreQuestionId": %d, "blankInputs": %s, "blankHints": %s}
+                """.formatted(UUID.randomUUID(), coreQuestionId(coreKey), inputs, hints);
+        return postExplanation(body);
+    }
+
+    private ResultActions acceptLine(long answerId, int line) throws Exception {
+        return mvc.perform(put("/api/me/reviews/explanations/" + answerId + "/points/" + line + "/override")
+                .header("X-Dev-User-Id", userId).with(csrf()));
     }
 
     private ResultActions selfCheck(String coreKey, String checks) throws Exception {

@@ -1,11 +1,13 @@
 import { isCorrect } from "../grading";
 import { weekDates } from "../memory";
+import { blankPoints, gradePoint } from "../blanks";
 import { serviceDate } from "../schedule";
 import { mockAdminMetrics, mockAdminOverrides } from "./mockAdmin";
 import { mockCards } from "./mockCards";
 import {
   ApiError,
   type ConceptStatus,
+  type ExplanationRequest,
   type ExplanationResult,
   type Home,
   type LessonSummary,
@@ -209,6 +211,7 @@ const progress: Record<
 /**
  * 오늘 복습할 핵심 질문 (예시). 실제로는 백엔드가 질문마다의 일정에서 고른다 (ADR-027).
  * keywords: 포인트마다 답에 이 말 가운데 하나가 있으면 들어 있다고 본다. 실제 채점은 모델이 뜻으로 판정한다.
+ * item.blanks가 있는 질문은 빈칸 채우기로 확인한다. 세 번째 질문은 빈칸 문장이 없어 말이나 글로 답하는 예다.
  * conceptId: 이 질문을 통과하면 기억 기록이 느는 개념 (예시로 마지막 복습인 질문 하나에만 둔다)
  */
 interface MockReview {
@@ -230,11 +233,15 @@ const reviews: MockReview[] = [
       lessonTitle: "N+1 문제",
       anchor: "q1",
       text: "N+1 문제는 무엇이고 왜 생기나요?",
-      kind: "EXPLAIN",
+      kind: "BLANKS",
       last: false,
       relearn: false,
       dueDate: serviceDate(0),
       problem: null,
+      blanks: [
+        "목록 조회 1번 뒤에, 행마다 연관을 읽는 쿼리가 {N번|N|n번} 더 나가요",
+        "{지연 로딩|LAZY|레이지 로딩|lazy loading}은 연관을 처음 쓸 때 행마다 따로 조회해요 (그래서 행 수만큼 쿼리가 늘어요)",
+      ],
     },
     points: [
       "목록 조회 1번에 더해, 행마다 연관 데이터를 읽는 쿼리가 N번 더 나가요",
@@ -300,11 +307,15 @@ const reviews: MockReview[] = [
       lessonTitle: "낙관적 락",
       anchor: "q1",
       text: "낙관적 락은 충돌을 어떻게 알아채나요?",
-      kind: "EXPLAIN",
+      kind: "BLANKS",
       last: false,
       relearn: true,
       dueDate: serviceDate(-1),
       problem: null,
+      blanks: [
+        "행에 {버전|version} 값을 두고, 수정할 때 읽은 값과 같은지 확인해요",
+        "수정된 행이 {0건|0|0개}이면 그사이 다른 트랜잭션이 바꾼 것이에요 (예외를 던져요)",
+      ],
     },
     points: [
       "행에 버전 값을 두고, 수정할 때 읽었던 버전과 같은지 조건으로 확인해요",
@@ -357,7 +368,8 @@ async function overridePoint(answerId: number, pointIndex: number, accept: boole
   const entry = [...explained.entries()].find(([, r]) => r.id === answerId);
   if (!entry) throw new ApiError(404, "없는 답이다");
   const [clientSubmissionId, before] = entry;
-  if (before.method !== "AI" || before.points[pointIndex]?.included !== false) {
+  // 빈칸 답은 서버가 힌트를 봤거나 비워 둔 줄을 거절한다. 여기서는 화면이 그런 줄에 버튼을 내지 않는 것에 기댄다
+  if (before.method === "SELF" || before.points[pointIndex]?.included !== false) {
     throw new ApiError(409, "바로잡을 판정이 없다");
   }
   const accepted = before.accepted.filter((i) => i !== pointIndex);
@@ -387,6 +399,70 @@ async function overridePoint(answerId: number, pointIndex: number, accept: boole
   const result: ExplanationResult = { ...before, accepted, passed, review, record };
   explained.set(clientSubmissionId, result);
   return delay(result);
+}
+
+/** 빈칸 채우기로 낸 답. 줄마다 힌트 없이 모든 빈칸을 맞혔는지 다시 판정한다 (백엔드 ExplanationService.blanked와 같은 방향) */
+function blanked(target: MockReview, request: ExplanationRequest): Promise<ExplanationResult> {
+  const lines = target.item.blanks ?? [];
+  const parsed = blankPoints({ blanks: lines });
+  if (!parsed || request.blankInputs?.length !== lines.length) throw new ApiError(400, "빈칸 답의 줄 수가 맞지 않는다");
+  const points = parsed.map((point, i) => {
+    const hinted = (request.blankHints?.[i] ?? 0) > 0;
+    const right = gradePoint(point, request.blankInputs?.[i] ?? [], 0).right.every(Boolean);
+    return { point: lines[i], included: right && !hinted, comment: "" };
+  });
+  const passed = points.every((p) => p.included);
+  answersToday += 1;
+  retrievals += 1;
+  const before = target.conceptId === undefined ? 0 : (progress[target.conceptId]?.best ?? 0);
+  const review = target.done ? null : recordReview(target, passed);
+  const after = target.conceptId === undefined ? 0 : (progress[target.conceptId]?.best ?? 0);
+  const result: ExplanationResult = {
+    id: nextExplanationId++,
+    passed,
+    method: "BLANK",
+    points,
+    accepted: [],
+    modelAnswer: target.modelAnswer,
+    lessonKey: target.item.lessonKey,
+    lessonTitle: target.item.lessonTitle,
+    anchor: target.item.anchor,
+    review,
+    record: after > before ? { before, after } : null,
+  };
+  explained.set(request.clientSubmissionId, result);
+  return delay(result);
+}
+
+/**
+ * 면접 대비 연습으로 낸 답. 카드 목록의 질문에 답하고, 일정에는 반영하지 않는다.
+ * 예시 채점: 포인트의 낱말(두 글자 이상) 가운데 하나가 답에 있으면 들어 있다고 본다
+ */
+function practiced(request: ExplanationRequest): Promise<ExplanationResult> {
+  const card = mockCards.find((c) => c.coreQuestionId === request.coreQuestionId);
+  if (!card) throw new ApiError(409, "아직 설명으로 확인할 수 없는 질문이다");
+  const answer = request.answer ?? "";
+  const points = card.points.map((point, i) => {
+    const words = point.replace(/[`().,]/g, " ").split(/\s+/).filter((w) => w.length >= 2);
+    const included = request.selfChecks ? request.selfChecks[i] === true : words.some((w) => answer.includes(w));
+    const comment = request.selfChecks ? "" : included ? "답에 이 내용이 들어 있어요." : "이 내용은 답에서 찾지 못했어요.";
+    return { point, included, comment };
+  });
+  const result: ExplanationResult = {
+    id: nextExplanationId++,
+    passed: points.every((p) => p.included),
+    method: request.selfChecks ? "SELF" : "AI",
+    points,
+    accepted: [],
+    modelAnswer: card.modelAnswer,
+    lessonKey: card.lessonKey,
+    lessonTitle: card.lessonTitle,
+    anchor: card.anchor,
+    review: null,
+    record: null,
+  };
+  explained.set(request.clientSubmissionId, result);
+  return new Promise((resolve) => setTimeout(() => resolve(result), request.selfChecks ? 150 : 1200));
 }
 
 /** 오늘 레슨에서 맞힌 문제. 개념의 레슨 문제를 모두 맞히면 배운 날 기준을 통과한다 (백엔드와 같은 규칙, ADR-021) */
@@ -453,7 +529,9 @@ export const mockApi: RetrievoApi = {
   },
 
   answerKey: async (coreQuestionId) => {
-    const target = reviews.find((r) => r.item.coreQuestionId === coreQuestionId);
+    // 면접 대비 화면에서는 카드 목록의 질문이다 (예시 자료의 번호가 복습 질문과 겹친다)
+    const card = window.location.pathname.startsWith("/interview") ? mockCards.find((c) => c.coreQuestionId === coreQuestionId) : undefined;
+    const target = card ?? reviews.find((r) => r.item.coreQuestionId === coreQuestionId);
     if (!target || target.points.length === 0) throw new ApiError(409, "아직 설명으로 확인할 수 없는 질문이다");
     return delay({ points: target.points, modelAnswer: target.modelAnswer });
   },
@@ -461,8 +539,10 @@ export const mockApi: RetrievoApi = {
   explain: async (request) => {
     const existing = explained.get(request.clientSubmissionId);
     if (existing) return delay(existing);
+    if (request.practice) return practiced(request);
     const target = reviews.find((r) => r.item.coreQuestionId === request.coreQuestionId);
     if (!target || target.points.length === 0) throw new ApiError(409, "아직 설명으로 확인할 수 없는 질문이다");
+    if (request.blankInputs) return blanked(target, request);
     // 화면에서 채점 실패를 확인할 때 쓴다: 답에 "채점 실패"를 넣으면 모델을 부를 수 없는 상황이 된다
     if (request.answer?.includes("채점 실패")) {
       await delay(null);

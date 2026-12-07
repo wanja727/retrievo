@@ -65,7 +65,7 @@ class CoreQuestionScheduleTest {
         for (int index = 0; index < 4; index++) {
             int i = index;
             long explains = IntStream.rangeClosed(1, 3)
-                    .filter(stage -> CoreQuestionSchedule.kind(stage, i, 0, true, true) == Kind.EXPLAIN)
+                    .filter(stage -> CoreQuestionSchedule.kind(stage, i, 0, true, false, true) == Kind.EXPLAIN)
                     .count();
             assertThat(explains).as("질문 %d", index).isBetween(1L, 2L);
         }
@@ -74,16 +74,33 @@ class CoreQuestionScheduleTest {
     @Test
     void 포인트가_없으면_늘_문제이고_놓쳤거나_안_푼_문제가_없으면_설명이다() {
         // 1단계의 둘째 질문은 본래 문제다
-        assertThat(CoreQuestionSchedule.kind(1, 1, 0, true, true)).isEqualTo(Kind.PROBLEM);
-        assertThat(CoreQuestionSchedule.kind(1, 1, 1, true, true)).isEqualTo(Kind.EXPLAIN);
-        assertThat(CoreQuestionSchedule.kind(1, 1, 0, true, false)).isEqualTo(Kind.EXPLAIN);
+        assertThat(CoreQuestionSchedule.kind(1, 1, 0, true, false, true)).isEqualTo(Kind.PROBLEM);
+        assertThat(CoreQuestionSchedule.kind(1, 1, 1, true, false, true)).isEqualTo(Kind.EXPLAIN);
+        assertThat(CoreQuestionSchedule.kind(1, 1, 0, true, false, false)).isEqualTo(Kind.EXPLAIN);
 
-        assertThat(CoreQuestionSchedule.kind(4, 0, 2, false, false)).isEqualTo(Kind.PROBLEM);
+        assertThat(CoreQuestionSchedule.kind(4, 0, 2, false, false, false)).isEqualTo(Kind.PROBLEM);
+    }
+
+    @Test
+    void 빈칸_문장이_있으면_설명_대신_빈칸_채우기로_확인한다() {
+        // 설명으로 정해지는 자리(졸업 확인, 놓친 질문, 안 푼 문제가 없는 질문)가 모두 빈칸 채우기가 된다
+        assertThat(CoreQuestionSchedule.kind(4, 0, 0, true, true, true)).isEqualTo(Kind.BLANKS);
+        assertThat(CoreQuestionSchedule.kind(1, 1, 1, true, true, true)).isEqualTo(Kind.BLANKS);
+        assertThat(CoreQuestionSchedule.kind(1, 1, 0, true, true, false)).isEqualTo(Kind.BLANKS);
+        // 문제로 정해지는 자리는 그대로 문제다
+        assertThat(CoreQuestionSchedule.kind(1, 1, 0, true, true, true)).isEqualTo(Kind.PROBLEM);
+        for (int stage = 1; stage <= 4; stage++) {
+            for (int index = 0; index < 4; index++) {
+                Kind without = CoreQuestionSchedule.kind(stage, index, 0, true, false, true);
+                Kind with = CoreQuestionSchedule.kind(stage, index, 0, true, true, true);
+                assertThat(with).isEqualTo(without == Kind.EXPLAIN ? Kind.BLANKS : without);
+            }
+        }
     }
 
     private static long explains(int stage) {
         return IntStream.range(0, 4)
-                .filter(index -> CoreQuestionSchedule.kind(stage, index, 0, true, true) == Kind.EXPLAIN)
+                .filter(index -> CoreQuestionSchedule.kind(stage, index, 0, true, false, true) == Kind.EXPLAIN)
                 .count();
     }
 }

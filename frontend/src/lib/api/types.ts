@@ -30,7 +30,8 @@ export interface QuestionView {
 }
 
 /** 확인 방식. PROBLEM: 전에 푼 것과 다른 문제를 푼다. EXPLAIN: 질문에 직접 답한다 */
-export type ReviewKind = "PROBLEM" | "EXPLAIN";
+/** PROBLEM: 문제를 푼다. BLANKS: 빈칸 문장의 빈칸에 낱말을 적는다. EXPLAIN: 말이나 글로 답한다 (빈칸 문장이 없는 질문에만 나온다) */
+export type ReviewKind = "PROBLEM" | "EXPLAIN" | "BLANKS";
 
 /**
  * 오늘 복습할 핵심 질문 하나 (ADR-027). 배운 날부터 1일, 3일, 7일, 18일 뒤에 묻는다.
@@ -51,6 +52,8 @@ export interface ReviewItem {
   dueDate: string;
   /** kind가 PROBLEM일 때만 */
   problem: QuestionView | null;
+  /** kind가 BLANKS일 때만. 빈칸 문장({답|다른 답} 표시가 든 줄, lib/blanks.ts). 적는 동안 맞은 칸을 알려 주려고 답이 함께 온다 */
+  blanks?: string[] | null;
 }
 
 export interface TodayReviews {
@@ -84,13 +87,19 @@ export interface ExplanationRequest {
   coreQuestionId: number;
   answer?: string;
   selfChecks?: boolean[];
+  /** 빈칸 채우기: 줄마다 빈칸에 적은 말. blankHints(줄마다 본 힌트 단계, 0이면 보지 않음)와 함께 보낸다 */
+  blankInputs?: string[][];
+  blankHints?: number[];
+  /** 면접 대비 연습이다. 복습이 오늘 예정된 질문이어도 일정에 반영하지 않는다 */
+  practice?: boolean;
 }
 
 /** 설명 답의 결과. 모든 포인트가 들어 있거나, 빠졌어도 내가 맞게 말했다고 인정했어야 통과다 */
 export interface ExplanationResult {
   id: number;
   passed: boolean;
-  method: "AI" | "SELF";
+  /** AI: 글이나 말로 답하고 모델이 채점. SELF: 스스로 체크. BLANK: 빈칸에 적은 말을 정해 둔 답과 견줌 (points는 줄마다의 판정) */
+  method: "AI" | "SELF" | "BLANK";
   /** 채점한 그대로의 판정 */
   points: PointView[];
   /** 빠졌다고 판정됐지만 내가 "맞게 말했어요"라고 인정한 포인트의 자리(0부터). 화면에 보일 값은 lib/verdict.ts */

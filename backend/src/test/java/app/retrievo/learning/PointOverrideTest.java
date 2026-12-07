@@ -151,7 +151,7 @@ class PointOverrideTest extends IntegrationTest {
         nextDays(1);
         JsonNode again = getJson("/api/me/reviews/today").get("items").get(0);
         assertThat(again.get("anchor").asText()).isEqualTo("q1");
-        assertThat(again.get("kind").asText()).isEqualTo("EXPLAIN");
+        assertThat(again.get("kind").asText()).isEqualTo("BLANKS");
 
         // 되돌린 뒤에 다시 인정할 수 있다
         assertThat(body(accept(answerId, 1)).get("passed").asBoolean()).isTrue();
