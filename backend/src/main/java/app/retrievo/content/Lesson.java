@@ -45,6 +45,15 @@ public class Lesson {
         this.body = body;
     }
 
+    /** 문제 파일이 없어진 레슨을 과정 안 순서의 맨 뒤로 보낸다 ({@link ContentImporter#retireLessonsWithoutFile}) */
+    public void retire() {
+        this.sortOrder = Integer.MAX_VALUE;
+    }
+
+    public boolean isRetired() {
+        return sortOrder == Integer.MAX_VALUE;
+    }
+
     public Long getId() {
         return id;
     }

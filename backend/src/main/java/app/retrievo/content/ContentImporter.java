@@ -145,7 +145,49 @@ public class ContentImporter {
             }
         }
 
-        return new ImportReport(source, created, newVersions, unchanged, hidden, result.warnings());
+        return new ImportReport(source, lessonKey, created, newVersions, unchanged, hidden, result.warnings());
+    }
+
+    /**
+     * 문제 파일이 없어진 레슨을 거둔다. 모든 파일을 가져온 뒤에 부른다. importedLessonKeys: 이번에 가져온 레슨의 키.
+     * 레슨을 지우거나 다른 레슨에 합치면 파일이 통째로 없어지는데, 파일 하나씩 가져올 때는 이것을 알 수 없다.
+     * 그대로 두면 레슨 목록에는 남고 본문은 없는 레슨이 된다.
+     *
+     * <ul>
+     *   <li>줄은 지우지 않는다 (풀이 기록과 진행 상태가 가리킨다). 문제는 숨기고 핵심 질문은 끈다</li>
+     *   <li>레슨 목록은 숨기지 않은 문제가 있는 레슨만 보여 주므로({@link LessonQueryService#list}) 목록에서 빠진다</li>
+     *   <li>과정 안 순서의 맨 뒤로 보낸다. 무료 요금제가 과정의 앞 몇 레슨을 셀 때(lesson_rank) 자리를 차지하지 않게</li>
+     *   <li>파일이 돌아오면 다음 가져오기가 문제의 상태, 핵심 질문, 순서를 파일의 값으로 되돌린다</li>
+     * </ul>
+     *
+     * @return 이번에 거둔 레슨의 키
+     */
+    @Transactional
+    public List<String> retireLessonsWithoutFile(Set<String> importedLessonKeys) {
+        List<String> retired = new java.util.ArrayList<>();
+        for (Lesson lesson : lessons.findAll()) {
+            if (importedLessonKeys.contains(lesson.getExternalKey())) {
+                continue;
+            }
+            boolean changed = !lesson.isRetired();
+            lesson.retire();
+            for (Question question : questions.findByLessonId(lesson.getId())) {
+                if (question.getStatus() != QuestionStatus.HIDDEN) {
+                    question.hide();
+                    changed = true;
+                }
+            }
+            for (CoreQuestion core : coreQuestions.findByLessonId(lesson.getId())) {
+                if (core.isActive()) {
+                    core.deactivate();
+                    changed = true;
+                }
+            }
+            if (changed) {
+                retired.add(lesson.getExternalKey());
+            }
+        }
+        return retired;
     }
 
     /**

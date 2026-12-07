@@ -74,6 +74,10 @@ public class LessonQueryService {
         }
     }
 
+    /**
+     * 레슨 목록. 숨기지 않은 문제가 하나도 없는 레슨은 뺀다: 문제 파일이 없어져 거둔 레슨이다
+     * ({@link ContentImporter#retireLessonsWithoutFile}). 본문도 없어서 목록에 남으면 열리지 않는 레슨이 된다
+     */
     public List<LessonSummary> list() {
         return jdbc.sql("""
                         select l.id, l.external_key, u.title as unit, l.title,
@@ -83,6 +87,7 @@ public class LessonQueryService {
                                    as question_count,
                                r.rank_in_unit
                         from lesson l join unit u on u.id = l.unit_id join lesson_rank r on r.lesson_id = l.id
+                        where exists (select 1 from question q where q.lesson_id = l.id and q.status <> 'HIDDEN')
                         order by u.sort_order, l.sort_order, l.id
                         """)
                 .query((rs, n) -> new LessonSummary(

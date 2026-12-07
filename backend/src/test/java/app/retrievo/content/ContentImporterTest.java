@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
@@ -19,6 +20,9 @@ class ContentImporterTest extends IntegrationTest {
 
     @Autowired
     ContentImporter importer;
+
+    @Autowired
+    LessonQueryService lessonQuery;
 
     @Test
     void 가져오면_주제_단원_레슨_개념_문제가_생긴다() throws IOException {
@@ -191,5 +195,38 @@ class ContentImporterTest extends IntegrationTest {
 
     private long currentVersionId(String key) {
         return jdbc.queryForObject("select current_version_id from question where external_key = ?", Long.class, key);
+    }
+
+    @Test
+    void 파일이_없어진_레슨은_거둬서_목록에서_빠지고_파일이_돌아오면_다시_보인다() throws IOException {
+        String review = new ClassPathResource("content/review.yaml").getContentAsString(StandardCharsets.UTF_8);
+        String kept = importer.importYaml(SOURCE, fixture()).lessonKey();
+        importer.importYaml("review.yaml", review);
+        assertThat(lessonQuery.list()).extracting(LessonQueryService.LessonSummary::key)
+                .containsExactlyInAnyOrder("n-plus-1", "review");
+
+        // review.yaml이 없어진 채로 모든 파일을 가져온 것과 같다
+        assertThat(importer.retireLessonsWithoutFile(Set.of(kept))).containsExactly("dev/review");
+
+        assertThat(lessonQuery.list()).extracting(LessonQueryService.LessonSummary::key).containsExactly("n-plus-1");
+        // 줄은 남는다. 문제는 숨기고 핵심 질문은 끈다
+        assertThat(count("lesson")).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from question where external_key like 'dev/review/%'"
+                + " and status <> 'HIDDEN'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from core_question where external_key like 'dev/review/%'"
+                + " and active", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from question where external_key like 'dev/n-plus-1/%'"
+                + " and status <> 'HIDDEN'", Integer.class)).isEqualTo(4);
+        // 남은 레슨이 과정 안에서 앞 순서를 지킨다
+        assertThat(jdbc.queryForObject("select r.rank_in_unit from lesson_rank r join lesson l on l.id = r.lesson_id"
+                + " where l.external_key = 'dev/n-plus-1'", Integer.class)).isEqualTo(1);
+        // 이미 거둔 레슨은 다시 세지 않는다
+        assertThat(importer.retireLessonsWithoutFile(Set.of(kept))).isEmpty();
+
+        importer.importYaml("review.yaml", review);
+        assertThat(lessonQuery.list()).extracting(LessonQueryService.LessonSummary::key)
+                .containsExactlyInAnyOrder("n-plus-1", "review");
+        assertThat(jdbc.queryForObject("select count(*) from core_question where external_key like 'dev/review/%'"
+                + " and active", Integer.class)).isPositive();
     }
 }
