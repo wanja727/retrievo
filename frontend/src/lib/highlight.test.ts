@@ -17,6 +17,10 @@ describe("highlight", () => {
     ]);
   });
 
+  it("주소의 //는 주석으로 읽지 않는다", () => {
+    expect(highlight("GET https://shop.example.com/orders")[0].some((t) => t.kind === "comment")).toBe(false);
+  });
+
   it("여러 줄 주석은 다음 줄로 이어진다", () => {
     const lines = highlight("/* 첫 줄\n둘째 줄 */ int a;");
     expect(lines[0]).toEqual([{ kind: "comment", text: "/* 첫 줄" }]);

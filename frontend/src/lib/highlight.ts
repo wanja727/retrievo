@@ -57,7 +57,8 @@ export function highlight(code: string): Token[][] {
       }
 
       const rest = line.slice(i);
-      if (rest.startsWith("//")) {
+      // 주소(https://...)의 //는 주석이 아니다
+      if (rest.startsWith("//") && line[i - 1] !== ":") {
         push("comment", rest);
         break;
       }

@@ -32,6 +32,13 @@ describe("highlight: 코드 블록의 색", () => {
     );
   });
 
+  it("주소의 //와 명령 옵션의 --는 주석으로 읽지 않는다", () => {
+    const command = "URL=https://env.example.com java -jar shop.jar --spring.profiles.active=local";
+    expect(highlight(command)).toBe(command);
+    expect(highlight("docker run --rm alpine // 주석")).toBe('docker run --rm alpine <span class="c-com">// 주석</span>');
+    expect(highlight("x = 1 --' AND pw")).toBe(`x = 1 <span class="c-com">--' AND pw</span>`);
+  });
+
   it("[[강조]]는 형광펜으로 감싸고 안에도 색을 입힌다", () => {
     expect(highlight("[[new]] Team()")).toBe('<mark class="hl"><span class="c-key">new</span></mark> Team()');
   });
