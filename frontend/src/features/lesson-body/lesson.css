@@ -477,12 +477,15 @@
       flex-direction: column;
       gap: 10px;
     }
+    /* 세로 그림은 본문 폭을 다 쓰지 않는다: 상자를 좁게 모아 가운데에 두어야 글과 구분되는 그림으로 읽힌다 */
     & .fig-flow {
       list-style: none;
-      margin: 0;
+      margin: 0 auto;
       padding: 0;
       display: flex;
       flex-direction: column;
+      width: 100%;
+      max-width: 440px;
     }
     & .fig-node {
       display: flex;
@@ -559,11 +562,11 @@
       border-color: var(--color-accent-line);
     }
     & .fig-arrow {
+      position: relative;
       display: flex;
       align-items: center;
-      gap: 12px;
-      height: 34px;
-      padding-left: 28px;
+      justify-content: center;
+      height: 36px;
     }
     & .fig-line {
       position: relative;
@@ -582,12 +585,18 @@
       border-top: 7px solid var(--muted);
     }
     & .fig-arrow-label {
+      position: absolute;
+      left: calc(50% + 14px);
       font-size: 13px;
       color: var(--muted);
     }
     & .fig figcaption {
       font-size: 14px;
       color: var(--muted);
+      text-align: center;
+    }
+    & .fig-again {
+      align-self: center;
     }
     & .fig-again {
       color: var(--accent-ink);
@@ -1364,6 +1373,7 @@
     .lesson-doc .fig-right .fig-flow {
       flex-direction: row;
       align-items: stretch;
+      max-width: none;
     }
     .lesson-doc .fig-right .fig-node {
       flex-direction: row;
@@ -1396,6 +1406,7 @@
       border-right: 0;
     }
     .lesson-doc .fig-right .fig-arrow-label {
+      position: static;
       text-align: center;
     }
     .lesson-doc pre .sb-n {
