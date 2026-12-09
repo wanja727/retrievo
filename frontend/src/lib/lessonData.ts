@@ -30,6 +30,52 @@ export interface CodeNote {
   text: string;
 }
 
+/** 그림의 상자 하나. 상자는 위에서 아래로(또는 왼쪽에서 오른쪽으로) 화살표로 이어진다 */
+export interface FigureNode {
+  /** 본문 블록의 mark와 only가 가리키는 이름 */
+  key?: string;
+  title: string;
+  /** 제목 옆의 작은 말 (예: "객체는 아직 0개") */
+  tag?: string;
+  text?: string;
+  /** 코드 글꼴로 적는 줄들 (예: "coffeeService → 객체 하나") */
+  rows?: string[];
+  /** 다음 상자로 가는 화살표 옆의 말 */
+  arrow?: string;
+  /** 상자 안에 든 상자들 (한 겹) */
+  inside?: FigureNode[];
+}
+export interface FigureData {
+  caption?: string;
+  /** right면 넓은 화면에서 가로로 잇는다. 좁은 화면에서는 늘 세로다 */
+  dir?: "down" | "right";
+  nodes: FigureNode[];
+}
+
+/** 직접 해 보기의 실험 하나 */
+export interface TryStep {
+  name: string;
+  /** 무엇을 바꾸고 무엇을 예상해 볼지 */
+  do: string;
+  /** 접어 두는 결과: 설명, 실제로 나온 출력, 왜 그런지 */
+  result: string;
+  output?: string;
+  why?: string;
+}
+export interface TryData {
+  title: string;
+  intro?: string;
+  /** 돌릴 테스트 (예: SpringBeansLessonTest.practice). 틀이 실행 명령을 만든다 */
+  test: string;
+  /** 고칠 파일. 저장소 맨 위에서 본 경로 */
+  file: string;
+  /** DB 같은 컨테이너를 띄우는 테스트면 true. JDK로 돌릴 때도 Docker가 필요하다고 알린다 */
+  docker?: boolean;
+  /** 고칠 곳을 [[ ]]로 표시한 코드 (codes의 이름) */
+  code?: string;
+  steps: TryStep[];
+}
+
 /** 본문 블록. 블록 하나는 칸 하나짜리 객체다: { p: "..." }, { code: "이름", notes: [...] } ... */
 export interface Block {
   p?: string;
@@ -39,8 +85,14 @@ export interface Block {
   ul?: string[];
   code?: string;
   notes?: CodeNote[];
-  /** 앞에서 이미 본 코드를 다시 보여 주는 블록. 코드 위에 "앞에서 본 코드" 표시가 붙는다 */
+  /** 앞에서 이미 본 코드나 그림을 다시 보여 주는 블록. 위에 "앞에서 본 코드", "앞에서 본 그림" 표시가 붙는다 */
   again?: boolean;
+  /** 그림 (figures의 이름). mark는 강조할 상자, only는 보여 줄 상자의 key들 */
+  figure?: string;
+  mark?: string[];
+  only?: string[];
+  /** 직접 해 보기 */
+  try?: TryData;
   prewrap?: string;
   table?: { head: string[]; rows: string[][] };
   callout?: string;
@@ -145,6 +197,7 @@ export interface LessonPageData {
   assume: string;
   intro?: string[];
   codes: Record<string, string>;
+  figures: Record<string, FigureData>;
   links: Record<string, string>;
   predict: {
     title: string;

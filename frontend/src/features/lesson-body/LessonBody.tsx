@@ -2,6 +2,8 @@ import { Fragment, type ReactNode } from "react";
 import type { Block, LessonPageData } from "@/lib/lessonData";
 import { countWord, highlight, inline, lessonPath, noteMark, PREDICT_SLOT } from "@/lib/lessonText";
 import { CiOutput, ModelAnswer, PredictChoices, PredictProvider, PredictResult, Quiz, RecallList } from "./interactive";
+import { Figure } from "./Figure";
+import { TryIt } from "./TryIt";
 import { Widget } from "./widgets/Widget";
 import "./lesson.css";
 
@@ -126,6 +128,10 @@ function Blocks({ blocks, slug, page }: { blocks: Block[]; slug: string; page: L
             </p>
           )}
           {b.widget && <Widget widget={b.widget} />}
+          {b.figure !== undefined && (
+            <Figure figure={page.figures[b.figure]} links={links} mark={b.mark} only={b.only} again={b.again} />
+          )}
+          {b.try && <TryIt data={b.try} code={b.try.code ? codes[b.try.code] : undefined} links={links} />}
         </Fragment>
       ))}
     </>

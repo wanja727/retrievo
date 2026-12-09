@@ -96,10 +96,10 @@ function frontMatter(text, file) {
 
 const PAGE_KEYS = [
   "title", "description", "unit", "minutes", "prerequisites", "assume", "intro",
-  "codes", "links", "predict", "questions", "practice", "interview", "verified", "footer",
+  "codes", "figures", "links", "predict", "questions", "practice", "interview", "verified", "footer",
 ];
 const QUESTION_KEYS = ["id", "title", "conclusion", "body", "recall"];
-const BLOCKS = ["p", "muted", "h3", "ol", "ul", "code", "prewrap", "table", "callout", "more", "ci", "quiz", "next", "widget"];
+const BLOCKS = ["p", "muted", "h3", "ol", "ul", "code", "prewrap", "table", "callout", "more", "ci", "quiz", "next", "widget", "figure", "try"];
 const WIDGETS = ["classify", "toggle", "steps", "compare", "timeline", "custom"];
 const CUSTOM = [
   "jpa-n-plus-1/LazyGrid", "jpa-n-plus-1/QuerySim", "jpa-n-plus-1/PagingCut",
@@ -112,13 +112,31 @@ function pick(obj, keys) {
 }
 
 /** 본문 블록을 확인한다. dev-lessons의 Blocks.astro, Widget.astro, LessonPage.astro가 빌드 때 하던 확인과 같다 */
-function checkBlocks(slug, blocks, codes, links) {
+function checkBlocks(slug, blocks, page) {
+  const { codes, links, figures } = page;
   for (const b of blocks) {
     if (!BLOCKS.some((k) => k in b)) throw new Error(`레슨 '${slug}': 모르는 블록 ${JSON.stringify(b).slice(0, 80)}`);
-    for (const name of [b.code, b.ci?.code].filter(Boolean)) {
+    for (const name of [b.code, b.ci?.code, b.try?.code].filter(Boolean)) {
       if (!(name in codes)) throw new Error(`레슨 '${slug}': codes에 '${name}'이 없다`);
     }
-    if (b.more) checkBlocks(slug, b.more.body, codes, links);
+    if (b.figure !== undefined) {
+      const fig = figures[b.figure];
+      if (!fig) throw new Error(`레슨 '${slug}': figures에 '${b.figure}'가 없다`);
+      const keys = fig.nodes.flatMap((n) => [n.key, ...(n.inside ?? []).map((x) => x.key)]);
+      for (const key of [...(b.mark ?? []), ...(b.only ?? [])]) {
+        if (!keys.includes(key)) throw new Error(`레슨 '${slug}': 그림 '${b.figure}'에 key가 '${key}'인 상자가 없다`);
+      }
+    }
+    if (b.try) {
+      for (const key of ["title", "test", "file"]) {
+        if (typeof b.try[key] !== "string" || !b.try[key]) throw new Error(`레슨 '${slug}': 직접 해 보기(try)에 ${key}가 없다`);
+      }
+      if (!Array.isArray(b.try.steps) || b.try.steps.length === 0) throw new Error(`레슨 '${slug}': 직접 해 보기(try)에 steps가 없다`);
+      for (const s of b.try.steps) {
+        if (!s.name || !s.do || !s.result) throw new Error(`레슨 '${slug}': 직접 해 보기의 실험에는 name, do, result가 있어야 한다`);
+      }
+    }
+    if (b.more) checkBlocks(slug, b.more.body, page);
     if (b.widget) checkWidget(slug, b.widget);
     for (const text of JSON.stringify(b).matchAll(/\]\(link:([^)\s]+)\)/g)) {
       if (!links[text[1]]) throw new Error(`레슨 '${slug}': links에 '${text[1]}'가 없다`);
@@ -157,6 +175,12 @@ function buildPage(slug, raw, listed) {
   }
   const page = pick(raw, PAGE_KEYS);
   page.codes ??= {};
+  page.figures ??= {};
+  for (const [name, fig] of Object.entries(page.figures)) {
+    if (!Array.isArray(fig.nodes) || fig.nodes.length === 0 || fig.nodes.some((n) => !n.title)) {
+      throw new Error(`레슨 '${slug}': 그림 '${name}'의 nodes에는 title이 있는 상자가 하나 이상 있어야 한다`);
+    }
+  }
   page.links ??= {};
   page.prerequisites ??= [];
   page.questions = raw.questions.map((q) => pick(q, QUESTION_KEYS));
@@ -167,11 +191,11 @@ function buildPage(slug, raw, listed) {
     if (quiz.answer < 1 || quiz.answer > quiz.options.length) throw new Error(`레슨 '${slug}' ${q.id}: quiz.answer는 보기 번호(1부터)다`);
     // YAML은 "- null", "- 304" 같은 보기를 글자가 아닌 값으로 읽는다. 화면에는 적힌 그대로 보인다
     quiz.options = quiz.options.map(String);
-    checkBlocks(slug, q.body, page.codes, page.links);
+    checkBlocks(slug, q.body, page);
   }
   if (page.practice) {
     page.practice = pick(page.practice, ["title", "body"]);
-    checkBlocks(slug, page.practice.body, page.codes, page.links);
+    checkBlocks(slug, page.practice.body, page);
   }
   if (!page.predict.options.some((o) => o.value === page.predict.answer)) {
     throw new Error(`레슨 '${slug}': predict.answer '${page.predict.answer}'가 options에 없다`);
