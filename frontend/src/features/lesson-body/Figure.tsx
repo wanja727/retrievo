@@ -115,7 +115,7 @@ function Sequence({ figure, links, mark, only }: { figure: FigureData; links: Li
   const title = (key: string) => lanes[index(key)]?.title ?? key;
   const cols = { "--lanes": lanes.length } as CSSProperties;
   return (
-    <div className="fig-seq" style={cols}>
+    <div className={`fig-seq${lanes.length >= 4 ? " fig-seq-tight" : ""}`} style={cols}>
       <div className="fig-seq-lanes">
         {lanes.map((lane) => (
           <div key={lane.key} className={`fig-seq-lane${isOn(mark, lane.key) ? " on" : ""}`}>

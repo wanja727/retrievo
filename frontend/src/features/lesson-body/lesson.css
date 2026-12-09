@@ -726,6 +726,17 @@
       overflow-wrap: anywhere;
       min-width: 0;
     }
+    /* 참여자가 넷이면 좁은 화면에서 이름이 글자 중간에서 꺾인다. 글자를 줄여 한 줄에 담는다 */
+    @media (max-width: 520px) {
+      & .fig-seq-tight .fig-seq-lane {
+        padding: 6px 1px;
+        font-size: 12px;
+        letter-spacing: -0.03em;
+      }
+      & .fig-seq-tight .fig-seq-lane-tag {
+        font-size: 11px;
+      }
+    }
     & .fig-seq-lane.on {
       background: var(--accent-soft);
       border-color: var(--color-accent-line);
