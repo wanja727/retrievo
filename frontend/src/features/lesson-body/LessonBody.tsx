@@ -131,7 +131,7 @@ function Blocks({ blocks, slug, page }: { blocks: Block[]; slug: string; page: L
           {b.figure !== undefined && (
             <Figure figure={page.figures[b.figure]} links={links} mark={b.mark} only={b.only} again={b.again} />
           )}
-          {b.try && <TryIt data={b.try} code={b.try.code ? codes[b.try.code] : undefined} links={links} />}
+          {b.try && <TryIt data={b.try} codes={codes} links={links} />}
         </Fragment>
       ))}
     </>

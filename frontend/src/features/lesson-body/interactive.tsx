@@ -328,7 +328,7 @@ export function RunCommands({ repo, test, docker }: { repo: string; test: string
           <Command text={`${clone}\ncd ${name}\ndocker compose run --rm lab ${pattern}`} />
           <p className="muted run-note">
             Docker와 git만 있으면 돼요. 윈도, 맥, 리눅스에서 명령이 같아요. 처음에는 이미지와 라이브러리를 받고 컴파일하느라
-            5분쯤 걸리고, 두 번째부터는 빨라요. 테스트 이름 옆에 <code>PASSED</code>가 나오면 준비가 끝난 거예요.
+            5분쯤 걸리고, 두 번째부터는 빨라요. 테스트 이름 옆에 <code>PASSED</code>나 <code>FAILED</code>가 나오면 준비가 끝난 거예요.
           </p>
         </>
       )}

@@ -116,7 +116,7 @@ function checkBlocks(slug, blocks, page) {
   const { codes, links, figures } = page;
   for (const b of blocks) {
     if (!BLOCKS.some((k) => k in b)) throw new Error(`레슨 '${slug}': 모르는 블록 ${JSON.stringify(b).slice(0, 80)}`);
-    for (const name of [b.code, b.ci?.code, b.try?.code].filter(Boolean)) {
+    for (const name of [b.code, b.ci?.code, b.try?.code, ...(b.try?.steps ?? []).flatMap((s) => [s.code, s.answer])].filter(Boolean)) {
       if (!(name in codes)) throw new Error(`레슨 '${slug}': codes에 '${name}'이 없다`);
     }
     if (b.figure !== undefined) {
@@ -133,7 +133,8 @@ function checkBlocks(slug, blocks, page) {
       }
       if (!Array.isArray(b.try.steps) || b.try.steps.length === 0) throw new Error(`레슨 '${slug}': 직접 해 보기(try)에 steps가 없다`);
       for (const s of b.try.steps) {
-        if (!s.name || !s.do || !s.result) throw new Error(`레슨 '${slug}': 직접 해 보기의 실험에는 name, do, result가 있어야 한다`);
+        if (!s.name || !s.do || !s.result) throw new Error(`레슨 '${slug}': 직접 해 보기의 임무에는 name, do, result가 있어야 한다`);
+        if (s.hints !== undefined && !Array.isArray(s.hints)) throw new Error(`레슨 '${slug}': 직접 해 보기의 hints는 목록이어야 한다`);
       }
     }
     if (b.more) checkBlocks(slug, b.more.body, page);

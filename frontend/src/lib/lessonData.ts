@@ -55,10 +55,17 @@ export interface FigureData {
 /** 직접 해 보기의 실험 하나 */
 export interface TryStep {
   name: string;
-  /** 무엇을 바꾸고 무엇을 예상해 볼지 */
+  /** 임무: 무엇이 고장 났고 무엇을 해내야 하는지 */
   do: string;
-  /** 접어 두는 결과: 설명, 실제로 나온 출력, 왜 그런지 */
+  /** 고칠 코드 (codes의 이름) */
+  code?: string;
+  /** 고치기 전에 돌리면 나오는 실패 메시지. 펼쳐서 보여 준다 */
+  symptom?: string;
+  /** 접어 두는 힌트. 뒤로 갈수록 답에 가깝다 */
+  hints?: string[];
+  /** 접어 두는 풀이: 원인과 고치는 법, 고친 코드(codes의 이름), 왜 그런지 */
   result: string;
+  answer?: string;
   output?: string;
   why?: string;
 }
