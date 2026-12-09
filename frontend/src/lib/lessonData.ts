@@ -42,14 +42,42 @@ export interface FigureNode {
   rows?: string[];
   /** 다음 상자로 가는 화살표 옆의 말 */
   arrow?: string;
-  /** 상자 안에 든 상자들 (한 겹) */
+  /** 상자 안에 든 상자들 (한 겹). 흐름 그림에서 쓴다 */
   inside?: FigureNode[];
+  /** 아래로 갈라지는 가지들. 트리 그림에서 쓴다 */
+  children?: FigureNode[];
+}
+/** 주고받기 그림의 줄(참여자) 하나 */
+export interface FigureLane {
+  key: string;
+  title: string;
+  tag?: string;
+}
+/** 주고받기 그림의 한 단계. from과 to가 같으면 그 참여자가 혼자 하는 일이다 */
+export interface FigureStep {
+  key?: string;
+  from: string;
+  to: string;
+  text: string;
+  /** 화살표 아래의 덧붙이는 말 */
+  note?: string;
+  /** 돌려주는 값이면 true. 점선으로 그린다 */
+  reply?: boolean;
 }
 export interface FigureData {
+  /**
+   * 그림의 종류. 없으면 flow.
+   * flow: 상자를 화살표로 이은 흐름. layers: 바깥이 안을 감싸는 겹. sequence: 참여자들이 차례로 주고받는 것. tree: 아래로 갈라지는 구조
+   */
+  kind?: "flow" | "layers" | "sequence" | "tree";
   caption?: string;
-  /** right면 넓은 화면에서 가로로 잇는다. 좁은 화면에서는 늘 세로다 */
+  /** flow에서 right면 넓은 화면에서 가로로 잇는다. 좁은 화면에서는 늘 세로다 */
   dir?: "down" | "right";
-  nodes: FigureNode[];
+  /** flow, layers(바깥부터 안쪽 순서), tree의 상자들 */
+  nodes?: FigureNode[];
+  /** sequence의 참여자(2~4)와 단계 */
+  lanes?: FigureLane[];
+  steps?: FigureStep[];
 }
 
 /** 본문 블록. 블록 하나는 칸 하나짜리 객체다: { p: "..." }, { code: "이름", notes: [...] } ... */

@@ -111,6 +111,44 @@ function pick(obj, keys) {
   return Object.fromEntries(keys.filter((k) => obj[k] !== undefined).map((k) => [k, obj[k]]));
 }
 
+const FIGURE_KINDS = ["flow", "layers", "sequence", "tree"];
+
+/** 그림에서 mark와 only가 가리킬 수 있는 key들 */
+function figureKeys(fig) {
+  if (fig.kind === "sequence") return [...fig.lanes.map((l) => l.key), ...fig.steps.map((s) => s.key)].filter(Boolean);
+  const walk = (nodes) => nodes.flatMap((n) => [n.key, ...walk(n.inside ?? []), ...walk(n.children ?? [])]);
+  return walk(fig.nodes).filter(Boolean);
+}
+
+/** 그림 자료를 확인한다 (dev-lessons docs/lesson-data-format.md "그림") */
+function checkFigure(slug, name, fig) {
+  const fail = (why) => {
+    throw new Error(`레슨 '${slug}': 그림 '${name}': ${why}`);
+  };
+  const kind = fig.kind ?? "flow";
+  if (!FIGURE_KINDS.includes(kind)) fail(`모르는 종류 '${kind}'. ${FIGURE_KINDS.join(", ")} 가운데 하나다`);
+  if (kind === "sequence") {
+    if (!Array.isArray(fig.lanes) || fig.lanes.length < 2 || fig.lanes.length > 4) fail("lanes는 2~4개다. 넷을 넘으면 좁은 화면에서 읽히지 않는다");
+    if (fig.lanes.some((l) => !l.key || !l.title)) fail("lanes에는 key와 title이 있어야 한다");
+    if (!Array.isArray(fig.steps) || fig.steps.length === 0) fail("steps가 없다");
+    const lanes = fig.lanes.map((l) => l.key);
+    for (const s of fig.steps) {
+      if (!s.text) fail("steps에는 text가 있어야 한다");
+      if (!lanes.includes(s.from) || !lanes.includes(s.to)) fail(`단계 '${s.text}'의 from, to가 lanes에 없다`);
+    }
+    return;
+  }
+  const depth = (nodes) => (nodes?.length ? 1 + Math.max(...nodes.map((n) => depth(n.children))) : 0);
+  const all = (nodes) => nodes.flatMap((n) => [n, ...all(n.inside ?? []), ...all(n.children ?? [])]);
+  if (!Array.isArray(fig.nodes) || fig.nodes.length === 0 || all(fig.nodes).some((n) => !n.title)) {
+    fail("nodes에는 title이 있는 상자가 하나 이상 있어야 한다");
+  }
+  if (kind === "layers" && (fig.nodes.length < 2 || fig.nodes.length > 5)) fail("겹은 2~5개다. 다섯을 넘으면 좁은 화면에서 안쪽이 너무 좁아진다");
+  if (kind === "tree" && depth(fig.nodes) > 4) fail("트리는 네 단까지다");
+  if (kind !== "tree" && all(fig.nodes).some((n) => n.children)) fail("children은 트리 그림에서만 쓴다");
+  if (kind !== "flow" && all(fig.nodes).some((n) => n.inside || n.arrow)) fail("inside와 arrow는 흐름 그림에서만 쓴다");
+}
+
 /** 본문 블록을 확인한다. dev-lessons의 Blocks.astro, Widget.astro, LessonPage.astro가 빌드 때 하던 확인과 같다 */
 function checkBlocks(slug, blocks, page) {
   const { codes, links, figures } = page;
@@ -122,9 +160,12 @@ function checkBlocks(slug, blocks, page) {
     if (b.figure !== undefined) {
       const fig = figures[b.figure];
       if (!fig) throw new Error(`레슨 '${slug}': figures에 '${b.figure}'가 없다`);
-      const keys = fig.nodes.flatMap((n) => [n.key, ...(n.inside ?? []).map((x) => x.key)]);
+      const keys = figureKeys(fig);
       for (const key of [...(b.mark ?? []), ...(b.only ?? [])]) {
-        if (!keys.includes(key)) throw new Error(`레슨 '${slug}': 그림 '${b.figure}'에 key가 '${key}'인 상자가 없다`);
+        if (!keys.includes(key)) throw new Error(`레슨 '${slug}': 그림 '${b.figure}'에 key가 '${key}'인 것이 없다`);
+      }
+      if (b.only && !["flow", "sequence"].includes(fig.kind ?? "flow")) {
+        throw new Error(`레슨 '${slug}': 그림 '${b.figure}'(${fig.kind})에는 only를 쓸 수 없다. 흐름과 주고받기 그림에서만 쓴다`);
       }
     }
     if (b.more) checkBlocks(slug, b.more.body, page);
@@ -167,11 +208,7 @@ function buildPage(slug, raw, listed) {
   const page = pick(raw, PAGE_KEYS);
   page.codes ??= {};
   page.figures ??= {};
-  for (const [name, fig] of Object.entries(page.figures)) {
-    if (!Array.isArray(fig.nodes) || fig.nodes.length === 0 || fig.nodes.some((n) => !n.title)) {
-      throw new Error(`레슨 '${slug}': 그림 '${name}'의 nodes에는 title이 있는 상자가 하나 이상 있어야 한다`);
-    }
-  }
+  for (const [name, fig] of Object.entries(page.figures)) checkFigure(slug, name, fig);
   page.links ??= {};
   page.prerequisites ??= [];
   page.questions = raw.questions.map((q) => pick(q, QUESTION_KEYS));

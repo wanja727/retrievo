@@ -506,7 +506,8 @@
       background: var(--accent-soft);
       border-color: var(--color-accent-line);
     }
-    & .fig-marked .fig-node > .fig-box:not(.on) > :is(.fig-head, .fig-text, .fig-rows) {
+    & .fig-marked :is(.fig-node, .fig-tree li) > .fig-box:not(.on) > :is(.fig-head, .fig-text, .fig-rows),
+    & .fig-marked .fig-layer:not(.on) > :is(.fig-head, .fig-text, .fig-rows) {
       color: var(--muted);
     }
     & .fig-head {
@@ -620,6 +621,239 @@
       font-weight: 600;
     }
 
+
+    /*
+     * 겹 그림 (kind: layers): 바깥 상자가 안쪽 상자를 감싼다. 겹마다 바탕을 번갈아 칠해 경계가 보이게 한다.
+     * 바깥에서 안으로 들어갔다가 다시 나오는 구조(필터와 서블릿, 프록시와 대상)에 쓴다.
+     */
+    & .fig-layers {
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    & .fig-layer {
+      padding: 10px 12px 12px;
+      gap: 6px;
+      background: #ffffff;
+    }
+    & .fig-layer > .fig-layer {
+      margin-top: 6px;
+    }
+    & .fig-layer.alt {
+      background: var(--color-surface);
+    }
+    & .fig-layer.alt > .fig-rows {
+      background: #ffffff;
+    }
+    & .fig-layer.on {
+      background: var(--accent-soft);
+      border-color: var(--color-accent-line);
+    }
+    & .fig-layer.on > .fig-layer:not(.on) {
+      background: #ffffff;
+    }
+
+    /* 트리 그림 (kind: tree): 가지는 들여 쓰고, 부모에서 내려온 선이 각 가지의 제목 높이에서 꺾여 들어온다 */
+    & :is(.fig-tree, .fig-branch) {
+      list-style: none;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    & .fig-tree {
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    & .fig-tree .fig-box {
+      padding: 10px 14px;
+    }
+    & .fig-branch {
+      margin-top: 8px;
+      padding-left: 26px;
+    }
+    & .fig-branch > li {
+      position: relative;
+    }
+    & .fig-branch > li::before {
+      content: "";
+      position: absolute;
+      left: -14px;
+      top: -8px;
+      bottom: 0;
+      border-left: 2px solid var(--color-faint);
+    }
+    & .fig-branch > li:last-child::before {
+      bottom: auto;
+      height: 30px;
+    }
+    & .fig-branch > li::after {
+      content: "";
+      position: absolute;
+      left: -14px;
+      top: 21px;
+      width: 14px;
+      border-top: 2px solid var(--color-faint);
+    }
+
+    /*
+     * 주고받기 그림 (kind: sequence): 참여자를 위에 나란히 두고, 단계마다 누가 누구를 부르는지 화살표로 잇는다.
+     * 칸의 수는 --lanes, 화살표가 걸치는 칸의 수는 --span, 화살표의 가운데 자리(0~1)는 --at으로 받는다 (Figure.tsx).
+     */
+    & .fig-seq {
+      --seq-gap: 6px;
+      width: 100%;
+      max-width: 620px;
+      margin: 0 auto;
+    }
+    & :is(.fig-seq-lanes, .fig-seq-lifes, .fig-seq-step) {
+      display: grid;
+      grid-template-columns: repeat(var(--lanes), minmax(0, 1fr));
+      column-gap: var(--seq-gap);
+    }
+    & .fig-seq-lane {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border: 1px solid var(--color-line-strong);
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 6px 4px;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    & .fig-seq-lane.on {
+      background: var(--accent-soft);
+      border-color: var(--color-accent-line);
+    }
+    & .fig-seq-lane strong {
+      font-weight: 600;
+    }
+    & .fig-seq-lane-tag {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    & .fig-seq-body {
+      position: relative;
+      padding: 16px 0 12px;
+    }
+    /* 참여자마다 아래로 내려가는 점선 */
+    & .fig-seq-lifes {
+      position: absolute;
+      inset: 0;
+    }
+    & .fig-seq-lifes > span {
+      justify-self: center;
+      border-left: 2px dotted var(--color-faint);
+    }
+    & .fig-seq-steps {
+      position: relative;
+      list-style: none;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    & .fig-seq-step {
+      --arrow: var(--color-soft);
+      row-gap: 4px;
+    }
+    /* 글과 상자는 줄 전체 폭 안에서 화살표의 가운데에 맞춘다: 왼쪽 끝이면 왼쪽에, 가운데면 가운데에 놓인다 */
+    & :is(.fig-seq-label, .fig-seq-self, .fig-seq-note) {
+      grid-column: 1 / -1;
+      width: max-content;
+      max-width: 100%;
+      margin-left: calc(var(--at) * 100%);
+      transform: translateX(calc(var(--at) * -100%));
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    & .fig-seq-label {
+      background: #ffffff;
+      border-radius: 6px;
+      padding: 0 6px;
+    }
+    & .fig-seq-self {
+      border: 1px solid var(--color-line-strong);
+      border-radius: 10px;
+      background: var(--color-surface);
+      padding: 5px 12px;
+    }
+    & .fig-seq-note {
+      font-size: 13px;
+      color: var(--muted);
+      background: #ffffff;
+      border-radius: 6px;
+      padding: 0 6px;
+    }
+    & .fig-seq-n {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      margin-right: 6px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+      font-size: 11.5px;
+      font-weight: 600;
+      vertical-align: 1px;
+    }
+    /* 화살표: 보내는 참여자의 점선에서 받는 참여자의 점선까지 */
+    & .fig-seq-line {
+      position: relative;
+      height: 2px;
+      margin: 4px calc((100% - (var(--span) - 1) * var(--seq-gap)) / (var(--span) * 2));
+      background: var(--arrow);
+    }
+    & .fig-seq-line.reply {
+      background: repeating-linear-gradient(90deg, var(--arrow) 0 6px, transparent 6px 10px);
+    }
+    & .fig-seq-line::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      right: -1px;
+      transform: translateY(-50%);
+      border-top: 5px solid transparent;
+      border-bottom: 5px solid transparent;
+      border-left: 9px solid var(--arrow);
+    }
+    & .fig-seq-line.to-left::after {
+      right: auto;
+      left: -1px;
+      border-left: 0;
+      border-right: 9px solid var(--arrow);
+    }
+    & .fig-seq-step.on {
+      --arrow: var(--accent-ink);
+    }
+    & .fig-seq-step.on :is(.fig-seq-label, .fig-seq-self) {
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+    & .fig-seq-step.on .fig-seq-self {
+      background: var(--accent-soft);
+      border-color: var(--color-accent-line);
+    }
+    & .fig-marked .fig-seq-step:not(.on) {
+      --arrow: var(--color-faint);
+      color: var(--muted);
+    }
+    /* 화면 낭독기만 읽는 글 */
+    & .fig-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
 
     /* 더 알아보기 */
     & details.more {
