@@ -52,37 +52,6 @@ export interface FigureData {
   nodes: FigureNode[];
 }
 
-/** 직접 해 보기의 실험 하나 */
-export interface TryStep {
-  name: string;
-  /** 임무: 무엇이 고장 났고 무엇을 해내야 하는지 */
-  do: string;
-  /** 고칠 코드 (codes의 이름) */
-  code?: string;
-  /** 고치기 전에 돌리면 나오는 실패 메시지. 펼쳐서 보여 준다 */
-  symptom?: string;
-  /** 접어 두는 힌트. 뒤로 갈수록 답에 가깝다 */
-  hints?: string[];
-  /** 접어 두는 풀이: 원인과 고치는 법, 고친 코드(codes의 이름), 왜 그런지 */
-  result: string;
-  answer?: string;
-  output?: string;
-  why?: string;
-}
-export interface TryData {
-  title: string;
-  intro?: string;
-  /** 돌릴 테스트 (예: SpringBeansLessonTest.practice). 틀이 실행 명령을 만든다 */
-  test: string;
-  /** 고칠 파일. 저장소 맨 위에서 본 경로 */
-  file: string;
-  /** DB 같은 컨테이너를 띄우는 테스트면 true. JDK로 돌릴 때도 Docker가 필요하다고 알린다 */
-  docker?: boolean;
-  /** 고칠 곳을 [[ ]]로 표시한 코드 (codes의 이름) */
-  code?: string;
-  steps: TryStep[];
-}
-
 /** 본문 블록. 블록 하나는 칸 하나짜리 객체다: { p: "..." }, { code: "이름", notes: [...] } ... */
 export interface Block {
   p?: string;
@@ -98,8 +67,6 @@ export interface Block {
   figure?: string;
   mark?: string[];
   only?: string[];
-  /** 직접 해 보기 */
-  try?: TryData;
   prewrap?: string;
   table?: { head: string[]; rows: string[][] };
   callout?: string;

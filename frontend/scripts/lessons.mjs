@@ -99,7 +99,7 @@ const PAGE_KEYS = [
   "codes", "figures", "links", "predict", "questions", "practice", "interview", "verified", "footer",
 ];
 const QUESTION_KEYS = ["id", "title", "conclusion", "body", "recall"];
-const BLOCKS = ["p", "muted", "h3", "ol", "ul", "code", "prewrap", "table", "callout", "more", "ci", "quiz", "next", "widget", "figure", "try"];
+const BLOCKS = ["p", "muted", "h3", "ol", "ul", "code", "prewrap", "table", "callout", "more", "ci", "quiz", "next", "widget", "figure"];
 const WIDGETS = ["classify", "toggle", "steps", "compare", "timeline", "custom"];
 const CUSTOM = [
   "jpa-n-plus-1/LazyGrid", "jpa-n-plus-1/QuerySim", "jpa-n-plus-1/PagingCut",
@@ -116,7 +116,7 @@ function checkBlocks(slug, blocks, page) {
   const { codes, links, figures } = page;
   for (const b of blocks) {
     if (!BLOCKS.some((k) => k in b)) throw new Error(`레슨 '${slug}': 모르는 블록 ${JSON.stringify(b).slice(0, 80)}`);
-    for (const name of [b.code, b.ci?.code, b.try?.code, ...(b.try?.steps ?? []).flatMap((s) => [s.code, s.answer])].filter(Boolean)) {
+    for (const name of [b.code, b.ci?.code].filter(Boolean)) {
       if (!(name in codes)) throw new Error(`레슨 '${slug}': codes에 '${name}'이 없다`);
     }
     if (b.figure !== undefined) {
@@ -125,16 +125,6 @@ function checkBlocks(slug, blocks, page) {
       const keys = fig.nodes.flatMap((n) => [n.key, ...(n.inside ?? []).map((x) => x.key)]);
       for (const key of [...(b.mark ?? []), ...(b.only ?? [])]) {
         if (!keys.includes(key)) throw new Error(`레슨 '${slug}': 그림 '${b.figure}'에 key가 '${key}'인 상자가 없다`);
-      }
-    }
-    if (b.try) {
-      for (const key of ["title", "test", "file"]) {
-        if (typeof b.try[key] !== "string" || !b.try[key]) throw new Error(`레슨 '${slug}': 직접 해 보기(try)에 ${key}가 없다`);
-      }
-      if (!Array.isArray(b.try.steps) || b.try.steps.length === 0) throw new Error(`레슨 '${slug}': 직접 해 보기(try)에 steps가 없다`);
-      for (const s of b.try.steps) {
-        if (!s.name || !s.do || !s.result) throw new Error(`레슨 '${slug}': 직접 해 보기의 임무에는 name, do, result가 있어야 한다`);
-        if (s.hints !== undefined && !Array.isArray(s.hints)) throw new Error(`레슨 '${slug}': 직접 해 보기의 hints는 목록이어야 한다`);
       }
     }
     if (b.more) checkBlocks(slug, b.more.body, page);
