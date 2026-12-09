@@ -730,8 +730,8 @@
     @media (max-width: 520px) {
       & .fig-seq-tight .fig-seq-lane {
         padding: 6px 1px;
-        font-size: 12px;
-        letter-spacing: -0.03em;
+        font-size: 11.5px;
+        letter-spacing: -0.04em;
       }
       & .fig-seq-tight .fig-seq-lane-tag {
         font-size: 11px;
