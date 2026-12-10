@@ -1,14 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { TextButton } from "@/components/ui/buttons";
 import { track } from "@/lib/analytics";
 import { apiMode } from "@/lib/api";
+import { type LoginProvider, loginProviders, loginUrl } from "@/lib/loginProviders";
 import { useClientValue } from "@/lib/useRemote";
 
-const KAKAO_LOGIN = "/oauth2/authorization/kakao";
-
 type Notice = "error" | "deleted" | null;
+
+/** 받아 오는 것. Google은 닉네임이 없어서 이름을 받는다 */
+const WHAT_WE_GET = loginProviders.includes("google")
+  ? "로그인한 곳에서 닉네임이나 이름만 받아 와요."
+  : loginProviders.length === 1 && loginProviders[0] === "kakao"
+    ? "카카오에서 닉네임만 받아 와요."
+    : "로그인한 곳에서 닉네임만 받아 와요.";
 
 /** 로그인에 실패했거나(?error) 계정을 지우고 돌아왔으면(?deleted) 그 안내를 보인다 */
 function readNotice(): Notice {
@@ -19,8 +26,9 @@ function readNotice(): Notice {
 }
 
 /**
- * 로그인. 카카오만 쓴다 (ADR-010). 비밀번호를 받지 않는다.
- * 카카오 로그인 버튼은 카카오 디자인 가이드(노란 배경, 말풍선 심볼)를 따른다. 화면의 나머지는 파스텔 테마다 (ADR-023).
+ * 로그인. 카카오, Google, 네이버를 쓴다 (ADR-010). 비밀번호를 받지 않는다.
+ * 버튼은 키를 넣은 곳의 것만 보인다 (lib/loginProviders.ts).
+ * 로그인 버튼은 각 회사의 디자인 가이드(색, 심볼, 문구)를 따른다. 화면의 나머지는 파스텔 테마다 (ADR-023).
  */
 export function LoginScreen() {
   const notice = useClientValue<Notice>(readNotice, null);
@@ -66,17 +74,22 @@ export function LoginScreen() {
             목 API로 둘러보기
           </Link>
         ) : (
-          <a
-            href={KAKAO_LOGIN}
-            onClick={() => track("login_clicked", undefined, true)}
-            className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#FEE500] text-[17px] font-semibold text-black/85"
-          >
-            <KakaoSymbol />
-            카카오 로그인
-          </a>
+          <div className="space-y-2">
+            {loginProviders.map((provider) => (
+              <a
+                key={provider}
+                href={loginUrl(provider)}
+                onClick={() => track("login_clicked", { provider }, true)}
+                className={`flex h-14 w-full items-center justify-center gap-2 rounded-xl text-[17px] font-semibold ${BUTTONS[provider].className}`}
+              >
+                {BUTTONS[provider].symbol}
+                {BUTTONS[provider].label}
+              </a>
+            ))}
+          </div>
         )}
         <p className="mt-3 text-center text-[13px] leading-relaxed text-soft">
-          비밀번호는 받지 않아요. 카카오에서 닉네임만 받아 와요.
+          비밀번호는 받지 않아요. {WHAT_WE_GET}
           <br />
           로그인하면{" "}
           <Link href="/legal/terms" className="underline underline-offset-2">
@@ -96,6 +109,36 @@ export function LoginScreen() {
   );
 }
 
+/** Google "G" 로고. 색을 바꾸지 않는다 (Google 브랜드 가이드) */
+function GoogleSymbol() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"
+      />
+      <path
+        fill="#34A853"
+        d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18z"
+      />
+      <path fill="#FBBC05" d="M3.96 10.71a5.41 5.41 0 0 1 0-3.42V4.96H.96a9 9 0 0 0 0 8.08l3-2.33z" />
+      <path
+        fill="#EA4335"
+        d="M9 3.58c1.32 0 2.51.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58z"
+      />
+    </svg>
+  );
+}
+
+/** 네이버 "N" 심볼 */
+function NaverSymbol() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path fill="#FFFFFF" d="M10.85 8.56 4.92 0H0v16h5.15V7.44L11.08 16H16V0h-5.15z" />
+    </svg>
+  );
+}
+
 /** 카카오 말풍선 심볼 */
 function KakaoSymbol() {
   return (
@@ -107,3 +150,14 @@ function KakaoSymbol() {
     </svg>
   );
 }
+
+/** 버튼의 색, 심볼, 문구. 각 회사의 로그인 버튼 가이드를 따른다 */
+const BUTTONS: Record<LoginProvider, { className: string; symbol: ReactNode; label: string }> = {
+  kakao: { className: "bg-[#FEE500] text-black/85", symbol: <KakaoSymbol />, label: "카카오 로그인" },
+  google: {
+    className: "border border-[#747775] bg-white text-[#1F1F1F]",
+    symbol: <GoogleSymbol />,
+    label: "Google로 로그인",
+  },
+  naver: { className: "bg-[#03C75A] text-white", symbol: <NaverSymbol />, label: "네이버 로그인" },
+};

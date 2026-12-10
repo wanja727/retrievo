@@ -11,7 +11,7 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 /**
- * 로그인: 카카오 OAuth2만 (ADR-010). 로그인 상태는 세션 쿠키(SESSION, Postgres 저장).
+ * 로그인: 카카오, Google, 네이버 OAuth2 (ADR-010). 비밀번호 로그인은 없다. 로그인 상태는 세션 쿠키(SESSION, Postgres 저장).
  *
  * <ul>
  *   <li>요청을 막는 일은 컨트롤러의 {@link CurrentUser}가 한다. 로그인 없이 보는 API(레슨 목록 등)도 있어서
@@ -24,7 +24,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, KakaoUserService kakaoUsers,
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SocialUserService socialUsers,
             @Value("${retrievo.public-url}") String publicUrl,
             @Value("${retrievo.secure-cookies}") boolean secureCookies) throws Exception {
         CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .oauth2Login(login -> login
                         // 로그인 화면은 프론트에 있다. 스프링 기본 로그인 페이지를 만들지 않는다
                         .loginPage(publicUrl + "/login")
-                        .userInfoEndpoint(user -> user.userService(kakaoUsers))
+                        .userInfoEndpoint(user -> user.userService(socialUsers))
                         .defaultSuccessUrl(publicUrl + "/", true)
                         .failureUrl(publicUrl + "/login?error"))
                 .logout(logout -> logout

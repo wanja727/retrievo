@@ -96,7 +96,7 @@ AI가 잘못 떨어뜨렸다고 생각하면 학습자가 **"맞게 말했어요
 - **기록** — 배운 날 · 단계별 정답률, 단계 분포, 최근 26주 학습 잔디
 - **학습 원리** — 앱이 따르는 원리 8가지와 근거 논문(Rawson & Dunlosky, Cepeda 2008 등)
 - **찾아보기** — 레슨에 나온 용어 카드
-- **카카오 로그인** — 비밀번호를 저장하지 않고 닉네임만 받음
+- **카카오 · Google · 네이버 로그인** — 비밀번호를 저장하지 않고 닉네임(Google은 이름)만 받음
 - **PWA** — 홈 화면에 설치, 아이콘은 이미지 파일 없이 코드로 생성
 
 ---
@@ -239,7 +239,7 @@ static Next afterCheck(int stage, boolean passed, LocalDate today) {
 
 ```
 backend/   (app.retrievo, Spring Boot)
-  auth/          카카오 OAuth2, SecurityConfig, SPA용 CSRF
+  auth/          카카오 · Google · 네이버 OAuth2, SecurityConfig, SPA용 CSRF
   content/       레슨 · 문제 · 버전 엔티티, ContentImporter, QuestionCatalog(모듈 경계)
     file/        YAML 파서 · 검증기 · checkContent CLI
   grading/       AnswerGrader, ClaudeAnswerGrader, GradingPrompt
@@ -303,6 +303,8 @@ cd backend && ./gradlew gradeEval
 5. 백엔드 환경 변수: `KAKAO_CLIENT_ID`(REST API 키), `KAKAO_CLIENT_SECRET`, `RETRIEVO_PUBLIC_URL`(기본 `http://localhost:3000`)
 6. 프론트는 `NEXT_PUBLIC_API_MODE=http`로 띄우고 `NEXT_PUBLIC_DEV_USER_ID`는 비워 둔다
 
+Google, 네이버 로그인도 같은 방식이다. Redirect URI는 끝만 `google`, `naver`로 바뀌고, 백엔드 환경 변수는 `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET`, `NAVER_CLIENT_ID` · `NAVER_CLIENT_SECRET`이다. 프론트의 `NEXT_PUBLIC_LOGIN_PROVIDERS=kakao,google,naver`에 적은 것만 로그인 화면에 버튼이 보인다. 등록 방법은 [docs/deploy.md](docs/deploy.md)의 "Google, 네이버 로그인".
+
 주요 API:
 
 | 요청 | 내용 |
@@ -320,7 +322,7 @@ cd backend && ./gradlew gradeEval
 | `DELETE /api/me` | 계정 삭제 (204). 학습 기록과 모든 로그인 세션까지 지운다 |
 | `POST /api/try/answers` | 로그인 없이 둘러보기. 레슨의 배운 날 문제를 채점만 하고 저장하지 않는다 |
 | `POST /api/logout` | 로그아웃 (204) |
-| `GET /oauth2/authorization/kakao` | 카카오 로그인 시작 |
+| `GET /oauth2/authorization/{kakao,google,naver}` | 카카오, Google, 네이버 로그인 시작 |
 
 배포 설정과 운영 메모는 [docs/deploy.md](docs/deploy.md), Play 결제 설정은 [docs/play-billing.md](docs/play-billing.md), 문제 파일 형식은 [docs/content-format.md](docs/content-format.md).
 

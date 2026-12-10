@@ -11,6 +11,7 @@ import { api, type LessonSummary, type QuestionView } from "@/lib/api";
 import type { SectionMark } from "@/lib/lessonData";
 import { dismissGuestNudge, guestLessonCount, recordGuestLesson, shouldNudge } from "@/lib/guestLessons";
 import { guestResume, parseDoneParam } from "@/lib/guestResume";
+import { loginProviderNames } from "@/lib/loginProviders";
 import { asLessonSection, isDueToday, lessonProgress, nextCheckLabel, type LessonProgress } from "@/lib/lessonProgress";
 import { reviewsLesson } from "@/lib/plan";
 import { serviceDate } from "@/lib/schedule";
@@ -458,7 +459,7 @@ function TryDone({ summary, onBack }: { summary: RetrySummary; onBack: () => voi
           날까지 남게 해요.
         </p>
         <p className="mt-2 text-[13px] leading-relaxed text-soft">
-          카카오로 바로 시작해요. 닉네임만 받아요. 로그인하면 방금 푼 결과가 그대로 이어져요.
+          {loginProviderNames()}로 바로 시작해요. 비밀번호는 받지 않아요. 로그인하면 방금 푼 결과가 그대로 이어져요.
         </p>
       </div>
       <BottomActions>

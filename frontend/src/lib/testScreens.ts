@@ -95,7 +95,7 @@ export const TEST_GROUPS: TestGroup[] = [
   {
     title: "로그인과 약관",
     screens: [
-      { label: "로그인", href: "/login", check: "카카오 로그인 버튼, 약관 링크" },
+      { label: "로그인", href: "/login", check: "로그인 버튼(카카오, 켰다면 Google과 네이버), 약관 링크" },
       { label: "로그인 실패", href: "/login?error", check: "실패 안내 문구" },
       { label: "계정을 지운 뒤", href: "/login?deleted", check: "지웠다는 안내 문구" },
       { label: "계정 삭제 안내", href: "/account-deletion", check: "지우는 방법과 지워지는 것" },

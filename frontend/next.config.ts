@@ -46,7 +46,7 @@ const nextConfig: NextConfig = {
     return [{ source: "/try", destination: "/lessons/jpa-n-plus-1", permanent: false }];
   },
   async rewrites() {
-    // 카카오 로그인도 백엔드가 처리한다. 브라우저에는 이 도메인 하나로 보여서 세션 쿠키가 단순하다
+    // 카카오, Google, 네이버 로그인도 백엔드가 처리한다. 브라우저에는 이 도메인 하나로 보여서 세션 쿠키가 단순하다
     return [
       { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
       { source: "/oauth2/:path*", destination: `${apiOrigin}/oauth2/:path*` },

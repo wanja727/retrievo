@@ -25,7 +25,7 @@ const SOURCE = "https://github.com/wanja727/retrievo";
 
 /**
  * 나: 프로필과, 이 앱이 왜 이렇게 묻는지 다시 볼 수 있는 곳.
- * 로그아웃은 실제 백엔드(카카오 로그인)를 쓸 때만 보인다.
+ * 로그아웃은 실제 백엔드를 쓸 때만 보인다.
  */
 export function MeScreen() {
   const [state, retry] = useRemote(fetchMe);
@@ -189,7 +189,7 @@ export function MeScreen() {
                   계정을 지울까요?
                 </h2>
                 <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                  푼 문제, 복습 일정, 설명한 답과 채점 결과까지 모두 지워요. 되돌릴 수 없어요. 같은 카카오 계정으로 다시
+                  푼 문제, 복습 일정, 설명한 답과 채점 결과까지 모두 지워요. 되돌릴 수 없어요. 같은 계정으로 다시
                   로그인하면 처음부터 시작해요.
                 </p>
                 {deleteError && (

@@ -80,10 +80,23 @@ jobs:
           # 복습 알림의 VAPID 공개 키. 이 변수를 넣었을 때만 비밀 키(Secret Manager의 retrievo-vapid-private-key)를 붙인다.
           # 없는 비밀값을 --set-secrets에 적으면 배포가 실패하므로, 키를 만들기 전에는 알림 없이 배포한다 (docs/deploy.md)
           VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          # Google, 네이버 로그인의 클라이언트 ID. 넣었을 때만 ID와 비밀값(retrievo-google-secret, retrievo-naver-secret)을 붙인다.
+          # 빈 값을 넘기면 서버가 뜨지 않으므로(클라이언트 ID는 비어 있을 수 없다) 없을 때는 변수 자체를 넘기지 않는다
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          NAVER_CLIENT_ID: ${{ vars.NAVER_CLIENT_ID }}
         run: |
           SECRETS="DATABASE_PASSWORD=retrievo-db-password:latest,KAKAO_CLIENT_SECRET=retrievo-kakao-secret:latest,ANTHROPIC_API_KEY=retrievo-anthropic-key:latest"
           if [ -n "$VAPID_PUBLIC_KEY" ]; then
             SECRETS="$SECRETS,VAPID_PRIVATE_KEY=retrievo-vapid-private-key:latest"
+          fi
+          ENV_VARS="RETRIEVO_PUBLIC_URL=${{ vars.RETRIEVO_PUBLIC_URL }},DATABASE_URL=${{ vars.DATABASE_URL }},DATABASE_USERNAME=${{ vars.DATABASE_USERNAME }},KAKAO_CLIENT_ID=${{ vars.KAKAO_CLIENT_ID }},RETRIEVO_ADMIN_USER_IDS=${{ vars.RETRIEVO_ADMIN_USER_IDS }},VAPID_PUBLIC_KEY=$VAPID_PUBLIC_KEY,REMINDER_SERVICE_ACCOUNT=retrievo-scheduler@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com"
+          if [ -n "$GOOGLE_CLIENT_ID" ]; then
+            ENV_VARS="$ENV_VARS,GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID"
+            SECRETS="$SECRETS,GOOGLE_CLIENT_SECRET=retrievo-google-secret:latest"
+          fi
+          if [ -n "$NAVER_CLIENT_ID" ]; then
+            ENV_VARS="$ENV_VARS,NAVER_CLIENT_ID=$NAVER_CLIENT_ID"
+            SECRETS="$SECRETS,NAVER_CLIENT_SECRET=retrievo-naver-secret:latest"
           fi
           # 요청이 없으면 0대(비용 0), 최대 1대(비용 상한, 시작할 때 문제 가져오기가 겹치지 않게)
           gcloud run deploy "$SERVICE" \
@@ -93,6 +106,6 @@ jobs:
             --allow-unauthenticated \
             --cpu 1 --memory 512Mi --cpu-boost \
             --min-instances 0 --max-instances 1 \
-            --set-env-vars "RETRIEVO_PUBLIC_URL=${{ vars.RETRIEVO_PUBLIC_URL }},DATABASE_URL=${{ vars.DATABASE_URL }},DATABASE_USERNAME=${{ vars.DATABASE_USERNAME }},KAKAO_CLIENT_ID=${{ vars.KAKAO_CLIENT_ID }},RETRIEVO_ADMIN_USER_IDS=${{ vars.RETRIEVO_ADMIN_USER_IDS }},VAPID_PUBLIC_KEY=$VAPID_PUBLIC_KEY,REMINDER_SERVICE_ACCOUNT=retrievo-scheduler@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com" \
+            --set-env-vars "$ENV_VARS" \
             --set-secrets "$SECRETS" \
             --quiet

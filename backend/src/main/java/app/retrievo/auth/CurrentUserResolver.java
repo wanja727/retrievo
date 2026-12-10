@@ -18,7 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * {@link CurrentUser} 파라미터에 로그인한 사용자 id를 넣는다. 로그인하지 않았으면 401.
  * <ol>
- *   <li>카카오로 로그인한 세션이 있으면 그 사용자 ({@link RetrievoUser})</li>
+ *   <li>카카오, Google, 네이버로 로그인한 세션이 있으면 그 사용자 ({@link RetrievoUser})</li>
  *   <li>retrievo.auth.dev-header=true(로컬·테스트)일 때만 X-Dev-User-Id 헤더의 사용자. 운영에서는 꺼져 있다</li>
  * </ol>
  */

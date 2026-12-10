@@ -20,7 +20,7 @@
 - **콜드 스타트:** 이미지를 만들 때 CDS 파일(`app.jsa`)을 만든다. 로컬(CPU 1개, 512MB)에서 시작 시간이 16.9초에서 약 4초로 줄었다(2026-11-27).
 - **깨워 두기:** Cloud Scheduler 작업 `retrievo-keep-warm`(서울, 무료 3개 안)이 하루 종일 10분마다 `/api/lessons`를 부른다. 쉬는 서버가 0대로 내려가는 일이 드물어진다. 보장은 아니다: Cloud Run은 쉬는 서버를 15분쯤 두다가 내리는데 더 일찍 내릴 수도 있고, 배포 직후의 첫 요청은 새로 켜진다. 2026-12-03에 6:00~23:50에서 24시간으로 넓혔다(호출이 하루 108번에서 144번으로, 요금은 그대로 0원). 프론트도 페이지를 열 때 `/api/me`를 하나 먼저 보내 깨운다(`frontend/src/app/layout.tsx`). GitHub Actions 예약 실행으로 먼저 해 봤지만 한 번도 돌지 않아서(2026-11-27, 같은 보고가 GitHub 커뮤니티에 여럿 있다) 옮겼다.
 - **GitHub 인증:** 키 파일 없이 Workload Identity Federation으로 한다. 이 저장소의 main 브랜치에서만 배포할 수 있다.
-- **비밀값:** DB 비밀번호와 카카오 Client Secret은 Secret Manager에 둔다. 나머지 설정은 GitHub 저장소 변수로 둔다.
+- **비밀값:** DB 비밀번호와 카카오, Google, 네이버의 Client Secret은 Secret Manager에 둔다. 나머지 설정은 GitHub 저장소 변수로 둔다.
 
 처음 한 번은 아래 순서대로 설정한다. 계정을 만들고 비밀값을 넣는 일은 사람이 직접 한다.
 
@@ -64,7 +64,7 @@
    - 이 주소가 `RETRIEVO_PUBLIC_URL`이 된다.
    - Settings → Domains에서 원하는 `*.vercel.app` 이름으로 바꿀 수 있다.
 
-로그인은 이 운영 주소에서만 된다. 미리보기(Preview) 배포 주소는 카카오에 등록되지 않았기 때문이다.
+로그인은 이 운영 주소에서만 된다. 미리보기(Preview) 배포 주소는 카카오, Google, 네이버에 등록되지 않았기 때문이다.
 
 **지금 운영 주소는 `https://retrievo.kr`이다 (2026-12-02).**
 - 도메인은 가비아에서 샀고 네임서버도 가비아다. 가비아 DNS 관리에 Vercel이 알려 준 값으로 두 기록을 넣었다.
@@ -72,7 +72,7 @@
   - CNAME `www` → `b488c0b194dfddba.vercel-dns-017.com.`
 - Vercel Settings → Domains: `retrievo.kr`(Production). `www.retrievo.kr`과 예전 주소 `retrievo-tau.vercel.app`은 `retrievo.kr`로 308 영구 이동한다 (경로는 그대로 따라간다).
 - 카카오 Redirect URI에는 `https://retrievo.kr/login/oauth2/code/kakao`를 더했다. 예전 주소와 localhost 것도 남겨 두었다.
-- 주소를 다시 바꾸면 함께 바꿀 곳: GitHub 변수 `RETRIEVO_PUBLIC_URL`, 카카오 Redirect URI, Cloud Scheduler `retrievo-keep-warm`의 주소, Cloud Scheduler `retrievo-reminders`의 주소와 audience(둘은 같은 값이어야 한다), 처리방침 · 약관 · README의 링크, Play Console(앱 콘텐츠, TWA, 결제 알림 주소)
+- 주소를 다시 바꾸면 함께 바꿀 곳: GitHub 변수 `RETRIEVO_PUBLIC_URL`, 카카오 · Google · 네이버의 Redirect URI(네이버는 서비스 URL도), Cloud Scheduler `retrievo-keep-warm`의 주소, Cloud Scheduler `retrievo-reminders`의 주소와 audience(둘은 같은 값이어야 한다), 처리방침 · 약관 · README의 링크, Play Console(앱 콘텐츠, TWA, 결제 알림 주소)
 
 ## 3. Google Cloud (백엔드)
 
@@ -178,6 +178,8 @@ echo projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/prov
 | `DATABASE_URL` | 1단계 JDBC URL |
 | `DATABASE_USERNAME` | `postgres.<프로젝트 ref>` |
 | `KAKAO_CLIENT_ID` | 카카오 앱 REST API 키 (공개되는 값) |
+| `GOOGLE_CLIENT_ID` | Google OAuth 클라이언트 ID. 없으면 Google 로그인 없이 배포한다. 넣는 순서는 아래 "Google, 네이버 로그인" |
+| `NAVER_CLIENT_ID` | 네이버 애플리케이션의 Client ID. 없으면 네이버 로그인 없이 배포한다 |
 | `RETRIEVO_ADMIN_USER_IDS` | 운영 지표 화면(`/admin`)을 볼 사용자 id. 여러 명이면 공백으로 나눈다 (쉼표는 `--set-env-vars`가 나눠 버린다). 없으면 아무도 못 본다. 정하는 법은 아래 운영 메모의 "운영 지표 화면" |
 | `VAPID_PUBLIC_KEY` | 복습 알림의 VAPID 공개 키. 없으면 알림 없이 배포한다. 넣는 순서는 아래 "복습 알림" |
 
@@ -199,6 +201,33 @@ echo projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/prov
    - 카카오 로그인
    - 오늘 화면
    - 문제 풀기
+
+### Google, 네이버 로그인
+
+카카오 말고 Google과 네이버로도 로그인할 수 있다 (2026-12-10). 둘 다 키를 넣기 전에는 꺼져 있다: 백엔드는 키 없이도 뜨고, 로그인 화면은 Vercel 변수에 적은 것의 버튼만 보인다. 하나만 켜도 된다.
+
+로그인한 곳마다 계정이 따로다. 카카오로 쓰던 사람이 Google로 로그인하면 빈 새 계정이 생긴다. 이메일을 받지 않아서 같은 사람인지 알 수 없다.
+
+1. **Google:** [Google Cloud 콘솔](https://console.cloud.google.com) → API 및 서비스 → OAuth 동의 화면을 만들고(외부, 범위는 `.../auth/userinfo.profile` 하나) **프로덕션으로 게시**한다. 테스트 상태로 두면 등록한 테스트 사용자만 로그인된다. 사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션)를 만든다.
+   - 승인된 리디렉션 URI: `https://retrievo.kr/login/oauth2/code/google`, 로컬은 `http://localhost:3000/login/oauth2/code/google`
+   - 이름만 받는다 (`scope: profile`). 이메일은 받지 않는다
+2. **네이버:** [네이버 개발자 센터](https://developers.naver.com/apps) → 애플리케이션 등록 → 사용 API **네이버 로그인**, 제공 정보는 **별명**만 고른다. 환경은 PC 웹.
+   - 서비스 URL: `https://retrievo.kr`
+   - Callback URL: `https://retrievo.kr/login/oauth2/code/naver`, 로컬은 `http://localhost:3000/login/oauth2/code/naver`
+   - 등록 직후는 "개발 중" 상태라 등록한 멤버만 로그인된다. 모두에게 열려면 **네이버 로그인 검수**를 신청해 통과해야 한다
+3. 비밀값을 Secret Manager에 넣고 서버 계정에 읽기 권한을 준다 (Cloud Shell, 3단계와 같은 방식). 켜는 것만 한다.
+
+   ```bash
+   read -rs -p "Google Client Secret: " V && printf '%s' "$V" | gcloud secrets create retrievo-google-secret --data-file=- && unset V
+   read -rs -p "네이버 Client Secret: " V && printf '%s' "$V" | gcloud secrets create retrievo-naver-secret --data-file=- && unset V
+   for S in retrievo-google-secret retrievo-naver-secret; do
+     gcloud secrets add-iam-policy-binding $S \
+       --member=serviceAccount:$RUN_SA --role=roles/secretmanager.secretAccessor
+   done
+   ```
+4. GitHub 저장소 변수에 `GOOGLE_CLIENT_ID`, `NAVER_CLIENT_ID`를 넣고 Actions → **Backend** → Run workflow로 다시 배포한다. 변수가 있는 것만 ID와 비밀값을 붙인다. 비밀값을 만들기 전에 변수부터 넣으면 배포가 실패한다.
+5. Vercel → Settings → Environment Variables에 `NEXT_PUBLIC_LOGIN_PROVIDERS` = `kakao,google,naver`(켠 것만)를 넣고 **Redeploy**한다. 빌드할 때 정해지는 값이다. 비우면 카카오 버튼만 보인다.
+6. 운영 주소에서 버튼마다 로그인해 본다. 처리방침과 약관이 Google, 네이버를 담고 있는지도 본다 (`frontend/src/app/legal`).
 
 ## 6. 문제 파일 자동 배포 (dev-lessons)
 
@@ -402,7 +431,7 @@ Vercel에 키가 있는 배포에서만 수집한다. 키가 없으면 아무것
 | `lesson_read` | 레슨 본문을 25, 50, 75, 100%까지 읽음 (`depth`). 레슨을 한 번 여는 동안 깊이마다 한 번 |
 | `try_started` | 로그인하지 않은 사람이 레슨 끝의 "문제로 확인하기"를 누름 |
 | `try_completed` | 그 문제를 끝까지 풂 |
-| `login_clicked` | 카카오 로그인 버튼을 누름 |
+| `login_clicked` | 로그인 버튼을 누름. `provider`는 `kakao`, `google`, `naver` |
 | `member_session_started` | 로그인한 채로 탭에서 처음 화면을 엶. `joined_today`가 true면 오늘 가입한 사람 |
 | `lesson_quiz_started` | 로그인한 사람이 레슨 문제를 시작함 |
 | `lesson_completed` | 로그인한 사람이 레슨 문제를 끝냄 |

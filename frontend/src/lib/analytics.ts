@@ -23,7 +23,7 @@ export type AnalyticsEvent =
   | "try_started"
   /** 로그인하지 않은 사람이 그 문제를 끝까지 풀었다 */
   | "try_completed"
-  /** 카카오 로그인 버튼을 눌렀다 */
+  /** 로그인 버튼을 눌렀다. provider: kakao, google, naver */
   | "login_clicked"
   /** 로그인한 채로 이 탭에서 처음 화면을 열었다. joined_today가 true면 오늘 가입한 사람이다 */
   | "member_session_started"
@@ -123,7 +123,7 @@ export function startAnalytics(): void {
 
 /**
  * 이벤트 하나를 보낸다. props에는 레슨 슬러그나 개수처럼 사람을 알아볼 수 없는 값만 넣는다.
- * leaving: 바로 다른 사이트로 떠나는 누름(카카오 로그인)이면 true. 떠나는 중에도 보내지게 한다
+ * leaving: 바로 다른 사이트로 떠나는 누름(로그인 버튼)이면 true. 떠나는 중에도 보내지게 한다
  */
 export function track(event: AnalyticsEvent, props?: Props, leaving = false): void {
   void load().then((posthog) => {
