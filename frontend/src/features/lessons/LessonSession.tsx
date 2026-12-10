@@ -79,11 +79,14 @@ export function LessonScreen({
   const ready = load.status === "ready" ? load.data : null;
   const member = ready?.member ?? false;
   const phase = phaseState;
-  // 로그인하지 않은 사람이 두 번째 레슨을 열면 가입을 권하는 띠를 보인다. 본문은 가리지 않는다
+  // 로그인하지 않은 사람에게 가입을 권하는 띠를 보인다. 본문은 가리지 않는다.
+  // 첫 레슨에서는 절반을 읽은 뒤에, 두 번째 레슨부터는 열자마자 보인다 (lib/guestLessons.ts)
   const [nudgeClosed, setNudgeClosed] = useState(false);
+  const [readHalf, setReadHalf] = useState(false);
   const guest = ready !== null && !ready.member;
   const seenCount = useClientValue(() => guestLessonCount(slug), 0);
-  const nudge = guest && !nudgeClosed && shouldNudge(seenCount);
+  const nudge = guest && !nudgeClosed && shouldNudge(seenCount, readHalf);
+  const nudgePlace = seenCount >= 2 ? "second_lesson" : "first_lesson";
   useEffect(() => {
     if (!guest) return;
     recordGuestLesson(slug);
@@ -95,8 +98,8 @@ export function LessonScreen({
   const [carriedUsed, setCarriedUsed] = useState(false);
   const carried = !carriedUsed && phaseState === "intro" ? parseDoneParam(carriedRaw) : null;
   useEffect(() => {
-    if (nudge) track("nudge_shown", { place: "second_lesson", lessons: seenCount });
-  }, [nudge, seenCount]);
+    if (nudge) track("nudge_shown", { place: nudgePlace, lessons: seenCount });
+  }, [nudge, nudgePlace, seenCount]);
 
   // ?at=q3: 본문의 그 구역에서 시작한다. 주소는 서버가 그린 정적 페이지라 브라우저에서 읽는다
   useEffect(() => {
@@ -112,6 +115,7 @@ export function LessonScreen({
       const y = window.scrollY;
       const max = document.documentElement.scrollHeight - window.innerHeight;
       if (progressRef.current) progressRef.current.style.width = `${max > 0 ? Math.min(100, (y / max) * 100) : 0}%`;
+      if (max > 0 && y / max >= 0.5) setReadHalf(true);
       for (const depth of newReadDepths(y, max, readSent.current)) {
         readSent.current.add(depth);
         track("lesson_read", { lesson: slug, depth });
@@ -235,6 +239,7 @@ export function LessonScreen({
         )}
         {nudge && !member && (
           <GuestNudge
+            place={nudgePlace}
             onClose={() => {
               dismissGuestNudge();
               setNudgeClosed(true);
@@ -247,9 +252,11 @@ export function LessonScreen({
 }
 
 /**
- * 본문 위의 한 줄. 서비스 이름과, 로그인하지 않았으면 서비스 소개 한 줄과 로그인 링크.
+ * 본문 위의 한 줄. 서비스 이름과 서비스 소개 한 줄, 로그인하지 않았으면 로그인 링크.
  * 검색이나 공유 링크로 레슨에 바로 들어온 사람은 여기가 무엇을 하는 곳인지 모른다. 본문을 밀어내지 않게 머리줄에 작게 둔다.
- * 좁은 화면에서는 이름 아래 줄에, 넓은 화면에서는 이름 옆에 놓인다
+ * 좁은 화면에서는 이름 아래 줄에, 넓은 화면에서는 이름 옆에 놓인다.
+ * 소개는 로그인한 사람에게도 보인다: 본문이 정적 HTML이라 로그인했는지 알기 전에 먼저 그려지는데,
+ * 로그인한 사람에게만 숨기면 레슨을 열 때마다 잠깐 보였다 사라진다
  */
 function LessonHeader({ member }: { member: boolean }) {
   return (
@@ -264,7 +271,7 @@ function LessonHeader({ member }: { member: boolean }) {
           </span>
           Retrievo
         </Link>
-        {!member && <p className="text-[12.5px] leading-snug text-balance text-muted">{SERVICE_TAGLINE}</p>}
+        <p className="text-[12.5px] leading-snug text-balance text-muted">{SERVICE_TAGLINE}</p>
       </div>
       {!member && (
         <Link href="/login" className="shrink-0 text-[14px] font-medium text-accent-ink">
@@ -279,14 +286,15 @@ function LessonHeader({ member }: { member: boolean }) {
 const SERVICE_TAGLINE = "읽은 내용을 문제로 다시 물어보는 개발 면접 학습";
 
 /**
- * 로그인하지 않은 사람이 두 번째 레슨부터 보는 띠. 화면 아래에 떠 있고 본문을 가리지 않는다.
- * 닫으면 다시 뜨지 않는다 (lib/guestLessons.ts). 로그인한 사람의 하단 바와 같은 자리다
+ * 로그인하지 않은 사람이 보는 띠. 첫 레슨에서는 절반을 읽은 뒤에, 두 번째 레슨부터는 열자마자 뜬다.
+ * 화면 아래에 떠 있고 본문을 가리지 않는다. 닫으면 다시 뜨지 않는다 (lib/guestLessons.ts).
+ * 로그인한 사람의 하단 바와 같은 자리다. 읽는 도중에 나타나므로 아래에서 올라오며 뜬다
  */
-function GuestNudge({ onClose }: { onClose: () => void }) {
+function GuestNudge({ place, onClose }: { place: "first_lesson" | "second_lesson"; onClose: () => void }) {
   return (
     <aside
       aria-label="로그인 안내"
-      className="bottom-bar fixed inset-x-0 bottom-0 z-10 px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]"
+      className="bottom-bar fade-up fixed inset-x-0 bottom-0 z-10 px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]"
     >
       <div className="mx-auto flex w-full max-w-[560px] items-center gap-2">
         <p className="min-w-0 flex-1 text-[13.5px] leading-snug text-sub">
@@ -295,7 +303,7 @@ function GuestNudge({ onClose }: { onClose: () => void }) {
         </p>
         <Link
           href="/login"
-          onClick={() => track("nudge_clicked", { place: "second_lesson" })}
+          onClick={() => track("nudge_clicked", { place })}
           className="btn-primary flex h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold text-white"
         >
           로그인

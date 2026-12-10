@@ -21,16 +21,21 @@ describe("addSeen", () => {
 });
 
 describe("shouldNudge", () => {
-  it("첫 레슨에서는 보이지 않는다", () => {
-    expect(shouldNudge(1)).toBe(false);
+  it("첫 레슨에서는 절반을 읽기 전에 보이지 않는다", () => {
+    expect(shouldNudge(1, false)).toBe(false);
   });
 
-  it("두 번째 레슨부터 보인다", () => {
-    expect(shouldNudge(2)).toBe(true);
-    expect(shouldNudge(5)).toBe(true);
+  it("첫 레슨에서도 절반을 읽으면 보인다", () => {
+    expect(shouldNudge(1, true)).toBe(true);
   });
 
-  it("닫아서 0이 되면 보이지 않는다", () => {
-    expect(shouldNudge(0)).toBe(false);
+  it("두 번째 레슨부터는 읽기 전에도 보인다", () => {
+    expect(shouldNudge(2, false)).toBe(true);
+    expect(shouldNudge(5, false)).toBe(true);
+  });
+
+  it("닫아서 0이 되면 절반을 읽어도 보이지 않는다", () => {
+    expect(shouldNudge(0, false)).toBe(false);
+    expect(shouldNudge(0, true)).toBe(false);
   });
 });

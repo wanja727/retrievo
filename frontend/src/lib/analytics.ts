@@ -31,10 +31,10 @@ export type AnalyticsEvent =
   | "lesson_quiz_started"
   /** 로그인한 사람이 레슨 문제를 모두 맞혀 끝냈다 */
   | "lesson_completed"
-  /** 로그인하지 않은 사람에게 가입을 권하는 띠를 보였다. place: second_lesson(두 번째 레슨부터 뜨는 띠) */
+  /** 로그인하지 않은 사람에게 가입을 권하는 띠를 보였다. place: first_lesson(첫 레슨을 절반 읽으면 뜨는 띠), second_lesson(두 번째 레슨부터 뜨는 띠) */
   | "nudge_shown"
   /**
-   * 그 띠나 풀이 완료 화면에서 로그인으로 가는 버튼을 눌렀다. place: second_lesson, try_done.
+   * 그 띠나 풀이 완료 화면에서 로그인으로 가는 버튼을 눌렀다. place: first_lesson, second_lesson, try_done.
    * 로그인하지 않고 연 화면의 로그인 버튼도 같다. place: guest_today, guest_report, guest_lessons, guest_me
    */
   | "nudge_clicked"

@@ -1,5 +1,5 @@
 /*
- * 로그인하지 않은 사람이 읽은 레슨. 두 번째 레슨부터 "로그인하면 다시 물어 줘요" 띠를 보이려고 센다.
+ * 로그인하지 않은 사람이 읽은 레슨. "로그인하면 다시 물어 줘요" 띠를 언제 보일지 정하려고 센다.
  * 이 브라우저(localStorage)에만 두고 서버나 방문 통계로 보내지 않는다. 본문은 가리지 않는다 (docs/roadmap.md "가입 권유").
  */
 
@@ -15,9 +15,14 @@ export function addSeen(seen: readonly string[], slug: string): string[] {
   return [...seen, slug].slice(-MAX_SEEN);
 }
 
-/** 띠를 보일 때인가: 두 번째 레슨부터. 닫은 적이 있으면 guestLessonCount가 0을 준다 */
-export function shouldNudge(seenCount: number): boolean {
-  return seenCount >= 2;
+/**
+ * 띠를 보일 때인가. 두 번째 레슨부터는 열자마자, 첫 레슨에서는 본문의 절반을 읽은 뒤(readHalf)에 보인다.
+ * 검색으로 온 사람은 대부분 레슨 하나만 읽고 떠나서 두 번째 레슨만 기다리면 띠를 보지 못한다.
+ * 그렇다고 들어오자마자 권하면 아직 읽은 것이 없어 띠의 말("읽은 레슨, 며칠 뒤에도 기억날까요?")이 맞지 않는다.
+ * 닫은 적이 있으면 guestLessonCount가 0을 준다
+ */
+export function shouldNudge(seenCount: number, readHalf: boolean): boolean {
+  return seenCount >= 2 || (seenCount === 1 && readHalf);
 }
 
 function parse(raw: string | null): string[] {
