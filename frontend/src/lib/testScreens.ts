@@ -65,7 +65,7 @@ export const TEST_GROUPS: TestGroup[] = [
   {
     title: "면접 대비",
     screens: [
-      { label: "면접 대비", href: "/interview", check: "과정과 질문 수 고르기, 말이나 글로 답하면 포인트별 채점, 마친 화면. 다음 복습 날이 바뀌지 않는지" },
+      { label: "면접 대비", href: "/interview", check: "과정과 질문 수 고르기, 말이나 글로 답하면 포인트별 채점, 마친 화면. 듣는 동안 낱말을 누르고 다시 말하면 바뀌는지, 방금 말한 것 지우기. 다음 복습 날이 바뀌지 않는지" },
       { label: "면접 대비 (배운 것이 없음)", href: "/interview?empty", check: "질문이 없을 때의 안내", mockOnly: true },
     ],
   },

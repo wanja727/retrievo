@@ -28,6 +28,7 @@ interface Recognition {
   onerror: ((event: RecognitionErrorEvent) => void) | null;
   start(): void;
   stop(): void;
+  abort?(): void;
 }
 
 type RecognitionCtor = new () => Recognition;
@@ -71,7 +72,13 @@ function canListenContinuously(): boolean {
 const IDLE_LIMIT_MS = 2 * 60 * 1000;
 const IDLE_MESSAGE = "2분 동안 말이 없어서 듣기를 멈췄어요. 이어서 말하려면 마이크를 다시 눌러 주세요.";
 
-export function useSpeechInput(onText: (text: string) => void) {
+/** 듣는 동안 일어나는 일. onHear는 말이 들릴 때마다, onQuiet은 인식기 하나가 끝날 때마다 부른다 */
+export interface SpeechEvents {
+  onHear?: () => void;
+  onQuiet?: () => void;
+}
+
+export function useSpeechInput(onText: (text: string) => void, events?: SpeechEvents) {
   // 지원 여부는 브라우저에서만 알 수 있다
   const supported = useClientValue(() => recognitionCtor() !== null, false);
   const [listening, setListening] = useState(false);
@@ -79,10 +86,12 @@ export function useSpeechInput(onText: (text: string) => void) {
   const [error, setError] = useState<string | null>(null);
   const recognition = useRef<Recognition | null>(null);
   const onTextRef = useRef(onText);
+  const eventsRef = useRef(events);
 
   useEffect(() => {
     onTextRef.current = onText;
-  }, [onText]);
+    eventsRef.current = events;
+  }, [onText, events]);
 
   /** 사용자가 듣기를 켜 둔 상태인가. 브라우저가 스스로 끊어도 이것이 참이면 다시 듣는다 */
   const wanted = useRef(false);
@@ -132,6 +141,8 @@ export function useSpeechInput(onText: (text: string) => void) {
       r.continuous = canListenContinuously();
       r.onresult = (event) => {
         heardAt.current = Date.now();
+        // 말이 들어갈 자리는 말이 들리기 시작할 때 정해진다. 확정된 글을 넘기기 전에 먼저 알린다
+        eventsRef.current?.onHear?.();
         let final = "";
         let pending = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -148,6 +159,7 @@ export function useSpeechInput(onText: (text: string) => void) {
       r.onend = () => {
         if (recognition.current !== r) return;
         setInterim("");
+        eventsRef.current?.onQuiet?.();
         if (!wanted.current) {
           finish(null);
           return;
@@ -177,5 +189,33 @@ export function useSpeechInput(onText: (text: string) => void) {
     begin();
   }, [listening]);
 
-  return { supported, listening, interim, error, toggle };
+  /**
+   * 듣기를 바로 끈다. 멈추기(toggle)와 달리 아직 확정되지 않은 말을 버리고, 인식기가 끝나기를 기다리지 않는다.
+   * 손으로 고치려고 자판을 열 때 쓴다. 자판으로 적는 글에 뒤늦게 온 말이 끼어들면 안 되기 때문이다
+   */
+  const cancel = useCallback(() => {
+    wanted.current = false;
+    if (restart.current) {
+      clearTimeout(restart.current);
+      restart.current = null;
+    }
+    const r = recognition.current;
+    recognition.current = null;
+    if (r) {
+      r.onresult = null;
+      r.onerror = null;
+      r.onend = null;
+      try {
+        if (r.abort) r.abort();
+        else r.stop();
+      } catch {
+        // 이미 끝난 인식기다
+      }
+    }
+    setListening(false);
+    setInterim("");
+    eventsRef.current?.onQuiet?.();
+  }, []);
+
+  return { supported, listening, interim, error, toggle, cancel };
 }

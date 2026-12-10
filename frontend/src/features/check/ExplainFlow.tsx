@@ -50,7 +50,6 @@ export function ExplainFlow({
   onNext: () => void;
 }) {
   const [step, setStepState] = useState<Step>("answer");
-  const [draft, setDraft] = useState("");
   const [answerKey, setAnswerKey] = useState<AnswerKey | null>(null);
   const [checks, setChecks] = useState<boolean[]>([]);
   const [result, setResult] = useState<ExplanationResult | null>(null);
@@ -62,7 +61,8 @@ export function ExplainFlow({
   /** 판정을 바로잡는 요청을 보내고 있는 포인트의 자리 */
   const [overriding, setOverriding] = useState<number | null>(null);
   const [overrideError, setOverrideError] = useState<string | null>(null);
-  const speech = useSpokenDraft(draft, setDraft);
+  const spoken = useSpokenDraft();
+  const draft = spoken.draft.text;
   /**
    * 제출마다 한 번 만들고 다시 쓴다. 응답을 못 받아 다시 보내도 서버가 처음 결과를 돌려준다.
    * 글로 낸 답과 스스로 체크한 답은 서로 다른 제출이다
@@ -280,9 +280,7 @@ export function ExplainFlow({
         <div className="mx-6 mt-6">
           <SpokenInput
             id="explain-answer"
-            value={draft}
-            onChange={setDraft}
-            speech={speech}
+            spoken={spoken}
             placeholder="말하거나 적어 보세요"
             rows={7}
             disabled={busy}
@@ -296,8 +294,8 @@ export function ExplainFlow({
       </div>
       <BottomActions>
         {error && <p className="pb-2 text-center text-[13px] text-wrong-ink">{error}</p>}
-        <MicButton speech={speech} disabled={busy} />
-        <PrimaryButton onClick={submitAnswer} disabled={!draft.trim() || busy} className={speech.supported ? "mt-2" : ""}>
+        <MicButton spoken={spoken} disabled={busy} />
+        <PrimaryButton onClick={submitAnswer} disabled={!draft.trim() || busy} className={spoken.speech.supported ? "mt-2" : ""}>
           {busy ? "답을 확인하는 중" : "답 확인하기"}
         </PrimaryButton>
         <TextButton onClick={() => openSelfCheck(null)} disabled={busy}>
