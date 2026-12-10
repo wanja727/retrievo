@@ -16,10 +16,10 @@ export default function TermsOfServicePage() {
   return (
     <LegalPage
       title="이용약관"
-      effective="2026년 12월 2일"
+      effective="2026년 12월 10일"
       intro={
         <>
-          Retrievo를 쓰기 전에 읽어 주세요. 카카오로 로그인하면 이 약관과{" "}
+          Retrievo를 쓰기 전에 읽어 주세요. 카카오, Google, 네이버로 로그인하면 이 약관과{" "}
           <Link href="/legal/privacy" className="underline">
             개인정보처리방침
           </Link>
@@ -38,7 +38,7 @@ export default function TermsOfServicePage() {
         <Bullets
           items={[
             "이용자: 이 약관에 따라 서비스를 쓰는 사람. 로그인한 회원과 로그인 없이 둘러보는 사람을 모두 말해요",
-            "회원: 카카오 로그인으로 계정을 만든 이용자",
+            "회원: 카카오, Google, 네이버 로그인으로 계정을 만든 이용자",
             "콘텐츠: 서비스가 제공하는 레슨, 문제, 해설, 핵심 질문, 모범 답, 채점 포인트",
           ]}
         />
@@ -55,9 +55,9 @@ export default function TermsOfServicePage() {
       <Section title="제4조 회원 가입">
         <Bullets
           items={[
-            "카카오 로그인으로 가입하고, 처음 로그인하는 때에 이용 계약이 맺어져요",
+            "카카오, Google, 네이버 로그인으로 가입하고, 처음 로그인하는 때에 이용 계약이 맺어져요. 로그인한 곳마다 계정이 따로 만들어져요",
             "만 14세 이상만 가입할 수 있어요",
-            "다른 사람의 카카오 계정으로 가입하면 안 돼요",
+            "다른 사람의 계정으로 가입하면 안 돼요",
           ]}
         />
       </Section>
@@ -113,7 +113,7 @@ export default function TermsOfServicePage() {
 
       <Section title="제7조 서비스의 변경과 중단">
         <p>
-          운영자는 콘텐츠와 기능을 고치거나 바꿀 수 있어요. 설비 점검, 장애, 외부 서비스(카카오, 클라우드, AI 채점)의
+          운영자는 콘텐츠와 기능을 고치거나 바꿀 수 있어요. 설비 점검, 장애, 외부 서비스(로그인, 클라우드, AI 채점)의
           문제가 있으면 서비스를 잠시 멈출 수 있어요. 서비스를 끝내야 할 때는 30일 전부터 알리고, 회원이 자기 학습
           기록을 확인할 수 있게 할게요.
         </p>
