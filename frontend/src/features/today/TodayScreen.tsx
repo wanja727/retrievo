@@ -5,7 +5,9 @@ import { useState } from "react";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { PrimaryButton, TextButton } from "@/components/ui/buttons";
 import { ArrowRightIcon } from "@/components/ui/icons";
+import { LoginGate } from "@/components/ui/LoginGate";
 import { api, type Home, type Rate } from "@/lib/api";
+import { mockApi } from "@/lib/api/mock";
 import {
   greeting,
   lessonsLearnedOn,
@@ -20,6 +22,7 @@ import {
 import { lessonProgress } from "@/lib/lessonProgress";
 import { WEEKDAYS, weekDates } from "@/lib/memory";
 import { minutesFor } from "@/lib/schedule";
+import { currentSession } from "@/lib/session";
 import { useCountUp } from "@/lib/useCountUp";
 import { useClientValue, useRemote } from "@/lib/useRemote";
 import { CardsEntry } from "../cards/CardsEntry";
@@ -28,13 +31,11 @@ import { FirstRunSheet } from "./FirstRunSheet";
 
 const FIRST_RUN_KEY = "retrievo.firstRunSeen";
 
+/** 로그인하지 않았으면(me가 null) 예시 데이터로 같은 화면을 그리고, 화면은 그것을 가린 채 로그인을 안내한다 (LoginGate) */
 const fetchToday = async () => {
-  const [home, lessons, concepts, me] = await Promise.all([
-    api.home(),
-    api.lessons(),
-    api.concepts(),
-    api.me(),
-  ]);
+  const me = await currentSession();
+  const source = me ? api : mockApi;
+  const [home, lessons, concepts] = await Promise.all([source.home(), source.lessons(), source.concepts()]);
   return { home, concepts, me, lessons: lessonProgress(lessons, concepts) };
 };
 
@@ -68,7 +69,9 @@ export function TodayScreen() {
   const hour = useClientValue<number | null>(currentHour, null);
   const seen = useClientValue(firstRunSeen, true);
   const [sheetOpen, setSheetOpen] = useState<boolean | null>(null);
-  const showFirstRun = sheetOpen ?? !seen;
+  const data = state.status === "ready" ? state.data : null;
+  // 첫 사용 안내는 로그인한 사람에게만 띄운다. 로그인하지 않은 사람에게는 로그인 안내가 먼저다
+  const showFirstRun = sheetOpen ?? (!seen && !!data?.me);
 
   const closeFirstRun = () => {
     setSheetOpen(false);
@@ -79,15 +82,36 @@ export function TodayScreen() {
     }
   };
 
-  const data = state.status === "ready" ? state.data : null;
   const tasks = data ? todayTasks(data) : null;
+  const me = data?.me;
   const hello =
-    data && tasks && hour !== null
+    data && tasks && me && hour !== null
       ? withName(
           greeting({ hour, allDone: tasks.allDone, firstDay: data.home.learned === 0, streak: data.home.streak }),
-          data.me.nickname,
+          me.nickname,
         )
-      : "";
+      : data && !me
+        ? "꺼낼수록 쌓이는 지식"
+        : "";
+
+  const body = data && tasks && (
+    // 넓은 화면에서는 두 단으로 나눈다: 왼쪽은 오늘과 이번 주, 오른쪽은 길게 본 것. 좁은 화면에서는 감싼 틀이 없는 것과 같다
+    <div className="contents lg:grid lg:grid-cols-2 lg:items-start">
+      <div className="contents lg:block">
+        <Tasks tasks={tasks} onHelp={() => setSheetOpen(true)} />
+        {/* 오늘 할 일이 아니라 틈날 때 하는 연습이라, 할 일 아래에 작은 줄로 둔다. 배운 레슨이 있을 때만 */}
+        {data.home.learned > 0 && <CardsEntry className="mt-2" />}
+        {data.home.learned > 0 && <InterviewEntry className="mt-2" />}
+        <Streak home={data.home} />
+        <Week home={data.home} lessons={tasks.lessonsThisWeek} />
+      </div>
+      <div className="contents lg:block lg:[&>:first-child]:mt-3">
+        <Recall rate={data.home.recall} />
+        <RoadmapCard map={roadmap(data.lessons)} />
+        <Units units={unitProgress(data.lessons)} />
+      </div>
+    </div>
+  );
 
   return (
     <main className="app-frame app-wide">
@@ -109,23 +133,16 @@ export function TodayScreen() {
         </div>
       )}
 
-      {data && tasks && (
-        // 넓은 화면에서는 두 단으로 나눈다: 왼쪽은 오늘과 이번 주, 오른쪽은 길게 본 것. 좁은 화면에서는 감싼 틀이 없는 것과 같다
-        <div className="contents lg:grid lg:grid-cols-2 lg:items-start">
-          <div className="contents lg:block">
-            <Tasks tasks={tasks} onHelp={() => setSheetOpen(true)} />
-            {/* 오늘 할 일이 아니라 틈날 때 하는 연습이라, 할 일 아래에 작은 줄로 둔다. 배운 레슨이 있을 때만 */}
-            {data.home.learned > 0 && <CardsEntry className="mt-2" />}
-            {data.home.learned > 0 && <InterviewEntry className="mt-2" />}
-            <Streak home={data.home} />
-            <Week home={data.home} lessons={tasks.lessonsThisWeek} />
-          </div>
-          <div className="contents lg:block lg:[&>:first-child]:mt-3">
-            <Recall rate={data.home.recall} />
-            <RoadmapCard map={roadmap(data.lessons)} />
-            <Units units={unitProgress(data.lessons)} />
-          </div>
-        </div>
+      {data && !data.me ? (
+        <LoginGate
+          place="guest_today"
+          note="배운 것을 며칠 간격으로 다시 물어서 오래 남게 해 드려요. 오늘 할 일과 기억률이 여기에 쌓여요."
+          browse
+        >
+          {body}
+        </LoginGate>
+      ) : (
+        body
       )}
 
       <div className="mt-auto pt-6" />

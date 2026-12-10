@@ -2,13 +2,19 @@
 
 import { BottomNav } from "@/components/ui/BottomNav";
 import { LoadError } from "@/components/ui/LoadError";
+import { LoginGate } from "@/components/ui/LoginGate";
 import { api, type Home, type Report } from "@/lib/api";
+import { mockApi } from "@/lib/api/mock";
 import { activityGrid, activityLevel, percent } from "@/lib/report";
+import { currentSession } from "@/lib/session";
 import { useRemote } from "@/lib/useRemote";
 
+/** 로그인하지 않았으면 예시 기록으로 같은 화면을 그리고, 화면은 그것을 가린 채 로그인을 안내한다 (LoginGate) */
 const fetchReport = async () => {
-  const [report, home] = await Promise.all([api.report(), api.home()]);
-  return { report, home };
+  const me = await currentSession();
+  const source = me ? api : mockApi;
+  const [report, home] = await Promise.all([source.report(), source.home()]);
+  return { report, home, guest: !me };
 };
 
 /**
@@ -33,6 +39,10 @@ export function ReportScreen() {
           <div className="hero h-52" />
           <div className="card mt-4 h-48" />
         </div>
+      ) : state.data.guest ? (
+        <LoginGate place="guest_report" note="꺼낸 기록이 쌓이면 며칠 뒤에도 얼마나 기억하는지 곡선으로 보여 드려요.">
+          <ReportBody report={state.data.report} home={state.data.home} />
+        </LoginGate>
       ) : (
         <ReportBody report={state.data.report} home={state.data.home} />
       )}

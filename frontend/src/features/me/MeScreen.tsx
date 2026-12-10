@@ -5,16 +5,19 @@ import { useState, type ReactNode } from "react";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { LoadError } from "@/components/ui/LoadError";
+import { LoginLink } from "@/components/ui/LoginGate";
 import { api, apiMode } from "@/lib/api";
 import { planSummary } from "@/lib/plan";
+import { currentSession } from "@/lib/session";
 import { useRemote } from "@/lib/useRemote";
 import { forgetDevice } from "@/lib/push";
 import { ReminderCard } from "../reminder/ReminderCard";
 import { FirstRunSheet } from "../today/FirstRunSheet";
 
+/** 로그인하지 않았으면 null. 그때는 프로필 자리에 로그인 안내를 두고, 안내와 앱 정보는 그대로 보여 준다 */
 const fetchMe = async () => {
-  const [me, plan] = await Promise.all([api.me(), api.plan()]);
-  return { ...me, plan };
+  const me = await currentSession();
+  return me ? { ...me, plan: await api.plan() } : null;
 };
 
 const LESSON_SITE = "https://wanja727.github.io/dev-lessons/";
@@ -66,6 +69,7 @@ export function MeScreen() {
   }
 
   const me = state.status === "ready" ? state.data : null;
+  const guest = state.status === "ready" && !me;
 
   return (
     <main className="app-frame app-wide">
@@ -95,6 +99,14 @@ export function MeScreen() {
                   <p className="text-[13px] text-soft">{formatDate(me.joinedOn)}부터</p>
                 </div>
               </>
+            ) : guest ? (
+              <div className="min-w-0 flex-1">
+                <div className="text-[17px] font-semibold tracking-[-0.3px]">로그인하지 않았어요</div>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted">
+                  로그인하면 배운 것을 며칠 간격으로 다시 물어봐 드려요.
+                </p>
+                <LoginLink place="guest_me" className="mt-4" />
+              </div>
             ) : (
               <div aria-busy="true" aria-label="불러오는 중">
                 <div className="h-7 w-28 rounded bg-white/70" />
@@ -148,7 +160,7 @@ export function MeScreen() {
             </div>
           </section>
 
-          {apiMode === "http" && (
+          {apiMode === "http" && !guest && (
             <section className="mx-4 mt-6" aria-label="계정">
               <button
                 type="button"
@@ -161,6 +173,7 @@ export function MeScreen() {
             </section>
           )}
 
+          {!guest && (
           <section id="delete" className="mx-4 mt-3" aria-label="계정 삭제">
             {deletion === "idle" ? (
               <button
@@ -208,6 +221,7 @@ export function MeScreen() {
               </div>
             )}
           </section>
+          )}
 
         </div>
       </div>

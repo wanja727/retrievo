@@ -6,6 +6,7 @@ import { BottomNav } from "@/components/ui/BottomNav";
 import { ArrowRightIcon, CheckIcon, SearchIcon } from "@/components/ui/icons";
 import { LoadError } from "@/components/ui/LoadError";
 import { RecordChip } from "@/components/ui/Record";
+import { track } from "@/lib/analytics";
 import { api } from "@/lib/api";
 import type { MyPlan } from "@/lib/api/types";
 import {
@@ -18,15 +19,22 @@ import {
 import { lessonUnits, unitToShow, type LessonUnit } from "@/lib/lessonUnits";
 import { reviewsLesson } from "@/lib/plan";
 import { serviceDate } from "@/lib/schedule";
+import { currentSession } from "@/lib/session";
 import { useClientValue, useRemote } from "@/lib/useRemote";
 import { CardsEntry } from "../cards/CardsEntry";
 import { InterviewEntry } from "../interview/InterviewEntry";
 import { FirstRunSheet } from "../today/FirstRunSheet";
 import { UnitIcon } from "./UnitIcon";
 
+/** 레슨 목록은 로그인하지 않아도 받는다. 로그인하지 않았으면 내 기록과 요금제 없이 목록만 보여 준다 (레슨 읽기에는 로그인 벽이 없다) */
 const fetchLessons = async () => {
-  const [lessons, concepts, plan] = await Promise.all([api.lessons(), api.concepts(), api.plan()]);
-  return { progress: lessonProgress(lessons, concepts), plan };
+  const me = await currentSession();
+  const [lessons, concepts, plan] = await Promise.all([
+    api.lessons(),
+    me ? api.concepts() : [],
+    me ? api.plan() : null,
+  ]);
+  return { progress: lessonProgress(lessons, concepts), plan, guest: !me };
 };
 
 /** 고른 과정을 탭이 열려 있는 동안 기억한다. 레슨을 보고 돌아왔을 때 보던 과정이 그대로 있게 하려는 것이다 */
@@ -62,6 +70,7 @@ export function LessonsScreen() {
 
   const all = state.status === "ready" ? state.data.progress : [];
   const plan = state.status === "ready" ? state.data.plan : null;
+  const guest = state.status === "ready" && state.data.guest;
   const graduated = all.filter((p) => p.state === "graduated");
   const fresh = all.filter((p) => p.state === "new");
   const units = lessonUnits(all);
@@ -114,6 +123,7 @@ export function LessonsScreen() {
           ) : (
             <Summary all={all} graduated={graduated.length} fresh={fresh.length} />
           )}
+          {guest && <LoginEntry />}
           {all.some((p) => p.best >= 1) && <CardsEntry className="mt-2" />}
           {all.some((p) => p.best >= 1) && <InterviewEntry className="mt-2" />}
         </div>
@@ -158,6 +168,23 @@ export function LessonsScreen() {
 
       {helpOpen && <FirstRunSheet title="숫자의 뜻" onClose={() => setHelpOpen(false)} />}
     </main>
+  );
+}
+
+/** 로그인하지 않은 사람에게 보이는 줄. 레슨은 그냥 읽을 수 있고, 로그인하면 무엇이 달라지는지만 말한다 */
+function LoginEntry() {
+  return (
+    <Link
+      href="/login"
+      onClick={() => track("nudge_clicked", { place: "guest_lessons" })}
+      className="card fade-up mx-4 mt-2 flex min-h-[62px] items-center gap-3 px-4 py-3"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold tracking-[-0.2px]">로그인하고 기록 남기기</span>
+        <span className="mt-0.5 block text-[13px] text-muted">배운 레슨을 며칠 간격으로 다시 물어봐 드려요</span>
+      </span>
+      <ArrowRightIcon size={16} className="shrink-0 text-faint" />
+    </Link>
   );
 }
 
