@@ -245,27 +245,37 @@ export function LessonScreen({
   );
 }
 
-/** 본문 위의 한 줄. 서비스 이름과, 로그인하지 않았으면 로그인 링크 */
+/**
+ * 본문 위의 한 줄. 서비스 이름과, 로그인하지 않았으면 서비스 소개 한 줄과 로그인 링크.
+ * 검색이나 공유 링크로 레슨에 바로 들어온 사람은 여기가 무엇을 하는 곳인지 모른다. 본문을 밀어내지 않게 머리줄에 작게 둔다.
+ * 좁은 화면에서는 이름 아래 줄에, 넓은 화면에서는 이름 옆에 놓인다
+ */
 function LessonHeader({ member }: { member: boolean }) {
   return (
-    <div className="mx-auto flex h-12 max-w-[1100px] items-center justify-between px-4">
-      <Link href="/" className="flex items-center gap-2 text-[15px] font-semibold text-ink no-underline">
-        <span
-          className="flex size-6 items-center justify-center rounded-md bg-accent text-[13px] font-bold text-white"
-          aria-hidden="true"
-        >
-          R
-        </span>
-        Retrievo
-      </Link>
+    <div className="mx-auto flex min-h-12 max-w-[1100px] items-center justify-between gap-3 px-4 py-2">
+      <div className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+        <Link href="/" className="flex items-center gap-2 text-[15px] font-semibold text-ink no-underline">
+          <span
+            className="flex size-6 items-center justify-center rounded-md bg-accent text-[13px] font-bold text-white"
+            aria-hidden="true"
+          >
+            R
+          </span>
+          Retrievo
+        </Link>
+        {!member && <p className="text-[12.5px] leading-snug text-balance text-muted">{SERVICE_TAGLINE}</p>}
+      </div>
       {!member && (
-        <Link href="/login" className="text-[14px] font-medium text-accent-ink">
+        <Link href="/login" className="shrink-0 text-[14px] font-medium text-accent-ink">
           로그인
         </Link>
       )}
     </div>
   );
 }
+
+/** 처음 온 사람에게 서비스가 해 주는 일을 말하는 한 줄 */
+const SERVICE_TAGLINE = "읽은 내용을 문제로 다시 물어보는 개발 면접 학습";
 
 /**
  * 로그인하지 않은 사람이 두 번째 레슨부터 보는 띠. 화면 아래에 떠 있고 본문을 가리지 않는다.
