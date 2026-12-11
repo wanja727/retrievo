@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FreshOnEntry } from "@/components/ui/FreshOnEntry";
 import { CardSession } from "@/features/cards/CardSession";
 
 export const metadata: Metadata = {
@@ -6,5 +7,9 @@ export const metadata: Metadata = {
 };
 
 export default function CardsPage() {
-  return <CardSession />;
+  return (
+    <FreshOnEntry>
+      <CardSession />
+    </FreshOnEntry>
+  );
 }
