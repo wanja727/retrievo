@@ -10,10 +10,10 @@ import {
   hintFor,
   isRightSoFar,
   otherAnswers,
-  otherScript,
   scriptOf,
   shownAnswer,
   slotsLeft,
+  type Blank,
   type BlankPoint,
   type BlankScript,
   type HintLevel,
@@ -31,7 +31,7 @@ import { Inline } from "./parts";
  *   모르면 힌트를 끝까지 봐서 정답을 보고, 그것을 직접 적어야 넘어간다 (2026-12-11)
  * - 힌트 버튼은 화면 아래에 하나다 (bar). 커서가 있는 칸의 힌트를 한 단계씩 더 본다: 초성, 첫 글자, 정답.
  *   커서가 없으면 아직 맞히지 못한 첫 칸이다. 힌트는 칸 안에 흐리게 깔리고, 적는 동안에도 아직 적지 않은 부분은 계속 보인다.
- *   받아 주는 다른 답(같은 뜻의 말, 한글과 영문 표기)은 그 칸이 있는 줄 밑에 글로 알린다: 정답을 보기 전에는 "영어로 적어도 돼요"까지만, 정답과 함께는 모두
+ *   받아 주는 다른 답(같은 뜻의 말, 한글과 영문 표기)의 힌트도 같은 단계로 그 칸이 있는 줄 밑에 글로 보이고, 한 번 나오면 남는다
  * - 폰에서 자판이 뜨면 버튼 영역이 자판 바로 위로 올라온다 (useKeyboardInset). 누를 때 칸의 커서를 뺏지 않아 자판이 내려가지 않는다
  * - 칸의 앞머리에 답을 적는 글자("한", "EN", "12")가 있다. 맞으면 그 자리가 체크로 바뀐다
  *
@@ -253,25 +253,15 @@ export function useBlankForm(
   };
 
   /**
-   * 받아 주는 다른 답. 칸 안에는 담지 못해서 그 칸이 있는 줄 밑에 글로 보인다.
-   * 정답을 보기 전에는 답이 드러나지 않게 "영어로 적어도 돼요"까지만, 정답 단계에서는 모두 보인다.
-   * 초성과 첫 글자 단계에서 다른 답의 힌트까지 깔지는 않는다: 꺼낼 것은 문장에 있던 낱말 하나다
+   * 받아 주는 다른 답의 힌트. 칸 안에는 담지 못해서 그 칸이 있는 줄 밑에 글로 보인다.
+   * 칸에서 본 단계를 그대로 따른다: 초성 단계면 다른 답도 초성, 정답 단계면 모두 그대로다. 다른 답이 없는 칸은 빈 글이다
    */
-  const others = targetBlank ? otherAnswers(targetBlank) : [];
-  const otherWay = targetBlank ? otherScript(targetBlank) : null;
-  const note =
-    targetLevel === ANSWER_LEVEL && others.length > 0 ? (
-      <>
-        <span className="font-semibold text-ink-2">{others.join(", ")}</span>
-        도 정답이에요
-      </>
-    ) : targetLevel > 0 && targetLevel < ANSWER_LEVEL && otherWay ? (
-      otherWay === "en" ? (
-        "영어로 적어도 돼요"
-      ) : (
-        "한글로 적어도 돼요"
-      )
-    ) : null;
+  const othersHint = (blank: Blank, level: HintLevel) =>
+    level === 0
+      ? ""
+      : otherAnswers(blank)
+          .map((answer) => hintFor({ answers: [answer] }, level))
+          .join(", ");
 
   /** 마지막 줄의 마지막 빈칸에서는 자판의 이동 키가 "완료"다 */
   const lastPoint = points.length - 1;
@@ -367,12 +357,21 @@ export function useBlankForm(
                   );
                 })}
               </p>
-              {/* 낭독기에는 아래 버튼 영역의 글(blank-hint)이 읽어 준다 */}
-              {note && target?.[0] === p && (
-                <p aria-hidden="true" className="fade-up -mt-0.5 pb-1 pl-1 text-[13px] leading-relaxed text-muted">
-                  {note}
-                </p>
-              )}
+              {/*
+                힌트를 본 칸마다 한 줄씩. 커서가 다른 칸으로 가거나 칸을 맞힌 뒤에도 남는다: 사라지면 아래 줄들이 다시 당겨져 화면이 흔들린다.
+                낭독기에는 아래 버튼 영역의 글(blank-hint)이 읽어 준다
+              */}
+              {blanks.map((blank, k) => {
+                const hint = othersHint(blank, hints[p][k]);
+                return (
+                  hint && (
+                    <p key={k} aria-hidden="true" className="fade-up -mt-0.5 pb-1 pl-1 text-[13px] leading-relaxed text-muted">
+                      {hints[p][k] === ANSWER_LEVEL ? "다른 답" : "다른 답의 힌트"}{" "}
+                      <span className="font-semibold text-ink-2">{hint}</span>
+                    </p>
+                  )
+                );
+              })}
             </li>
           );
         })}
@@ -397,7 +396,8 @@ export function useBlankForm(
         <p id="blank-hint" aria-live="polite" className="sr-only">
           {targetBlank && targetLevel > 0 && (
             <>
-              힌트: {hintFor(targetBlank, targetLevel)}. {note}
+              힌트: {hintFor(targetBlank, targetLevel)}.
+              {othersHint(targetBlank, targetLevel) && ` 다른 답: ${othersHint(targetBlank, targetLevel)}`}
             </>
           )}
         </p>

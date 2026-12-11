@@ -220,18 +220,6 @@ export function otherAnswers(blank: Blank): string[] {
   return others;
 }
 
-/**
- * 칸의 표시("한", "EN")와 다른 글자로 적어도 받아 주는지. 답을 흘리지 않고 알릴 수 있어서 첫 힌트부터 보인다.
- * 한글 칸인데 영문 표기도 받으면 "en", 영문 칸인데 한글 표기도 받으면 "ko", 아니면 null
- */
-export function otherScript(blank: Blank): "ko" | "en" | null {
-  const script = scriptOf(blank);
-  const others = otherAnswers(blank);
-  if (script === "ko" && others.some((a) => ![...a].some(isHangul) && /[a-z]/i.test(a))) return "en";
-  if (script === "en" && others.some((a) => [...a].some(isHangul))) return "ko";
-  return null;
-}
-
 /** 글자 하나가 차지하는 너비(em). 한글은 한 칸, 영문과 숫자는 반 칸 남짓 */
 function charWidth(c: string): number {
   return isHangul(c) ? 1 : c === " " ? 0.3 : 0.62;
