@@ -192,7 +192,8 @@ export function BlankReview({
             </section>
           )}
         </div>
-        <BottomActions enter={enterReady && result !== null}>
+        {/* 레슨을 다시 읽는 동안에는 Enter로 넘어가지 않는다 */}
+        <BottomActions enter={enterReady && result !== null && !peeking}>
           {error && (
             <p className="pb-2 text-center text-[13px] text-wrong-ink" role="alert">
               {error}
@@ -207,11 +208,13 @@ export function BlankReview({
           ) : (
             <>
               <PrimaryButton onClick={() => setPeeking(true)}>이 부분 다시 읽기</PrimaryButton>
-              <TextButton onClick={onNext}>{nextLabel}</TextButton>
+              <TextButton onClick={onNext} enter>
+                {nextLabel}
+              </TextButton>
             </>
           )}
           {result && nextHint && <p className="pt-1 text-center text-[13px] text-soft">{nextHint}</p>}
-          {result?.passed && <KeyHint>Enter로 넘어가요.</KeyHint>}
+          {result && <KeyHint>Enter로 넘어가요.</KeyHint>}
         </BottomActions>
         {peek}
       </main>
@@ -227,7 +230,7 @@ export function BlankReview({
         <div className="mt-5 border-t border-line pt-1">{form}</div>
       </div>
       {/* 주 버튼이 없다: 맞히면 저절로 넘어간다. 아래에는 힌트 버튼 하나만 있다 */}
-      {bar(<KeyHint>Tab이나 Enter로 칸을 옮기고, ↓로 힌트를 봐요.</KeyHint>)}
+      {bar(<KeyHint>Tab이나 Enter로 칸을 옮기고, ↑, ↓나 ; 키로 힌트를 봐요.</KeyHint>)}
     </main>
   );
 }

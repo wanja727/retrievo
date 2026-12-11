@@ -35,7 +35,7 @@ import { Inline } from "./parts";
  * - 폰에서 자판이 뜨면 버튼 영역이 자판 바로 위로 올라온다 (useKeyboardInset). 누를 때 칸의 커서를 뺏지 않아 자판이 내려가지 않는다
  * - 칸의 앞머리에 답을 적는 글자("한", "EN", "12")가 있다. 맞으면 그 자리가 체크로 바뀐다
  *
- * 키보드: 첫 칸에 커서가 있다. 칸에서 아래 화살표를 누르면 그 칸의 힌트를 본다. Tab으로 칸을 옮긴다.
+ * 키보드: 첫 칸에 커서가 있다. 칸에서 위나 아래 화살표, 또는 세미콜론(;)을 누르면 그 칸의 힌트를 본다. Tab으로 칸을 옮긴다.
  * Enter는 아직 맞히지 못한 다음 칸으로 간다. 폰에서는 자판의 이동 키가 같은 일을 해서 자판을 내리지 않고 끝까지 적을 수 있다
  */
 
@@ -49,6 +49,9 @@ const SCRIPT: Record<BlankScript, { mark: string; name: string }> = {
   en: { mark: "EN", name: "영문" },
   num: { mark: "12", name: "숫자" },
 };
+
+/** 글자 키 가운데 힌트를 보는 키. 칸에 적히지 않는다 */
+const HINT_KEY = ";";
 
 const HINT_LABEL = ["힌트 보기", "힌트 더 보기", "정답 보기", "정답을 보고 적어 보세요"] as const;
 
@@ -176,10 +179,21 @@ export function useBlankForm(
     }, 0);
   };
 
+  /**
+   * 세미콜론(;)을 이 칸의 힌트 키로 써도 되는가. 받아 주는 답에 세미콜론이 있는 칸에서는 글자로 둔다.
+   * 세미콜론은 손을 옮기지 않고 누르는 자리(오른손 새끼손가락)이고 한글 자판에서도 같은 글자다
+   */
+  const hintKeyFree = (p: number, b: number) => !blanksOf(points[p])[b].answers.some((a) => a.includes(HINT_KEY));
+
   const type = (p: number, b: number, e: ChangeEvent<HTMLInputElement>) => {
     // 잠근 칸에 뒤늦게 들어오는 입력(조합하던 글자)은 버린다
     if (locked.current.has(`${p}-${b}`)) return;
     const input = e.target;
+    // 힌트 키는 키가 아니라 적힌 글자로 받는다: 한글을 조합하는 중에는 입력기가 키를 가져가서 막을 수 없고, 조합을 끝낸 뒤 글자로 들어온다
+    if (input.value.includes(HINT_KEY) && hintKeyFree(p, b)) {
+      setInput(p, b, input.value.replaceAll(HINT_KEY, ""));
+      return moreHint(p, b);
+    }
     setInput(p, b, input.value);
     // 조합하는 동안에는 판정을 미룬다. 조합이 끝나거나(다음 글자, Enter, 칸을 떠남) 잠깐 멈추면 판정한다
     window.clearTimeout(settle.current);
@@ -234,15 +248,19 @@ export function useBlankForm(
   }, [inset, active, targetLevel]);
 
   /**
-   * 칸에서 누르는 키. 아래 화살표는 그 칸의 힌트를 한 단계 더 본다: 한 줄짜리 칸에서는 쓰임이 없고 글자를 적는 데도 쓰지 않는 키다.
+   * 칸에서 누르는 키. 위와 아래 화살표는 그 칸의 힌트를 한 단계 더 본다 (세미콜론은 type이 받는다): 한 줄짜리 칸에서는 쓰임이 없고 글자를 적는 데도 쓰지 않는 키다.
    * 한글을 조합하는 중에도 받는다 (code는 입력기와 상관없이 같다). 꾹 눌러 되풀이되는 것과, 입력기가 같은 키를 두 번 알리는 것은 한 번으로 친다.
    * Enter는 아직 맞히지 못한 다음 칸으로 간다. 모두 맞았으면 기다리지 않고 채점한다.
    * 한글을 조합하는 중의 Enter는 글자를 정하는 것이라 넘기지 않는다
    */
   const onKey = (p: number, b: number) => (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.code === "ArrowDown" && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    // 세미콜론을 꾹 눌러 되풀이되는 것은 버린다. 처음 누른 것은 적힌 글자로 받는다 (type)
+    if (e.code === "Semicolon" && e.repeat && hintKeyFree(p, b)) return e.preventDefault();
+    if ((e.code === "ArrowDown" || e.code === "ArrowUp") && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       e.preventDefault();
-      if (e.repeat || e.timeStamp - lastHintKey.current < 80) return;
+      // 입력기가 같은 키를 두 번 알리는 것만 거른다. 시각이 뒤로 간 것(음수)은 다른 누름이다
+      const since = e.timeStamp - lastHintKey.current;
+      if (e.repeat || (since >= 0 && since < 80)) return;
       lastHintKey.current = e.timeStamp;
       return moreHint(p, b);
     }
@@ -342,7 +360,7 @@ export function useBlankForm(
                           tabIndex={ok ? -1 : undefined}
                           data-blank={`${p}-${at}`}
                           onKeyDown={onKey(p, at)}
-                          aria-keyshortcuts="ArrowDown"
+                          aria-keyshortcuts="ArrowDown ArrowUp ;"
                           data-solved={ok}
                           aria-label={`포인트 ${p + 1}의 빈칸${blanks.length > 1 ? ` ${at + 1}` : ""}, ${script.name} ${letters}글자${ok ? ", 맞았어요" : ""}`}
                           aria-describedby={aimed && level > 0 ? "blank-hint" : undefined}

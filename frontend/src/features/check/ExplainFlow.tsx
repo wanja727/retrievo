@@ -188,17 +188,20 @@ export function ExplainFlow({
           overrideError={overrideError}
           onOverride={overridePoint}
         />
-        <BottomActions>
+        {/* 레슨을 다시 읽는 동안에는 Enter로 넘어가지 않는다 */}
+        <BottomActions enter={!peeking}>
           {result.passed ? (
             <PrimaryButton onClick={onNext}>{nextLabel}</PrimaryButton>
           ) : (
             <>
               <PrimaryButton onClick={() => setPeeking(true)}>이 부분 다시 읽기</PrimaryButton>
-              <TextButton onClick={onNext}>{nextLabel}</TextButton>
+              <TextButton onClick={onNext} enter>
+                {nextLabel}
+              </TextButton>
             </>
           )}
           {nextHint && <p className="pt-1 text-center text-[13px] text-soft">{nextHint}</p>}
-          {result.passed && <KeyHint>Enter로 넘어가요.</KeyHint>}
+          <KeyHint>Enter로 넘어가요.</KeyHint>
         </BottomActions>
         {peek}
       </main>
