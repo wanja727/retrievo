@@ -31,7 +31,7 @@ import { Inline } from "./parts";
  *   모르면 힌트를 끝까지 봐서 정답을 보고, 그것을 직접 적어야 넘어간다 (2026-12-11)
  * - 힌트 버튼은 화면 아래에 하나다 (bar). 커서가 있는 칸의 힌트를 한 단계씩 더 본다: 초성, 첫 글자, 정답.
  *   커서가 없으면 아직 맞히지 못한 첫 칸이다. 힌트는 칸 안에 흐리게 깔리고, 적는 동안에도 아직 적지 않은 부분은 계속 보인다.
- *   받아 주는 다른 답(같은 뜻의 말, 한글과 영문 표기)은 버튼 위에 글로 알린다: 정답을 보기 전에는 "영어로 적어도 돼요"까지만, 정답과 함께는 모두
+ *   받아 주는 다른 답(같은 뜻의 말, 한글과 영문 표기)은 그 칸이 있는 줄 밑에 글로 알린다: 정답을 보기 전에는 "영어로 적어도 돼요"까지만, 정답과 함께는 모두
  * - 폰에서 자판이 뜨면 버튼 영역이 자판 바로 위로 올라온다 (useKeyboardInset). 누를 때 칸의 커서를 뺏지 않아 자판이 내려가지 않는다
  * - 칸의 앞머리에 답을 적는 글자("한", "EN", "12")가 있다. 맞으면 그 자리가 체크로 바뀐다
  *
@@ -252,6 +252,27 @@ export function useBlankForm(
     focusNext(e.currentTarget);
   };
 
+  /**
+   * 받아 주는 다른 답. 칸 안에는 담지 못해서 그 칸이 있는 줄 밑에 글로 보인다.
+   * 정답을 보기 전에는 답이 드러나지 않게 "영어로 적어도 돼요"까지만, 정답 단계에서는 모두 보인다.
+   * 초성과 첫 글자 단계에서 다른 답의 힌트까지 깔지는 않는다: 꺼낼 것은 문장에 있던 낱말 하나다
+   */
+  const others = targetBlank ? otherAnswers(targetBlank) : [];
+  const otherWay = targetBlank ? otherScript(targetBlank) : null;
+  const note =
+    targetLevel === ANSWER_LEVEL && others.length > 0 ? (
+      <>
+        <span className="font-semibold text-ink-2">{others.join(", ")}</span>
+        도 정답이에요
+      </>
+    ) : targetLevel > 0 && targetLevel < ANSWER_LEVEL && otherWay ? (
+      otherWay === "en" ? (
+        "영어로 적어도 돼요"
+      ) : (
+        "한글로 적어도 돼요"
+      )
+    ) : null;
+
   /** 마지막 줄의 마지막 빈칸에서는 자판의 이동 키가 "완료"다 */
   const lastPoint = points.length - 1;
   const form = (
@@ -346,6 +367,12 @@ export function useBlankForm(
                   );
                 })}
               </p>
+              {/* 낭독기에는 아래 버튼 영역의 글(blank-hint)이 읽어 준다 */}
+              {note && target?.[0] === p && (
+                <p aria-hidden="true" className="fade-up -mt-0.5 pb-1 pl-1 text-[13px] leading-relaxed text-muted">
+                  {note}
+                </p>
+              )}
             </li>
           );
         })}
@@ -356,22 +383,7 @@ export function useBlankForm(
     </>
   );
 
-  const others = targetBlank ? otherAnswers(targetBlank) : [];
-  const script = targetBlank ? otherScript(targetBlank) : null;
   const keyboardUp = inset > 0;
-  const note =
-    targetLevel === ANSWER_LEVEL && others.length > 0 ? (
-      <>
-        <span className="font-semibold text-ink-2">{others.join(", ")}</span>
-        도 정답이에요
-      </>
-    ) : targetLevel > 0 && targetLevel < ANSWER_LEVEL && script ? (
-      script === "en" ? (
-        "영어로 적어도 돼요"
-      ) : (
-        "한글로 적어도 돼요"
-      )
-    ) : null;
   const bar = (below?: ReactNode) => (
     <>
       {/* 버튼 영역이 자판 위로 올라온 만큼, 그 아래에 가려지는 글을 올려 볼 자리 */}
@@ -381,11 +393,14 @@ export function useBlankForm(
         className={`bottom-bar sticky bottom-0 z-10 mt-auto flex flex-col gap-1 px-6 ${keyboardUp ? "pt-2 pb-2" : "pt-4 pb-6"}`}
         style={keyboardUp ? { transform: `translateY(-${inset}px)` } : undefined}
       >
-        {/* 힌트는 칸 안에 흐리게 보인다. 여기에는 칸에 담지 못하는 것(받아 주는 다른 답)을 적고, 낭독기에는 힌트를 글로 읽어 준다 */}
-        <div id="blank-hint" aria-live="polite">
-          {targetBlank && targetLevel > 0 && <span className="sr-only">힌트: {hintFor(targetBlank, targetLevel)}. </span>}
-          {note && <p className="pb-1.5 text-center text-[13px] leading-relaxed text-muted">{note}</p>}
-        </div>
+        {/* 힌트는 칸 안에 흐리게, 받아 주는 다른 답은 줄 밑에 보인다. 낭독기에는 여기서 글로 읽어 준다 */}
+        <p id="blank-hint" aria-live="polite" className="sr-only">
+          {targetBlank && targetLevel > 0 && (
+            <>
+              힌트: {hintFor(targetBlank, targetLevel)}. {note}
+            </>
+          )}
+        </p>
         <button
           type="button"
           // 누를 때 칸의 커서를 뺏지 않는다: 커서를 잃으면 폰의 자판이 내려간다
