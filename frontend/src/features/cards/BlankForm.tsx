@@ -19,7 +19,7 @@ import {
 import { Inline } from "./parts";
 
 /**
- * 빈칸을 채우는 칸들과 그 결과 (docs/roadmap.md "빈칸 채우기 카드"). 카드 복습(BlankCard)과 매일 복습(check/BlankReview)이 함께 쓴다.
+ * 빈칸을 채우는 칸들과 그 결과 (docs/roadmap.md "빈칸 채우기 카드"). 매일 복습(check/BlankReview)이 쓴다. 카드 복습은 2026-12-11부터 뒤집는 카드만 낸다.
  * 판정은 lib/blanks.ts가 한다. 여기는 적는 동안의 화면만 맡는다.
  *
  * - 맞게 적은 칸은 그 자리에서 민트색과 체크로 바뀐다. 한글을 조합하는 중에는 판정하지 않고, 적는 도중에는 틀렸다고 하지 않는다.

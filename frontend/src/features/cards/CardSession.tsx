@@ -7,7 +7,7 @@ import { KeyHint } from "@/components/ui/KeyHint";
 import { LoadError } from "@/components/ui/LoadError";
 import { SessionSkeleton } from "@/components/ui/SessionSkeleton";
 import { api, type QuestionCard } from "@/lib/api";
-import { blankPoints, recallLines } from "@/lib/blanks";
+import { recallLines } from "@/lib/blanks";
 import {
   back,
   buildDeck,
@@ -27,7 +27,6 @@ import {
 import { digitOf, keyTarget, plainKey, useKeydown, useShortcuts } from "@/lib/shortcuts";
 import { useRemote } from "@/lib/useRemote";
 import { LessonPeek } from "../check/LessonPeek";
-import { BlankCard } from "./BlankCard";
 import { Inline, TopBar } from "./parts";
 
 const fetchCards = () => api.cards();
@@ -38,8 +37,8 @@ const fetchCards = () => api.cards();
  *
  * - 앞면에는 질문만 있다. 답을 떠올린 뒤 눌러야 뒷면(포인트와 모범 답)이 보인다. 답을 먼저 보여 주면 읽기일 뿐 꺼내기가 아니다
  * - 뒷면을 본 뒤 "기억났어요"나 "가물가물해요"로 스스로 표시한다
- * - 빈칸 문장이 실려 온 질문(card.blanks, 문제 파일의 coreQuestions[].blanks)은 빈칸 채우기 카드로 낸다 (BlankCard). 낱말을 적어 확인하고 표시는 결과로 매긴다.
- *   빈칸 문장은 채점용 포인트와 따로 쓴 짧은 줄이고, 뒤집는 카드의 뒷면도 그 줄을 보인다
+ * - 모든 카드를 뒤집는 카드로 낸다 (2026-12-11). 빈칸 채우기는 매일 복습이 맡고, 카드는 단서 없이 앞면의 질문만 보고 답을 떠올리는 연습을 맡는다.
+ *   뒷면에는 빈칸 문장(card.blanks)의 줄을 빈칸 없이 보인다. 빈칸 문장이 없는 질문은 채점용 포인트를 보인다
  * - 표시는 이 화면 안에서만 쓴다. 서버에 보내지 않고 복습 일정도 바꾸지 않는다: 스스로 매긴 표시는 채점보다 후하다
  * - 다 넘기면 몇 장을 봤고 몇 장이 가물가물했는지 보여 주고, 가물가물한 카드만 다시 볼 수 있다
  */
@@ -85,41 +84,17 @@ export function CardSession() {
     );
   }
   const card = deck[run.index];
-  const blanks = blankPoints(card);
-  const flipCard = (
+  return (
     <Flip
       key={`${again}-${run.index}`}
       card={card}
-      // 빈칸 문장을 적어 둔 질문은 뒷면에도 그 줄을 보인다: 빈칸 카드와 뒤집는 카드의 답이 한 벌이다
+      // 빈칸 문장을 적어 둔 질문은 뒷면에 그 줄을 보인다: 매일 복습의 빈칸과 답이 한 벌이다
       points={recallLines(card) ?? card.points}
       index={run.index}
       total={deck.length}
       flipped={run.flipped}
       again={again}
       onFlip={() => setRun(flip)}
-      onMark={(value) => {
-        setRun((r) => mark(r, value));
-        window.scrollTo(0, 0);
-      }}
-      onBack={() => setRun(back)}
-    />
-  );
-  if (!blanks) return flipCard;
-  return (
-    <BlankCard
-      key={`${again}-${run.index}`}
-      card={card}
-      points={blanks}
-      index={run.index}
-      total={deck.length}
-      flipped={run.flipped}
-      again={again}
-      // 앞 카드로 돌아왔을 때는 적은 답이 남아 있지 않다. 뒷면을 보이고 스스로 표시하게 한다
-      revisit={flipCard}
-      onGraded={() => {
-        setRun(flip);
-        window.scrollTo(0, 0);
-      }}
       onMark={(value) => {
         setRun((r) => mark(r, value));
         window.scrollTo(0, 0);
@@ -163,7 +138,6 @@ function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: Ques
   const size = wanted !== null && sizes.includes(wanted) ? wanted : null;
   const count = size ?? pool.length;
   const weak = pool.filter((c) => c.weak).length;
-  const blanked = pool.filter((c) => blankPoints(c)).length;
 
   return (
     <main className="app-frame">
@@ -219,12 +193,7 @@ function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: Ques
           </section>
         )}
 
-        {blanked > 0 && (
-          <p className="mt-7 rounded-2xl bg-accent-soft px-4 py-3 text-[13px] leading-relaxed text-ink-2">
-            {blanked === pool.length ? "이 카드들은" : `이 가운데 ${blanked}장은`} 빈칸을 채우는 카드예요. 빈칸에 들어갈 말을 적어서 확인해요.
-          </p>
-        )}
-        <p className={`${blanked > 0 ? "mt-3" : "mt-7"} text-[13px] leading-relaxed text-soft`}>
+        <p className="mt-7 text-[13px] leading-relaxed text-soft">
           {weak > 0 && `복습에서 놓친 적이 있는 질문 ${weak}개를 먼저 넣어요. `}
           카드 복습은 연습이에요. 다음 복습 날은 바뀌지 않아요.
         </p>

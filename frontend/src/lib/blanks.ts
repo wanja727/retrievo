@@ -53,7 +53,7 @@ export function blanksOf(point: BlankPoint): Blank[] {
 }
 
 /**
- * 이 카드를 빈칸 카드로 낼 수 있으면 줄마다의 빈칸을, 아니면 null(뒤집는 카드로 낸다).
+ * 이 질문을 빈칸으로 확인할 수 있으면 줄마다의 빈칸을, 아니면 null(말이나 글로 답한다).
  * 모든 줄에 빈칸이 있어야 한다: 빈칸 없는 줄을 그대로 보여 주면 답의 일부를 먼저 보여 주게 된다
  */
 export function blankPoints(card: Pick<QuestionCard, "blanks">): BlankPoint[] | null {

@@ -8,7 +8,7 @@ import type { QuestionCard } from "./types";
 type Row = [unit: string, lessonKey: string, lessonTitle: string, anchor: string, text: string, points: string[], modelAnswer: string, weak?: boolean];
 
 const rows: Row[] = [
-  // JPA 과정의 카드는 빈칸 문장(mockBlanks)이 있어 빈칸 채우기 카드로 나온다
+  // JPA 과정의 카드는 빈칸 문장(mockBlanks)이 있어 뒷면에 그 줄을 보인다
   [
     "JPA",
     "jpa-persistence-context",
@@ -56,7 +56,7 @@ const rows: Row[] = [
     ["빠지는 것은 `@Version`이 오르는 것, 엔티티 콜백(`@PreUpdate`)이 불리는 것, 벌크 DELETE에서 cascade를 따르는 것이에요 (둘 이상 말하면 돼요)"],
     "엔티티를 거치지 않으니 엔티티에 걸어 둔 동작이 빠집니다. `@Version`이 오르지 않고, `@PreUpdate` 같은 콜백이 불리지 않고, 벌크 DELETE는 cascade를 따르지 않습니다.",
   ],
-  // 빈칸을 적어 두지 않은 JPA 질문. 뒤집는 카드로 나온다
+  // 빈칸을 적어 두지 않은 JPA 질문. 뒷면에 포인트를 보인다
   [
     "JPA",
     "cascade-orphan",
@@ -168,7 +168,7 @@ const rows: Row[] = [
   ],
 ];
 
-/** 빈칸 문장. dev-lessons의 실제 blanks와 같은 글이다. 없는 카드는 뒤집는 카드로 나온다 */
+/** 빈칸 문장. dev-lessons의 실제 blanks와 같은 글이다. 카드 뒷면에 빈칸 없이 보인다. 없는 카드는 포인트를 보인다 */
 const mockBlanks: Record<string, string[]> = {
   "cascade-orphan/q2": ["cascade `REMOVE`가 없으면 {외래 키|외래키|FK|포린 키|foreign key} 제약이 삭제를 막아요", "cascade `REMOVE`가 있으면 자식을 {먼저|우선|앞서} 지워요 (그 뒤에 부모를 지워요)"],
   "jpa-bulk-update/q4": ["낙관적 락에 쓰는 {`@Version`|버전}이 오르지 않아요", "엔티티 {콜백|callback|콜백 메서드}이 불리지 않아요 (`@PreUpdate` 같은 것)", "벌크 DELETE는 {cascade|캐스케이드|캐스캐이드}를 따르지 않아요"],
