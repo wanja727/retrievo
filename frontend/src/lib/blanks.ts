@@ -158,16 +158,19 @@ function choseong(ch: string): string {
   return CHOSEONG[Math.floor((ch.charCodeAt(0) - 0xac00) / 588)];
 }
 
-/** 힌트 단계. 0은 없음, 1은 초성, 2는 첫 글자까지 */
-export type HintLevel = 0 | 1 | 2;
+/** 힌트 단계. 0은 없음, 1은 초성, 2는 첫 글자까지, 3은 정답 */
+export type HintLevel = 0 | 1 | 2 | 3;
+export const ANSWER_LEVEL = 3;
 
 /**
  * 빈칸의 힌트. 한글 낱말은 1단계에서 초성("ㅅㄴㅅ"), 2단계에서 첫 글자와 나머지 초성("스ㄴㅅ")을 보인다.
  * 영문 낱말(flush, DTO)은 초성이 없어서 1단계에 첫 글자, 2단계에 둘째 글자까지 보이고 나머지는 점이다.
- * 한글에 섞인 숫자와 영문("1차 캐시")은 그대로 보인다. 띄어쓰기는 늘 그대로다
+ * 한글에 섞인 숫자와 영문("1차 캐시")은 그대로 보인다. 띄어쓰기는 늘 그대로다.
+ * 3단계는 정답 그대로다: 몰라도 보고 직접 적어야 넘어간다
  */
 export function hintFor(blank: Blank, level: HintLevel): string {
   if (level === 0) return "";
+  if (level === ANSWER_LEVEL) return shownAnswer(blank);
   const chars = [...shownAnswer(blank)];
   if (chars.some(isHangul)) {
     const first = chars.findIndex((c) => c !== " ");
@@ -202,6 +205,31 @@ export function scriptOf(blank: Blank): BlankScript {
   const answer = shownAnswer(blank);
   if ([...answer].some(isHangul)) return "ko";
   return /^[\d\s.,]+$/.test(answer) ? "num" : "en";
+}
+
+/** 문장에 있던 말 말고도 받아 주는 답 (같은 뜻의 말, 다른 표기). 정답을 보여 줄 때 함께 알린다 */
+export function otherAnswers(blank: Blank): string[] {
+  const seen = new Set([normalize(blank.answers[0])]);
+  const others: string[] = [];
+  for (const answer of blank.answers.slice(1)) {
+    const key = normalize(answer);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    others.push(answer.replace(/`/g, ""));
+  }
+  return others;
+}
+
+/**
+ * 칸의 표시("한", "EN")와 다른 글자로 적어도 받아 주는지. 답을 흘리지 않고 알릴 수 있어서 첫 힌트부터 보인다.
+ * 한글 칸인데 영문 표기도 받으면 "en", 영문 칸인데 한글 표기도 받으면 "ko", 아니면 null
+ */
+export function otherScript(blank: Blank): "ko" | "en" | null {
+  const script = scriptOf(blank);
+  const others = otherAnswers(blank);
+  if (script === "ko" && others.some((a) => ![...a].some(isHangul) && /[a-z]/i.test(a))) return "en";
+  if (script === "en" && others.some((a) => [...a].some(isHangul))) return "ko";
+  return null;
 }
 
 /** 글자 하나가 차지하는 너비(em). 한글은 한 칸, 영문과 숫자는 반 칸 남짓 */

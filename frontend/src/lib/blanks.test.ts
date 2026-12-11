@@ -13,6 +13,8 @@ import {
   slotsLeft,
   markOf,
   normalize,
+  otherAnswers,
+  otherScript,
   parseBlankPoint,
   plainOf,
   recallLines,
@@ -271,6 +273,27 @@ describe("힌트", () => {
   it("코드 표시는 힌트와 정답에 보이지 않는다", () => {
     expect(shownAnswer(blank("`mappedBy`"))).toBe("mappedBy");
     expect(hintFor(blank("`mappedBy`"), 1)).toBe("m·······");
+  });
+
+  it("마지막 단계는 정답 그대로다", () => {
+    expect(hintFor(blank("스냅샷", "snapshot"), 3)).toBe("스냅샷");
+    expect(hintFor(blank("`fetch join`"), 3)).toBe("fetch join");
+    expect(slotsLeft(blank("스냅샷"), 3, "스").map((s) => s.show)).toEqual(["냅", "샷"]);
+  });
+});
+
+describe("받아 주는 다른 답", () => {
+  it("문장에 있던 말을 빼고, 같은 말로 치는 것은 한 번만 보인다", () => {
+    expect(otherAnswers(blank("스냅샷", "스냅숏", "snapshot", "Snapshot", "스냅 샷"))).toEqual(["스냅숏", "snapshot"]);
+    expect(otherAnswers(blank("flush"))).toEqual([]);
+  });
+
+  it("칸의 표시와 다른 글자로 적어도 되는지 알린다", () => {
+    expect(otherScript(blank("스냅샷", "snapshot"))).toBe("en");
+    expect(otherScript(blank("Hibernate", "하이버네이트"))).toBe("ko");
+    expect(otherScript(blank("반영", "커밋"))).toBeNull();
+    expect(otherScript(blank("flush", "플러시"))).toBe("ko");
+    expect(otherScript(blank("1차 캐시", "일차 캐시"))).toBeNull();
   });
 });
 

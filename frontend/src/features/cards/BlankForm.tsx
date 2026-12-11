@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 import { CheckIcon, CloseIcon } from "@/components/ui/icons";
 import {
+  ANSWER_LEVEL,
   blanksOf,
   blankWidth,
   gradePoint,
   hintFor,
   isRightSoFar,
+  otherAnswers,
+  otherScript,
   scriptOf,
   shownAnswer,
   slotsLeft,
@@ -24,12 +27,15 @@ import { Inline } from "./parts";
  *
  * - 맞게 적은 칸은 그 자리에서 민트색과 체크로 바뀐다. 한글을 조합하는 중에는 판정하지 않고, 적는 도중에는 틀렸다고 하지 않는다.
  *   맞은 칸은 잠그고(더 고칠 수 없다) 커서를 아직 맞히지 못한 다음 칸으로 옮긴다
- * - 모든 칸이 맞으면 맞았다는 표시를 잠깐 보인 뒤 저절로 채점한다. 모르면 화면이 grade를 불러 그대로 채점한다
- * - 힌트는 줄마다 있다. 한 번 누르면 초성, 한 번 더 누르면 첫 글자까지 칸 안에 흐리게 깔린다.
- *   적는 동안에도 아직 적지 않은 부분은 계속 보인다
+ * - 모든 칸이 맞으면 맞았다는 표시를 잠깐 보인 뒤 저절로 채점한다. 포기하고 넘어가는 길은 없다:
+ *   모르면 힌트를 끝까지 봐서 정답을 보고, 그것을 직접 적어야 넘어간다 (2026-12-11)
+ * - 힌트 버튼은 화면 아래에 하나다 (bar). 커서가 있는 칸의 힌트를 한 단계씩 더 본다: 초성, 첫 글자, 정답.
+ *   커서가 없으면 아직 맞히지 못한 첫 칸이다. 힌트는 칸 안에 흐리게 깔리고, 적는 동안에도 아직 적지 않은 부분은 계속 보인다.
+ *   받아 주는 다른 답(같은 뜻의 말, 한글과 영문 표기)은 버튼 위에 글로 알린다: 정답을 보기 전에는 "영어로 적어도 돼요"까지만, 정답과 함께는 모두
+ * - 폰에서 자판이 뜨면 버튼 영역이 자판 바로 위로 올라온다 (useKeyboardInset). 누를 때 칸의 커서를 뺏지 않아 자판이 내려가지 않는다
  * - 칸의 앞머리에 답을 적는 글자("한", "EN", "12")가 있다. 맞으면 그 자리가 체크로 바뀐다
  *
- * 키보드: 첫 칸에 커서가 있다. 칸에서 아래 화살표를 누르면 그 줄의 힌트를 본다. Tab으로 칸을 옮긴다.
+ * 키보드: 첫 칸에 커서가 있다. 칸에서 아래 화살표를 누르면 그 칸의 힌트를 본다. Tab으로 칸을 옮긴다.
  * Enter는 아직 맞히지 못한 다음 칸으로 간다. 폰에서는 자판의 이동 키가 같은 일을 해서 자판을 내리지 않고 끝까지 적을 수 있다
  */
 
@@ -44,7 +50,35 @@ const SCRIPT: Record<BlankScript, { mark: string; name: string }> = {
   num: { mark: "12", name: "숫자" },
 };
 
-/** 채점한 것: 줄마다의 결과와, 그때 칸에 적혀 있던 말과 본 힌트 */
+const HINT_LABEL = ["힌트 보기", "힌트 더 보기", "정답 보기", "정답을 보고 적어 보세요"] as const;
+
+/**
+ * 화면 아래가 자판에 가려진 높이(px). 자판이 없으면 0이다.
+ * 아이폰은 자판이 떠도 화면의 틀(layout viewport)이 줄지 않아서 아래에 붙인 것이 자판 뒤에 남는다.
+ * 눈에 보이는 영역(visualViewport)과의 차이만큼 올려 준다. 안드로이드 크롬도 같은 식으로 잰다.
+ * 두 손가락으로 확대한 동안에는 재지 않는다: 보이는 영역이 줄어든 것이지 자판이 아니다
+ */
+function useKeyboardInset(): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const update = () => {
+      const gap = document.documentElement.clientHeight - view.height - view.offsetTop;
+      setInset(Math.abs(view.scale - 1) < 0.01 && gap > 80 ? Math.round(gap) : 0);
+    };
+    update();
+    view.addEventListener("resize", update);
+    view.addEventListener("scroll", update);
+    return () => {
+      view.removeEventListener("resize", update);
+      view.removeEventListener("scroll", update);
+    };
+  }, []);
+  return inset;
+}
+
+/** 채점한 것: 줄마다의 결과와, 그때 칸에 적혀 있던 말과 본 힌트 (줄의 칸 가운데 가장 많이 본 단계) */
 export interface BlankGraded {
   results: PointResult[];
   inputs: string[][];
@@ -59,7 +93,7 @@ export function useBlankForm(
   }: {
     /** 열리면 첫 칸에 커서를 둘지. 폰에서도 둔다 (자판이 뜨면 브라우저가 칸이 보이게 올려 준다) */
     focus: boolean;
-    /** 모든 칸을 맞혔거나 화면이 grade를 불러 채점했을 때 한 번 부른다 */
+    /** 모든 칸을 맞혀 채점했을 때 한 번 부른다 */
     onGraded: (graded: BlankGraded) => void;
   },
 ): {
@@ -67,12 +101,15 @@ export function useBlankForm(
   form: ReactNode;
   /** 채점한 뒤의 결과. 그 전에는 null */
   graded: BlankGraded | null;
-  /** 지금 적힌 대로 채점한다 ("모르겠어요, 답 보기") */
-  grade: () => void;
+  /** 화면 아래의 힌트 버튼 영역. 채점하기 전의 화면 맨 아래에 놓는다. below는 버튼 아래에 붙이는 것 (자판이 떠 있으면 숨긴다) */
+  bar: (below?: ReactNode) => ReactNode;
 } {
   /** 줄마다 빈칸에 적은 말 */
   const [inputs, setInputs] = useState<string[][]>(() => points.map((p) => blanksOf(p).map(() => "")));
-  const [hints, setHints] = useState<HintLevel[]>(() => points.map(() => 0));
+  /** 칸마다 본 힌트 단계 */
+  const [hints, setHints] = useState<HintLevel[][]>(() => points.map((p) => blanksOf(p).map(() => 0)));
+  /** 마지막으로 커서가 있던 칸. 힌트 버튼은 이 칸의 힌트를 본다 */
+  const [active, setActive] = useState<[number, number] | null>(null);
   const [graded, setGraded] = useState<BlankGraded | null>(null);
   /** 칸마다 맞혔는지. 맞힌 칸은 잠겨서 적은 말이 더 바뀌지 않는다 */
   const [solved, setSolved] = useState<boolean[][]>(() => points.map((p) => blanksOf(p).map(() => false)));
@@ -81,12 +118,15 @@ export function useBlankForm(
   const formRef = useRef<HTMLOListElement>(null);
   const settle = useRef<number | undefined>(undefined);
   const lastHintKey = useRef(-1000);
+  const barRef = useRef<HTMLDivElement>(null);
+  const inset = useKeyboardInset();
 
   const allSolved = solved.every((row) => row.every(Boolean));
 
   const grade = () => {
     if (graded) return;
-    const done = { results: points.map((p, i) => gradePoint(p, inputs[i], hints[i])), inputs, hints };
+    const lineHints = hints.map((row) => Math.max(...row) as HintLevel);
+    const done = { results: points.map((p, i) => gradePoint(p, inputs[i], lineHints[i])), inputs, hints: lineHints };
     setGraded(done);
     onGraded(done);
   };
@@ -156,20 +196,55 @@ export function useBlankForm(
     judge(p, b, input, move);
   };
 
-  const moreHint = (p: number) => setHints((all) => all.map((h, i) => (i === p ? (Math.min(h + 1, 2) as HintLevel) : h)));
+  const moreHint = (p: number, b: number) =>
+    setHints((all) =>
+      all.map((row, i) => (i === p ? row.map((h, j) => (j === b ? (Math.min(h + 1, ANSWER_LEVEL) as HintLevel) : h)) : row)),
+    );
+
+  /** 힌트 버튼이 가리키는 칸: 커서가 있던 칸, 그 칸을 이미 맞혔거나 커서를 둔 적이 없으면 아직 맞히지 못한 첫 칸 */
+  const target = ((): [number, number] | null => {
+    if (active && !solved[active[0]][active[1]]) return active;
+    for (let p = 0; p < solved.length; p++) {
+      const b = solved[p].indexOf(false);
+      if (b !== -1) return [p, b];
+    }
+    return null;
+  })();
+  const targetBlank = target && blanksOf(points[target[0]])[target[1]];
+  const targetLevel: HintLevel = target ? hints[target[0]][target[1]] : 0;
+
+  /** 힌트 버튼. 그 칸에 커서를 돌려놓는다: 자판이 내려가 있었으면 다시 뜨고, 본 힌트를 바로 이어 적을 수 있다 */
+  const hintTarget = () => {
+    if (!target) return;
+    moreHint(target[0], target[1]);
+    formRef.current?.querySelector<HTMLInputElement>(`input[data-blank="${target[0]}-${target[1]}"]`)?.focus();
+  };
+
+  // 자판 위로 올라온 버튼 영역이 적고 있는 칸을 가리면 그만큼 화면을 올린다
+  useEffect(() => {
+    if (inset === 0) return;
+    const frame = window.requestAnimationFrame(() => {
+      const input = document.activeElement;
+      const bar = barRef.current;
+      if (!bar || !(input instanceof HTMLInputElement) || !formRef.current?.contains(input)) return;
+      const over = input.getBoundingClientRect().bottom + 12 - bar.getBoundingClientRect().top;
+      if (over > 0) window.scrollBy({ top: over });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [inset, active, targetLevel]);
 
   /**
-   * 칸에서 누르는 키. 아래 화살표는 그 줄의 힌트를 한 단계 더 본다: 한 줄짜리 칸에서는 쓰임이 없고 글자를 적는 데도 쓰지 않는 키다.
+   * 칸에서 누르는 키. 아래 화살표는 그 칸의 힌트를 한 단계 더 본다: 한 줄짜리 칸에서는 쓰임이 없고 글자를 적는 데도 쓰지 않는 키다.
    * 한글을 조합하는 중에도 받는다 (code는 입력기와 상관없이 같다). 꾹 눌러 되풀이되는 것과, 입력기가 같은 키를 두 번 알리는 것은 한 번으로 친다.
    * Enter는 아직 맞히지 못한 다음 칸으로 간다. 모두 맞았으면 기다리지 않고 채점한다.
    * 한글을 조합하는 중의 Enter는 글자를 정하는 것이라 넘기지 않는다
    */
-  const onKey = (p: number) => (e: KeyboardEvent<HTMLInputElement>) => {
+  const onKey = (p: number, b: number) => (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.code === "ArrowDown" && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       e.preventDefault();
       if (e.repeat || e.timeStamp - lastHintKey.current < 80) return;
       lastHintKey.current = e.timeStamp;
-      return moreHint(p);
+      return moreHint(p, b);
     }
     if (e.key !== "Enter" || e.nativeEvent.isComposing || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
@@ -183,7 +258,6 @@ export function useBlankForm(
     <>
       <ol ref={formRef} className="mt-1 flex flex-col">
         {points.map((point, p) => {
-          const level = hints[p];
           const blanks = blanksOf(point);
           let b = -1;
           return (
@@ -196,6 +270,8 @@ export function useBlankForm(
                   const at = b;
                   const value = inputs[p][at];
                   const ok = solved[p][at];
+                  const level = hints[p][at];
+                  const aimed = target !== null && target[0] === p && target[1] === at;
                   const script = SCRIPT[scriptOf(part)];
                   const letters = [...shownAnswer(part)].filter((c) => c !== " ").length;
                   const slots = ok ? [] : slotsLeft(part, level, value);
@@ -247,15 +323,16 @@ export function useBlankForm(
                           onChange={(e) => type(p, at, e)}
                           onCompositionEnd={(e) => endComposing(p, at, e.currentTarget, true)}
                           onBlur={(e) => endComposing(p, at, e.currentTarget, false)}
+                          onFocus={() => setActive([p, at])}
                           // 맞힌 칸은 고칠 수 없고 Tab으로도 들르지 않는다
                           readOnly={ok}
                           tabIndex={ok ? -1 : undefined}
                           data-blank={`${p}-${at}`}
-                          onKeyDown={onKey(p)}
+                          onKeyDown={onKey(p, at)}
                           aria-keyshortcuts="ArrowDown"
                           data-solved={ok}
                           aria-label={`포인트 ${p + 1}의 빈칸${blanks.length > 1 ? ` ${at + 1}` : ""}, ${script.name} ${letters}글자${ok ? ", 맞았어요" : ""}`}
-                          aria-describedby={level > 0 ? `hint-${p}` : undefined}
+                          aria-describedby={aimed && level > 0 ? "blank-hint" : undefined}
                           enterKeyHint={p === lastPoint && at === blanks.length - 1 ? "done" : "next"}
                           autoComplete="off"
                           autoCapitalize="none"
@@ -269,23 +346,6 @@ export function useBlankForm(
                   );
                 })}
               </p>
-              <div className="mt-0.5 flex min-h-9 items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => moreHint(p)}
-                  // disabled로 막으면 누른 버튼이 초점을 잃는다
-                  aria-disabled={level === 2}
-                  className="relative inline-flex h-8 shrink-0 items-center rounded-full border border-line-strong px-3 text-[13px] font-medium text-muted before:absolute before:inset-x-0 before:-inset-y-1.5 active:bg-surface aria-disabled:opacity-50"
-                >
-                  {level === 0 ? "힌트" : level === 1 ? "첫 글자 보기" : "힌트를 다 봤어요"}
-                </button>
-                {/* 힌트는 칸 안에 흐리게 보인다. 낭독기에는 글로 읽어 준다 */}
-                {level > 0 && (
-                  <span id={`hint-${p}`} className="sr-only" aria-live="polite">
-                    힌트: {blanks.map((blank) => hintFor(blank, level)).join(", ")}
-                  </span>
-                )}
-              </div>
             </li>
           );
         })}
@@ -296,7 +356,61 @@ export function useBlankForm(
     </>
   );
 
-  return { form, graded, grade };
+  const others = targetBlank ? otherAnswers(targetBlank) : [];
+  const script = targetBlank ? otherScript(targetBlank) : null;
+  const keyboardUp = inset > 0;
+  const note =
+    targetLevel === ANSWER_LEVEL && others.length > 0 ? (
+      <>
+        <span className="font-semibold text-ink-2">{others.join(", ")}</span>
+        도 정답이에요
+      </>
+    ) : targetLevel > 0 && targetLevel < ANSWER_LEVEL && script ? (
+      script === "en" ? (
+        "영어로 적어도 돼요"
+      ) : (
+        "한글로 적어도 돼요"
+      )
+    ) : null;
+  const bar = (below?: ReactNode) => (
+    <>
+      {/* 버튼 영역이 자판 위로 올라온 만큼, 그 아래에 가려지는 글을 올려 볼 자리 */}
+      {keyboardUp && <div aria-hidden="true" className="shrink-0" style={{ height: inset }} />}
+      <div
+        ref={barRef}
+        className={`bottom-bar sticky bottom-0 z-10 mt-auto flex flex-col gap-1 px-6 ${keyboardUp ? "pt-2 pb-2" : "pt-4 pb-6"}`}
+        style={keyboardUp ? { transform: `translateY(-${inset}px)` } : undefined}
+      >
+        {/* 힌트는 칸 안에 흐리게 보인다. 여기에는 칸에 담지 못하는 것(받아 주는 다른 답)을 적고, 낭독기에는 힌트를 글로 읽어 준다 */}
+        <div id="blank-hint" aria-live="polite">
+          {targetBlank && targetLevel > 0 && <span className="sr-only">힌트: {hintFor(targetBlank, targetLevel)}. </span>}
+          {note && <p className="pb-1.5 text-center text-[13px] leading-relaxed text-muted">{note}</p>}
+        </div>
+        <button
+          type="button"
+          // 누를 때 칸의 커서를 뺏지 않는다: 커서를 잃으면 폰의 자판이 내려간다
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={hintTarget}
+          // disabled로 막으면 누른 버튼이 초점을 잃는다
+          aria-disabled={!target || targetLevel === ANSWER_LEVEL}
+          className={`flex w-full items-center justify-center gap-2.5 rounded-full border border-line-strong bg-white font-semibold text-ink-2 active:bg-surface aria-disabled:text-soft aria-disabled:active:bg-white ${
+            keyboardUp ? "h-11 text-[15px]" : "h-14 text-[17px]"
+          }`}
+        >
+          {HINT_LABEL[targetLevel]}
+          {/* 그 칸에서 본 힌트 단계 */}
+          <span aria-hidden="true" className="flex gap-1">
+            {[1, 2, 3].map((step) => (
+              <span key={step} className={`size-1.5 rounded-full ${step <= targetLevel ? "bg-accent" : "bg-line-strong"}`} />
+            ))}
+          </span>
+        </button>
+        {!keyboardUp && below}
+      </div>
+    </>
+  );
+
+  return { form, graded, bar };
 }
 
 /**

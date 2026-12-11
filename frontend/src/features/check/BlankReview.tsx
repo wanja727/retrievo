@@ -17,7 +17,7 @@ const ENTER_GUARD_MS = 700;
 /**
  * 매일 복습에서 핵심 질문을 빈칸 채우기로 확인한다 (docs/roadmap.md "빈칸 채우기 카드", 2026-12-07).
  * 질문 아래의 빈칸 문장에 낱말을 적는다. 칸과 적는 동안의 판정은 BlankForm이다.
- * 다 맞히거나 "모르겠어요, 답 보기"를 누르면 적은 말을 서버에 보내고, 서버가 다시 판정해 복습 일정에 반영한다.
+ * 다 맞히면 적은 말을 서버에 보내고, 서버가 다시 판정해 복습 일정에 반영한다. 모르면 힌트를 끝까지 봐서 정답을 보고 적는다.
  *
  * - 모든 줄을 힌트 없이 맞혀야 통과다. 힌트를 본 줄은 맞혔어도 놓친 것이다: 혼자서는 꺼내지 못했다
  * - 틀렸다고 나온 줄은 "같은 뜻으로 적었어요"로 인정할 수 있다. 받아 줄 말을 다 적어 둘 수 없어서다.
@@ -79,7 +79,7 @@ export function BlankReview({
     }
   };
 
-  const { form, graded, grade } = useBlankForm(points, {
+  const { form, graded, bar } = useBlankForm(points, {
     focus: true,
     onGraded: (done) => {
       window.scrollTo(0, 0);
@@ -224,23 +224,10 @@ export function BlankReview({
       <div className="fade-up px-6 pt-8 pb-4">
         <div className="text-[13px] text-muted">{context}</div>
         <h1 className="mt-2.5 text-[19px] leading-[1.45] font-semibold tracking-[-0.4px]">{item.text}</h1>
-        <p className="mt-5 border-t border-line pt-4 text-[13px] font-medium text-soft">
-          레슨을 보지 않고, 빈칸에 들어갈 말을 적어 보세요
-        </p>
-        {form}
-        <p className="pt-4 text-[13px] leading-relaxed text-soft">다 맞히면 저절로 넘어가요. 힌트를 본 줄은 놓친 것으로 쳐요.</p>
+        <div className="mt-5 border-t border-line pt-1">{form}</div>
       </div>
-      {/* 주 버튼이 없다: 맞히면 저절로 넘어간다. 답을 보는 버튼은 포기하는 것이라 테마 색을 주지 않고 Enter도 걸지 않는다 */}
-      <BottomActions enter={false}>
-        <button
-          type="button"
-          onClick={grade}
-          className="flex h-14 w-full items-center justify-center rounded-full border border-line-strong bg-white text-[17px] font-semibold text-ink-2 active:bg-surface"
-        >
-          모르겠어요, 답 보기
-        </button>
-        <KeyHint>맞히면 다음 칸으로 넘어가요. Tab이나 Enter로도 칸을 옮기고, ↓로 힌트를 봐요.</KeyHint>
-      </BottomActions>
+      {/* 주 버튼이 없다: 맞히면 저절로 넘어간다. 아래에는 힌트 버튼 하나만 있다 */}
+      {bar(<KeyHint>Tab이나 Enter로 칸을 옮기고, ↓로 힌트를 봐요.</KeyHint>)}
     </main>
   );
 }
