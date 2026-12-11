@@ -292,6 +292,8 @@ export function useBlankForm(
                       className={`field mx-1 inline-flex h-9 max-w-full items-center rounded-lg border align-middle transition-colors duration-150 motion-reduce:transition-none ${
                         ok ? "border-ok bg-ok-soft" : "border-line-strong bg-surface focus-within:border-accent focus-within:bg-white"
                       }`}
+                      // 초점 외곽선을 상자에 붙인다. 줄 높이에 남는 틈이 3px뿐이라, 띄우면(기본 2px) 줄 밑의 힌트 줄에 닿는다
+                      style={{ outlineOffset: 0 }}
                     >
                       {/* 답을 적는 글자. 맞으면 체크로 바뀐다. 낭독기에는 칸의 이름으로 알린다 */}
                       <span
@@ -365,7 +367,7 @@ export function useBlankForm(
                 const hint = othersHint(blank, hints[p][k]);
                 return (
                   hint && (
-                    <p key={k} aria-hidden="true" className="fade-up -mt-0.5 pb-1 pl-1 text-[13px] leading-relaxed text-muted">
+                    <p key={k} aria-hidden="true" className="fade-up mt-1 pb-1 pl-1 text-[13px] leading-relaxed text-muted">
                       {hints[p][k] === ANSWER_LEVEL ? "다른 답" : "다른 답의 힌트"}{" "}
                       <span className="font-semibold text-ink-2">{hint}</span>
                     </p>
