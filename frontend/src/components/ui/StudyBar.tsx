@@ -27,9 +27,9 @@ export function StudyBar({ day, max, delay }: { day: StudyDay; max: number; dela
   );
 }
 
-/** 막대의 말: "레슨 1개, 복습 12개". 하나도 없으면 빈 글 */
+/** 막대의 말: "복습 12개, 레슨 1개". 하나도 없으면 빈 글 */
 export function studyBarLabel(day: StudyDay): string {
-  return [day.lessons > 0 ? `레슨 ${day.lessons}개` : "", day.reviews > 0 ? `복습 ${day.reviews}개` : ""].filter(Boolean).join(", ");
+  return [day.reviews > 0 ? `복습 ${day.reviews}개` : "", day.lessons > 0 ? `레슨 ${day.lessons}개` : ""].filter(Boolean).join(", ");
 }
 
 /**

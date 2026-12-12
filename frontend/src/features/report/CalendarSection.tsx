@@ -365,12 +365,12 @@ function Charts({
         <h3 className="text-[13px] text-muted">{unit} 학습한 양</h3>
         <div className="flex gap-3 text-[12px] text-muted">
           <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-[2px] bg-accent-ink" aria-hidden="true" />
-            레슨 <b className="font-semibold text-ink tabular-nums">{total.lessons}</b>
-          </span>
-          <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-[2px] bg-memory-2" aria-hidden="true" />
             복습 <b className="font-semibold text-ink tabular-nums">{total.reviews}</b>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-[2px] bg-accent-ink" aria-hidden="true" />
+            레슨 <b className="font-semibold text-ink tabular-nums">{total.lessons}</b>
           </span>
         </div>
       </div>
