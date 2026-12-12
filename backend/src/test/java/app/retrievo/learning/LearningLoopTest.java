@@ -513,6 +513,19 @@ class LearningLoopTest extends IntegrationTest {
     }
 
     @Test
+    void 오늘_화면을_연_날을_하루에_한_줄씩_남긴다() throws Exception {
+        getJson("/api/me/home");
+        getJson("/api/me/home");
+        assertThat(jdbc.queryForList("select service_date from user_visit where user_id = ?", LocalDate.class, userId))
+                .containsExactly(DAY0);
+
+        // 답을 내지 않고 열기만 한 날도 남는다. 연속 학습에는 들어가지 않는다
+        clock.advance(Duration.ofDays(1));
+        assertThat(getJson("/api/me/home").get("streak").asInt()).isZero();
+        assertThat(count("user_visit")).isEqualTo(2);
+    }
+
+    @Test
     void 로그인하지_않으면_401() throws Exception {
         mvc.perform(get("/api/me/delayed-checks/today")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/me/delayed-checks/today").header("X-Dev-User-Id", 9999))

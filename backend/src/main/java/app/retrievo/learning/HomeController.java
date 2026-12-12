@@ -23,8 +23,10 @@ public class HomeController {
     private final Clock clock;
     private final ReviewDue reviewDue;
     private final DayActivity dayActivity;
+    private final Visits visits;
 
-    HomeController(JdbcClient jdbc, Clock clock, ReviewDue reviewDue, DayActivity dayActivity) {
+    HomeController(JdbcClient jdbc, Clock clock, ReviewDue reviewDue, DayActivity dayActivity, Visits visits) {
+        this.visits = visits;
         this.jdbc = jdbc;
         this.reviewDue = reviewDue;
         this.dayActivity = dayActivity;
@@ -52,6 +54,8 @@ public class HomeController {
     @GetMapping("/api/me/home")
     public Home home(@CurrentUser long userId) {
         LocalDate today = ServiceDates.today(clock);
+        // 앱을 연 날을 남긴다. 화면에는 보여 주지 않고 운영 지표로만 쓴다 (docs/visit-log.md)
+        visits.record(userId, today);
         // 오늘의 복습은 핵심 질문 단위다 (ADR-027). 하루 한도를 넘는 것은 다음 날로 넘기므로 오늘 할 일에 넣지 않는다
         ReviewDue.Today reviews = reviewDue.of(userId, today);
         int done = reviews.done();
