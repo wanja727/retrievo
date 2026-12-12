@@ -25,11 +25,6 @@ export function lessonPage(slug: string): LessonPageData | null {
   return JSON.parse(readFileSync(path.join(root, "pages", `${slug}.json`), "utf8")) as LessonPageData;
 }
 
-/** 레슨 key(slug)마다 읽는 시간(분). 학습량 막대에서 레슨의 크기를 정할 때 쓴다 (lib/activity.ts) */
-export function lessonReadMinutes(): Record<string, number> {
-  return Object.fromEntries(lessonIndex().map((l) => [l.slug, l.minutes]));
-}
-
 /** 찾아보기 카드 */
 export function lessonTerms(): TermsData {
   return JSON.parse(readFileSync(path.join(root, "terms.json"), "utf8")) as TermsData;

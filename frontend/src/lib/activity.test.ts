@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lessonMinutes, maxMinutes, studyDays, type StudyInput } from "./activity";
+import { maxSize, studyDays, type StudyInput } from "./activity";
 import type { ConceptStatus, LessonSummary } from "./api/types";
 
 const lesson = (id: number, questionCount = 3): LessonSummary => ({
@@ -24,16 +24,6 @@ const concept = (lessonId: number, learnedOn: string | null): ConceptStatus => (
   bestStage: learnedOn ? 1 : 0,
 });
 
-describe("lessonMinutes", () => {
-  it("읽는 시간에 레슨 문제를 푸는 시간(문제마다 2분)을 더한다", () => {
-    expect(lessonMinutes(lesson(1, 5), { l1: 8 })).toBe(18);
-  });
-
-  it("읽는 시간을 모르면 10분으로 잡는다", () => {
-    expect(lessonMinutes(lesson(1, 0), {})).toBe(10);
-  });
-});
-
 describe("studyDays", () => {
   const input: StudyInput = {
     today: "2026-12-10",
@@ -45,7 +35,6 @@ describe("studyDays", () => {
     ],
     lessons: [lesson(1), lesson(2), lesson(3)],
     concepts: [concept(1, "2026-12-07"), concept(2, "2026-12-09"), concept(3, null)],
-    readMinutes: { l1: 8, l2: 12 },
   };
   const dates = ["2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"];
   const days = studyDays(dates, input);
@@ -61,10 +50,10 @@ describe("studyDays", () => {
     ]);
   });
 
-  it("레슨은 읽는 시간만큼 복습 질문 하나보다 크게 잡는다", () => {
-    expect(days[1]).toMatchObject({ lessons: 1, reviews: 4, lessonMinutes: 14, reviewMinutes: 8 });
-    expect(days[2]).toMatchObject({ lessons: 0, reviews: 6, lessonMinutes: 0, reviewMinutes: 12 });
-    expect(maxMinutes(days)).toBe(22);
+  it("레슨 하나는 복습 질문 셋만큼의 크기로, 레슨마다 같게 잡는다", () => {
+    expect(days[1]).toMatchObject({ lessons: 1, reviews: 4, size: 7 });
+    expect(days[2]).toMatchObject({ lessons: 0, reviews: 6, size: 6 });
+    expect(maxSize(days)).toBe(7);
   });
 
   it("오늘과 오늘 뒤의 날을 표시한다", () => {
@@ -78,6 +67,6 @@ describe("studyDays", () => {
   });
 
   it("기록이 없어도 0으로 나누지 않는다", () => {
-    expect(maxMinutes(studyDays(dates, { ...input, activity: [], concepts: [] }))).toBe(1);
+    expect(maxSize(studyDays(dates, { ...input, activity: [], concepts: [] }))).toBe(1);
   });
 });

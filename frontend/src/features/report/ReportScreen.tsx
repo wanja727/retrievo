@@ -8,7 +8,7 @@ import { ArrowRightIcon } from "@/components/ui/icons";
 import { LoadError } from "@/components/ui/LoadError";
 import { LoginGate } from "@/components/ui/LoginGate";
 import { DayDot, StudyBar, studyBarLabel } from "@/components/ui/StudyBar";
-import { maxMinutes, studyDays, type StudyDay, type StudyInput } from "@/lib/activity";
+import { maxSize, studyDays, type StudyDay, type StudyInput } from "@/lib/activity";
 import { api, type Report, type UnitRecall, type WeakQuestion } from "@/lib/api";
 import { mockApi } from "@/lib/api/mock";
 import { appLessonHref, asLessonSection } from "@/lib/lessonProgress";
@@ -33,7 +33,7 @@ type ReportData = Awaited<ReturnType<typeof fetchReport>>;
  * 모두 실제 풀이·확인 기록에서 센 값이고, 표본이 없으면 숫자 대신 아직 없다고 말한다 (1장 "숫자는 측정한 것만").
  * 전에 있던 꺼낸 횟수와 개념의 단계별 수는 뺐다: 합계만으로는 무엇을 할지 알 수 없었고 오늘 화면과 겹쳤다
  */
-export function ReportScreen({ readMinutes }: { readMinutes: Record<string, number> }) {
+export function ReportScreen() {
   const [state, retry] = useRemote(fetchReport);
 
   if (state.status === "error") {
@@ -53,19 +53,19 @@ export function ReportScreen({ readMinutes }: { readMinutes: Record<string, numb
         </div>
       ) : state.data.guest ? (
         <LoginGate place="guest_report" note="복습 기록이 쌓이면 자주 놓치는 질문과, 며칠 뒤에도 얼마나 기억하는지를 보여 드려요.">
-          <ReportBody data={state.data} readMinutes={readMinutes} />
+          <ReportBody data={state.data} />
         </LoginGate>
       ) : (
-        <ReportBody data={state.data} readMinutes={readMinutes} />
+        <ReportBody data={state.data} />
       )}
       <div className="mt-auto" />
     </main>
   );
 }
 
-function ReportBody({ data, readMinutes }: { data: ReportData; readMinutes: Record<string, number> }) {
+function ReportBody({ data }: { data: ReportData }) {
   const { report, lessons, concepts } = data;
-  const input: StudyInput = { today: report.today, activity: report.activity, lessons, concepts, readMinutes };
+  const input: StudyInput = { today: report.today, activity: report.activity, lessons, concepts };
   return (
     // 넓은 화면에서는 두 단으로 나눈다. 좁은 화면에서는 안쪽 틀이 없는 것과 같다
     <div className="pb-8 lg:grid lg:grid-cols-2 lg:items-start">
@@ -286,7 +286,7 @@ const DAY_NOTE: Record<StudyDay["mark"], string> = { done: "할 일을 다 함",
 
 /**
  * 학습한 날: 달력은 어느 날 했는지를, 아래 막대는 날마다 얼마나 했는지를 보여 준다 (2026-12-12, 잔디 대신).
- * 표시는 오늘 화면의 연속 학습 줄과 같다: 다 한 날은 채운 원에 체크, 조금 한 날은 옅은 원, 오늘은 테두리.
+ * 표시는 오늘 화면의 연속 학습 줄과 같다: 조금 한 날은 옅은 면에 체크, 다 한 날은 채운 면에 체크, 오늘은 테두리.
  * 기록을 받는 최근 26주 안에서 달을 넘겨 본다
  */
 function CalendarSection({ input }: { input: StudyInput }) {
@@ -296,7 +296,7 @@ function CalendarSection({ input }: { input: StudyInput }) {
   const days = studyDays(monthDates(month), input);
   const byDate = new Map(days.map((d) => [d.date, d]));
   const summary = monthSummary(days);
-  const max = maxMinutes(days);
+  const max = maxSize(days);
   const monthLabel = `${Number(month.slice(5))}월`;
   const title = month.slice(0, 4) === thisMonth.slice(0, 4) ? monthLabel : `${month.slice(0, 4)}년 ${monthLabel}`;
 
@@ -358,7 +358,11 @@ function CalendarSection({ input }: { input: StudyInput }) {
           할 일을 다 한 날
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-3.5 rounded-full bg-memory-1" />
+          <span className="flex size-3.5 items-center justify-center rounded-full bg-memory-1 text-accent-ink">
+            <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          </span>
           조금 한 날
         </span>
       </div>

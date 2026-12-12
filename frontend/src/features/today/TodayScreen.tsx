@@ -7,7 +7,7 @@ import { PrimaryButton, TextButton } from "@/components/ui/buttons";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { LoginGate } from "@/components/ui/LoginGate";
 import { DayDot, StudyBar, studyBarLabel } from "@/components/ui/StudyBar";
-import { maxMinutes, studyDays, type StudyDay } from "@/lib/activity";
+import { maxSize, studyDays, type StudyDay } from "@/lib/activity";
 import { api, type Home, type Rate } from "@/lib/api";
 import { mockApi } from "@/lib/api/mock";
 import {
@@ -63,7 +63,7 @@ function firstRunSeen(): boolean {
  * 인사 → 오늘 할 일(과 카드 복습으로 가는 줄) → 연속 학습 → 이번 주 → 최근 기억률 → 전체 로드맵 → 과정별 진행도.
  * 숫자를 늘어놓지 않고 그림으로 보여 준다. 계산은 lib/home.ts에 있다.
  */
-export function TodayScreen({ readMinutes }: { readMinutes: Record<string, number> }) {
+export function TodayScreen() {
   const [state, retry] = useRemote(fetchToday);
   // 날짜, 시각, 첫 사용 여부는 브라우저에서만 알 수 있다
   const dateLabel = useClientValue(todayLabel, "");
@@ -91,7 +91,6 @@ export function TodayScreen({ readMinutes }: { readMinutes: Record<string, numbe
         activity: data.home.weekSolved,
         lessons: data.lessons.map((p) => p.lesson),
         concepts: data.concepts,
-        readMinutes,
       })
     : [];
   const me = data?.me;
@@ -282,8 +281,8 @@ function Check({ size }: { size: number }) {
 }
 
 /**
- * 연속 학습 일수와 이번 주. 오늘 할 일을 다 한 날은 채운 원에 체크, 답을 조금이라도 낸 날은 옅은 원, 오늘은 테두리다.
- * 연속 학습은 답을 낸 날을 세므로 옅은 원도 이어진 날이다. 기록 화면의 달력과 같은 표시다 (DayDot)
+ * 연속 학습 일수와 이번 주. 답을 낸 날에는 체크가 있다: 조금 한 날은 옅은 면, 오늘 할 일을 다 한 날은 채운 면. 오늘은 테두리다.
+ * 연속 학습은 답을 낸 날을 세므로 체크가 있는 날이 이어진 날이다. 기록 화면의 달력과 같은 표시다 (DayDot)
  */
 function Streak({ home, week }: { home: Home; week: StudyDay[] }) {
   const streak = useCountUp(home.streak);
@@ -306,13 +305,13 @@ function Streak({ home, week }: { home: Home; week: StudyDay[] }) {
 }
 
 /**
- * 이번 주 학습량: 배운 레슨 수, 한 복습 수, 요일별 막대. 막대 하나에 레슨(진한 색)과 복습을 쌓는다.
- * 레슨은 읽는 시간이 있어 복습 질문 하나보다 크게 그린다 (lib/activity.ts). 왼쪽 숫자 옆의 네모가 막대의 색을 알려 준다
+ * 이번 주 학습량: 배운 레슨 수, 한 복습 수, 요일별 막대. 막대 하나에 레슨(진한 색)을 아래에, 복습을 위에 쌓는다.
+ * 레슨 하나는 복습 질문 하나보다 조금 두껍게 그린다 (lib/activity.ts). 왼쪽 숫자 옆의 네모가 막대의 색을 알려 준다
  */
 function Week({ week }: { week: StudyDay[] }) {
   const lessons = week.reduce((sum, d) => sum + d.lessons, 0);
   const reviews = week.reduce((sum, d) => sum + d.reviews, 0);
-  const max = maxMinutes(week);
+  const max = maxSize(week);
   const lessonCount = useCountUp(lessons);
   const reviewCount = useCountUp(reviews);
   return (

@@ -1,15 +1,17 @@
 import type { ConceptStatus, DayActivity, LessonSummary } from "./api/types";
-import { minutesFor } from "./schedule";
 
 /*
  * 날마다 얼마나 학습했는지 (2026-12-12). 오늘 화면의 이번 주와 기록 화면의 달력이 함께 쓴다.
  * - 표시: 답을 낸 날은 "조금 한 날", 그 가운데 오늘 할 일(복습과 새 레슨 1개)을 다 한 날은 "다 한 날"
- * - 막대: 레슨과 복습을 한 막대에 쌓는다. 높이는 예상 시간이다. 레슨은 읽는 시간이 있어 복습 질문 하나보다 크다
- * 화면에 보이는 숫자는 센 개수(레슨 수, 복습 수)뿐이다. 예상 시간은 막대의 높이에만 쓰고 숫자로 보이지 않는다.
+ * - 막대: 레슨과 복습을 한 막대에 쌓는다. 레슨 하나는 복습 질문 하나보다 조금 두껍게, 레슨마다 같은 크기로 그린다
+ * 화면에 보이는 숫자는 센 개수(레슨 수, 복습 수)뿐이다.
  */
 
-/** 읽는 시간을 모르는 레슨에 잡는 값(분) */
-export const DEFAULT_READ_MINUTES = 10;
+/**
+ * 막대에서 레슨 하나가 차지하는 크기. 복습 질문 하나가 1이다.
+ * 처음에는 읽는 시간과 문제 수로 예상 시간을 잡았는데, 레슨이 막대를 거의 다 차지해 복습이 묻혔다 (2026-12-12 사용자 의견)
+ */
+export const LESSON_SIZE = 3;
 
 /** 레슨마다 배움을 마친 날. 레슨의 개념이 모두 배움을 마쳤을 때 가장 늦은 날이다. 아직인 레슨은 없다 */
 export function lessonDoneDates(concepts: ConceptStatus[]): Map<number, string> {
@@ -25,11 +27,6 @@ export function lessonDoneDates(concepts: ConceptStatus[]): Map<number, string> 
   return done;
 }
 
-/** 레슨 하나를 배우는 데 드는 예상 시간(분): 읽는 시간에 레슨 문제를 푸는 시간을 더한다 */
-export function lessonMinutes(lesson: LessonSummary, readMinutes: Record<string, number>): number {
-  return (readMinutes[lesson.key] ?? DEFAULT_READ_MINUTES) + minutesFor(lesson.questionCount);
-}
-
 /** none: 답을 내지 않은 날. some: 조금 한 날. done: 그날 복습을 남기지 않았고 새 레슨도 마친 날 */
 export type DayMark = "none" | "some" | "done";
 
@@ -39,9 +36,8 @@ export interface StudyDay {
   lessons: number;
   /** 그날 한 복습 수 */
   reviews: number;
-  /** 막대에서 레슨과 복습이 차지하는 크기(예상 시간, 분) */
-  lessonMinutes: number;
-  reviewMinutes: number;
+  /** 막대의 크기: 레슨은 하나에 LESSON_SIZE, 복습은 하나에 1 */
+  size: number;
   mark: DayMark;
   isToday: boolean;
   future: boolean;
@@ -53,8 +49,6 @@ export interface StudyInput {
   activity: DayActivity[];
   lessons: LessonSummary[];
   concepts: ConceptStatus[];
-  /** 레슨 key마다 읽는 시간(분). 레슨 자료에서 온다 */
-  readMinutes: Record<string, number>;
 }
 
 /**
@@ -62,7 +56,7 @@ export interface StudyInput {
  * 다 한 날은 오늘 화면의 "오늘 할 일을 다 했어요"와 같은 기준이다: 복습을 남기지 않았고, 새 레슨을 하나 마쳤다.
  * 그날까지 모든 레슨을 배워서 새로 배울 레슨이 없었으면 복습만으로 다 한 날이다
  */
-export function studyDays(dates: string[], { today, activity, lessons, concepts, readMinutes }: StudyInput): StudyDay[] {
+export function studyDays(dates: string[], { today, activity, lessons, concepts }: StudyInput): StudyDay[] {
   const byDate = new Map(activity.map((a) => [a.date, a]));
   const doneOn = lessonDoneDates(concepts);
   const finished = lessons.flatMap((lesson) => {
@@ -80,8 +74,7 @@ export function studyDays(dates: string[], { today, activity, lessons, concepts,
       date,
       lessons: learned.length,
       reviews,
-      lessonMinutes: learned.reduce((sum, f) => sum + lessonMinutes(f.lesson, readMinutes), 0),
-      reviewMinutes: minutesFor(reviews),
+      size: learned.length * LESSON_SIZE + reviews,
       mark,
       isToday: date === today,
       future: date > today,
@@ -89,7 +82,7 @@ export function studyDays(dates: string[], { today, activity, lessons, concepts,
   });
 }
 
-/** 막대의 높이를 정할 때 기준이 되는 가장 큰 날의 예상 시간. 0으로 나누지 않게 1 이상이다 */
-export function maxMinutes(days: StudyDay[]): number {
-  return Math.max(1, ...days.map((d) => d.lessonMinutes + d.reviewMinutes));
+/** 막대의 높이를 정할 때 기준이 되는 가장 큰 날의 크기. 0으로 나누지 않게 1 이상이다 */
+export function maxSize(days: StudyDay[]): number {
+  return Math.max(1, ...days.map((d) => d.size));
 }
