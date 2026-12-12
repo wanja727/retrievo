@@ -206,7 +206,7 @@ function MonthView({
       </ol>
       <div className="mt-3 flex gap-4 text-[12px] text-muted" aria-hidden="true">
         <span className="flex items-center gap-1.5">
-          <CheckSwatch className="bg-accent text-white" />할 일을 다 한 날
+          <CheckSwatch className="day-gem day-gem-sm" />할 일을 다 한 날
         </span>
         <span className="flex items-center gap-1.5">
           <CheckSwatch className="bg-memory-1 text-accent-ink" />

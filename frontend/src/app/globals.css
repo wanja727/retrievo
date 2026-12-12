@@ -235,6 +235,49 @@ html[data-resuming] body::after {
   }
 }
 
+/*
+ * 다 한 날의 표시 (2026-12-12, 후보 그림에서 사용자가 고름). 조금 한 날과 진하기만 달라서는 더 값진 날로 읽히지 않았다.
+ * 빛을 받은 보석처럼 위는 밝고 아래는 깊게 칠한다. 화면에서 그라데이션으로 강조하는 한 곳이다 (design.md "면과 선").
+ * 색은 accent의 위아래 한 단계씩이다. 아래로 번지는 색 그림자는 떠 있는 것이 아니라 빛나는 것을 나타낸다
+ */
+.day-gem {
+  position: relative;
+  overflow: hidden;
+  color: #ffffff;
+  background: linear-gradient(145deg, #a79cf5 0%, var(--color-accent) 45%, #6253cf 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 -2px 3px rgb(60 45 160 / 0.35),
+    0 3px 8px rgb(108 95 211 / 0.35);
+}
+/* 달력의 작은 칸: 수십 개가 늘어서므로 번지는 그림자를 줄인다 */
+.day-gem-sm {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 -1.5px 2px rgb(60 45 160 / 0.3),
+    0 1.5px 4px rgb(108 95 211 / 0.28);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* 처음 보일 때 빛이 한 번 지나간다. 오늘 화면의 연속 학습 줄에만 쓴다: 달력에서 수십 개가 함께 반짝이면 산만하다 */
+  .day-gem-sheen::after {
+    content: "";
+    position: absolute;
+    top: -20%;
+    left: -70%;
+    width: 45%;
+    height: 140%;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.65), transparent);
+    transform: skewX(-18deg);
+    animation: day-sheen 1100ms ease-out 500ms 1 both;
+  }
+}
+
+@keyframes day-sheen {
+  to {
+    left: 130%;
+  }
+}
+
 @keyframes grow-x {
   from {
     transform: scaleX(0);
