@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 기록 화면 (20장, 2026-12-12 다시 설계: 자주 놓치는 질문, 과정별 기억률, 기억 곡선, 학습한 날).
+ * 기록 화면 (20장, 2026-12-12 다시 설계: 학습한 날, 기억 곡선, 과정별 기억률. 자주 놓치는 질문은 오늘 화면으로 옮겼다).
  * 모두 실제 풀이·확인 기록에서 센 값이다. 예상치나 모델 값은 넣지 않는다 (1장 "숫자는 측정한 것만").
  * 비율은 맞힌 수와 전체 수를 함께 준다. 화면이 표본이 적은지 보고 판단한다.
  */
@@ -19,14 +19,12 @@ import org.springframework.web.bind.annotation.RestController;
 @Transactional(readOnly = true)
 public class ReportController {
 
-    /** 학습한 날을 보여주는 기간: 최근 26주 */
-    static final int ACTIVITY_DAYS = 26 * 7;
+    /** 학습한 날을 보여주는 기간: 최근 53주. 화면이 최근 열두 달을 한눈에 보여 준다 (2026-12-12 연간 보기) */
+    static final int ACTIVITY_DAYS = 53 * 7;
 
     /** 자주 놓치는 질문과 과정별 기억률을 세는 기간. 오늘을 포함한 날 수. 오늘 화면의 최근 기억률과 같다 */
     static final int RECENT_DAYS = HomeController.RECALL_DAYS;
 
-    /** 자주 놓치는 질문을 몇 개까지 보여 주는지 */
-    static final int WEAK_LIMIT = 5;
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -52,26 +50,17 @@ public class ReportController {
     public record Curve(Rate learnedDay, Rate day1, Rate day3, Rate day7, Rate day18) {
     }
 
-    /**
-     * 최근 복습에서 놓친 핵심 질문 하나. lessonKey와 anchor는 레슨 페이지의 그 구간을 가리킨다.
-     * misses: 기간 안의 복습에서 놓친 횟수. total: 기간 안에 복습한 횟수. lastMissedOn: 마지막으로 놓친 날
-     */
-    public record WeakQuestion(long coreQuestionId, String lessonKey, String lessonTitle, String anchor, String text,
-            int misses, int total, LocalDate lastMissedOn) {
-    }
-
     /** 과정 하나의 최근 복습 통과 수와 전체 수 */
     public record UnitRecall(String unit, int correct, int total) {
     }
 
     /**
-     * activity: 최근 26주 동안 답을 낸 날 ({@link DayActivity.Day}. 답이 없는 날은 빠진다).
-     * weakQuestions: 최근 30일의 복습에서 놓친 질문. 많이 놓친 것부터, 같으면 최근에 놓친 것부터 5개까지.
+     * activity: 최근 53주 동안 답을 낸 날 ({@link DayActivity.Day}. 답이 없는 날은 빠진다).
      * unitRecall: 최근 30일에 복습한 과정마다의 통과율. 과정 순서대로 주고, 복습이 없던 과정은 빠진다.
-     * studyTime: 최근 26주 동안 날마다 학습한 시간(초). 화면이 잰 값이고 없는 날은 빠진다 ({@link StudyTimeController})
+     * studyTime: 최근 53주 동안 날마다 학습한 시간(초). 화면이 잰 값이고 없는 날은 빠진다 ({@link StudyTimeController})
      */
     public record Report(LocalDate today, Curve curve, List<DayActivity.Day> activity,
-            List<WeakQuestion> weakQuestions, List<UnitRecall> unitRecall, List<StudyTimeController.Day> studyTime) {
+            List<UnitRecall> unitRecall, List<StudyTimeController.Day> studyTime) {
     }
 
     @GetMapping("/api/me/report")
@@ -80,7 +69,7 @@ public class ReportController {
         LocalDate recent = today.minusDays(RECENT_DAYS);
         LocalDate from = today.minusDays(ACTIVITY_DAYS - 1);
         return new Report(today, curve(userId), dayActivity.since(userId, from),
-                weakQuestions(userId, recent), unitRecall(userId, recent), studyTime.since(userId, from));
+                unitRecall(userId, recent), studyTime.since(userId, from));
     }
 
     private Curve curve(long userId) {
@@ -107,33 +96,6 @@ public class ReportController {
                     checks[rs.getInt("step") - 1] = new Rate(rs.getInt("correct"), rs.getInt("total"));
                 });
         return new Curve(learned, checks[0], checks[1], checks[2], checks[3]);
-    }
-
-    /** after 다음 날부터의 복습에서 놓친 질문. 인정으로 통과로 바로잡은 복습은 놓친 것으로 세지 않는다 */
-    private List<WeakQuestion> weakQuestions(long userId, LocalDate after) {
-        return jdbc.sql("""
-                        select c.id, l.external_key as lesson_key, l.title as lesson_title, c.external_key, c.text,
-                               count(*) filter (where not r.passed) as misses, count(*) as total,
-                               max(r.service_date) filter (where not r.passed) as last_missed
-                        from review_check r
-                        join core_question c on c.id = r.core_question_id
-                        join lesson l on l.id = c.lesson_id
-                        where r.user_id = ? and r.service_date > ? and c.active
-                        group by c.id, l.external_key, l.title, c.external_key, c.text
-                        having count(*) filter (where not r.passed) > 0
-                        order by misses desc, last_missed desc, c.id
-                        limit ?
-                        """)
-                .params(userId, after, WEAK_LIMIT)
-                .query((rs, n) -> {
-                    String lessonKey = rs.getString("lesson_key");
-                    String key = rs.getString("external_key");
-                    return new WeakQuestion(rs.getLong("id"), lessonKey.substring(lessonKey.indexOf('/') + 1),
-                            rs.getString("lesson_title"), key.substring(key.lastIndexOf('/') + 1),
-                            rs.getString("text"), rs.getInt("misses"), rs.getInt("total"),
-                            rs.getObject("last_missed", LocalDate.class));
-                })
-                .list();
     }
 
     private List<UnitRecall> unitRecall(long userId, LocalDate after) {

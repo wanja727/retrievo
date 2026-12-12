@@ -312,8 +312,8 @@ Google, 네이버 로그인도 같은 방식이다. Redirect URI는 끝만 `goog
 | `GET /api/lessons` | 레슨 목록 (단원 · 레슨 순서) |
 | `GET /api/lessons/{id}/questions` | 레슨의 판정 문제. 정답과 해설은 담지 않는다 |
 | `POST /api/submissions` | 답 제출. `clientSubmissionId`로 멱등 처리, 응답에서 처음으로 정답과 해설을 준다 |
-| `GET /api/me/home` | 오늘 화면: 오늘 할 일, 연속 학습, 배운 개념 수 등 쌓이기만 하는 값 |
-| `GET /api/me/report` | 기록 화면: 자주 놓치는 질문, 과정별 기억률, 간격별 통과율(기억 곡선), 최근 26주 학습한 날과 학습한 시간 |
+| `GET /api/me/home` | 오늘 화면: 오늘 할 일, 연속 학습, 배운 개념 수 등 쌓이기만 하는 값, 최근 기억률, 자주 놓치는 질문 |
+| `GET /api/me/report` | 기록 화면: 최근 53주 학습한 날과 학습한 시간, 간격별 통과율(기억 곡선), 과정별 기억률 |
 | `POST /api/me/study-time` | 화면이 잰 학습 시간(초)을 오늘의 합계에 더한다. 한 번에 300초까지 |
 | `GET /api/me` | 내 프로필 |
 | `GET /api/me/plan` | 내 요금제(무료 · 구독 · 이용권)와 무료 범위, 하루 채점 한도 |

@@ -3,8 +3,8 @@ import type { Rate, UnitRecall } from "./api/types";
 import { RECALL_MIN_SAMPLES } from "./home";
 
 /*
- * 기록 화면의 계산 (2026-12-12 다시 설계). 오늘 화면이 지금 할 일과 요약을 맡고, 기록 화면은 무엇이 남고 무엇이 빠지는지를 보여 준다:
- * 자주 놓치는 질문 → 과정별 기억률 → 내 기억 곡선 → 학습한 날(달력과 날마다의 막대).
+ * 기록 화면의 계산 (2026-12-12 다시 설계). 오늘 화면이 지금 할 일과 요약을 맡고, 기록 화면은 쌓인 것을 길게 보여 준다:
+ * 학습한 날(달력, 열두 달, 학습한 양과 시간의 막대) → 내 기억 곡선 → 과정별 기억률.
  * 날마다의 표시와 막대는 오늘 화면과 함께 쓰는 lib/activity.ts에 있다.
  */
 
@@ -53,13 +53,24 @@ export function calendarWeeks(month: string): (string | null)[][] {
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
 
-/** 서버가 답을 낸 날을 주는 기간(일). ReportController.ACTIVITY_DAYS와 같다 */
-export const ACTIVITY_DAYS = 26 * 7;
+/** 연간 보기가 보여 주는 달 수. 서버는 53주를 줘서(ReportController.ACTIVITY_DAYS) 이번 달까지의 열두 달이 모두 들어 있다 */
+export const YEAR_MONTHS = 12;
 
-/** 달력에서 넘겨 볼 수 있는 가장 이른 달: 기록을 받는 기간의 첫날이 든 달 */
+/** 이번 달까지의 열두 달을 이른 달부터 */
+export function yearMonths(today: string): string[] {
+  const last = monthOf(today);
+  return Array.from({ length: YEAR_MONTHS }, (_, i) => shiftMonth(last, i - (YEAR_MONTHS - 1)));
+}
+
+/** 달력에서 넘겨 볼 수 있는 가장 이른 달: 연간 보기의 첫 달 */
 export function firstMonth(today: string): string {
-  const first = new Date(Date.parse(`${today}T00:00:00Z`) - (ACTIVITY_DAYS - 1) * 86_400_000);
-  return first.toISOString().slice(0, 7);
+  return yearMonths(today)[0];
+}
+
+/** 연간 보기의 달 이름. 해가 바뀌는 1월과 맨 앞의 달에는 해를 붙인다: "25년 12월", "1월" */
+export function monthTitle(month: string, withYear: boolean): string {
+  const name = `${Number(month.slice(5))}월`;
+  return withYear ? `${month.slice(2, 4)}년 ${name}` : name;
 }
 
 /** 그 달에 학습한 시간(초)의 합 */

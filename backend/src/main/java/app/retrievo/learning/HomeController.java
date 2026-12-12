@@ -24,8 +24,11 @@ public class HomeController {
     private final ReviewDue reviewDue;
     private final DayActivity dayActivity;
     private final Visits visits;
+    private final WeakQuestions weakQuestions;
 
-    HomeController(JdbcClient jdbc, Clock clock, ReviewDue reviewDue, DayActivity dayActivity, Visits visits) {
+    HomeController(JdbcClient jdbc, Clock clock, ReviewDue reviewDue, DayActivity dayActivity, Visits visits,
+            WeakQuestions weakQuestions) {
+        this.weakQuestions = weakQuestions;
         this.visits = visits;
         this.jdbc = jdbc;
         this.reviewDue = reviewDue;
@@ -41,11 +44,12 @@ public class HomeController {
      * weekSolved: 이번 주(월~일)에 답을 낸 날마다 낸 답 수, 그 가운데 복습 수, 복습을 남기지 않았는지
      * ({@link DayActivity.Day}). 답이 없는 날은 빠진다.
      * recall: 최근 30일(오늘 포함) 동안 복습에서 통과한 수와 전체 수. 비율은 화면이 계산한다.
+     * weakQuestions: 최근 30일의 복습에서 놓친 질문. 많이 놓친 것부터 5개까지 ({@link WeakQuestions}).
      * 확인(checks)은 핵심 질문 단위의 복습이고, 답을 낸 날과 낸 답에는 핵심 질문에 직접 답한 것도 센다 (ADR-027)
      */
     public record Home(LocalDate today, int checksDone, int checksTotal, int streak, List<LocalDate> activeDates,
             int learned, int longTerm, int retrievals, List<DayActivity.Day> weekSolved,
-            ReportController.Rate recall) {
+            ReportController.Rate recall, List<WeakQuestions.Question> weakQuestions) {
     }
 
     /** 최근 기억률을 세는 기간. 오늘을 포함한 날 수 */
@@ -103,6 +107,7 @@ public class HomeController {
                 .single();
 
         return new Home(today, done, done + due, Streaks.count(dates, today), thisWeek, counts.learned(),
-                counts.longTerm(), retrievals, weekSolved, recall);
+                counts.longTerm(), retrievals, weekSolved, recall,
+                weakQuestions.since(userId, today.minusDays(RECALL_DAYS)));
     }
 }

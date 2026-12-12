@@ -9,9 +9,11 @@ import {
   monthDates,
   monthSeconds,
   monthSummary,
+  monthTitle,
   percent,
   shiftMonth,
   unitRecallRows,
+  yearMonths,
 } from "./report";
 
 describe("percent", () => {
@@ -53,7 +55,12 @@ describe("달력", () => {
   });
 
   it("기록을 받는 26주의 첫날이 든 달까지 넘겨 볼 수 있다", () => {
-    expect(firstMonth("2026-12-12")).toBe("2026-06");
+    expect(firstMonth("2026-12-12")).toBe("2026-01");
+    expect(firstMonth("2026-03-01")).toBe("2025-04");
+    expect(yearMonths("2026-03-01")).toHaveLength(12);
+    expect(yearMonths("2026-03-01").at(-1)).toBe("2026-03");
+    expect(monthTitle("2025-12", true)).toBe("25년 12월");
+    expect(monthTitle("2026-01", false)).toBe("1월");
   });
 });
 

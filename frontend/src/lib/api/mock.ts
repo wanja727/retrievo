@@ -715,39 +715,6 @@ export const mockApi: RetrievoApi = {
         })
         .filter((d) => d.count > 0),
       recall: { correct: 23 + checksCorrectToday, total: 28 + checksDoneToday },
-    });
-  },
-
-  addStudyTime: (seconds) => {
-    studySecondsToday += seconds;
-    return delay(undefined);
-  },
-
-  report: () => {
-    // 예시 기록. 실제 값은 백엔드가 풀이·확인 기록에서 센다
-    const activity: DayActivity[] = [];
-    for (let i = 0; i < 26 * 7; i++) {
-      const pattern = (i * 7 + 3) % 11;
-      if (i === 0 ? answersToday > 0 : i < 40 ? pattern < 7 : pattern < 4) {
-        const reviews = i === 0 ? checksDoneToday : 1 + ((i * 5) % 12);
-        activity.push({
-          date: daysFromToday(-i),
-          count: i === 0 ? answersToday : reviews,
-          reviews,
-          cleared: i === 0 ? reviewsLeft() === 0 : i % 3 !== 1,
-        });
-      }
-    }
-    return delay<Report>({
-      today: daysFromToday(0),
-      curve: {
-        learnedDay: { correct: 118, total: 137 },
-        day1: { correct: 52, total: 61 },
-        day3: { correct: 31, total: 43 },
-        day7: { correct: 22, total: 36 },
-        day18: { correct: 13, total: 24 },
-      },
-      activity: activity.reverse(),
       weakQuestions: [
         {
           coreQuestionId: 504,
@@ -780,6 +747,39 @@ export const mockApi: RetrievoApi = {
           lastMissedOn: daysFromToday(-9),
         },
       ],
+    });
+  },
+
+  addStudyTime: (seconds) => {
+    studySecondsToday += seconds;
+    return delay(undefined);
+  },
+
+  report: () => {
+    // 예시 기록. 실제 값은 백엔드가 풀이·확인 기록에서 센다
+    const activity: DayActivity[] = [];
+    for (let i = 0; i < 53 * 7; i++) {
+      const pattern = (i * 7 + 3) % 11;
+      if (i === 0 ? answersToday > 0 : i < 40 ? pattern < 7 : pattern < 4) {
+        const reviews = i === 0 ? checksDoneToday : 1 + ((i * 5) % 12);
+        activity.push({
+          date: daysFromToday(-i),
+          count: i === 0 ? answersToday : reviews,
+          reviews,
+          cleared: i === 0 ? reviewsLeft() === 0 : i % 3 !== 1,
+        });
+      }
+    }
+    return delay<Report>({
+      today: daysFromToday(0),
+      curve: {
+        learnedDay: { correct: 118, total: 137 },
+        day1: { correct: 52, total: 61 },
+        day3: { correct: 31, total: 43 },
+        day7: { correct: 22, total: 36 },
+        day18: { correct: 13, total: 24 },
+      },
+      activity: activity.reverse(),
       // 예시 값: 답을 낸 지난 날마다 정해 둔 시간, 오늘은 실제로 잰 시간
       studyTime: [
         ...activity

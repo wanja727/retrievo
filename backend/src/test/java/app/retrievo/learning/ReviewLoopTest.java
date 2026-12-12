@@ -501,7 +501,7 @@ class ReviewLoopTest extends IntegrationTest {
 
         JsonNode report = getJson("/api/me/report");
 
-        JsonNode weak = report.get("weakQuestions");
+        JsonNode weak = getJson("/api/me/home").get("weakQuestions");
         assertThat(weak).hasSize(1);
         assertThat(weak.get(0).get("lessonKey").asText()).isEqualTo("review");
         assertThat(weak.get(0).get("anchor").asText()).isEqualTo("q1");

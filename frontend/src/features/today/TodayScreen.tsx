@@ -29,6 +29,7 @@ import { useClientValue, useRemote } from "@/lib/useRemote";
 import { CardsEntry } from "../cards/CardsEntry";
 import { InterviewEntry } from "../interview/InterviewEntry";
 import { FirstRunSheet } from "./FirstRunSheet";
+import { WeakQuestions } from "./WeakQuestions";
 
 const FIRST_RUN_KEY = "retrievo.firstRunSeen";
 
@@ -117,6 +118,7 @@ export function TodayScreen() {
       </div>
       <div className="contents lg:block lg:[&>:first-child]:mt-3">
         <Recall rate={data.home.recall} />
+        <WeakQuestions questions={data.home.weakQuestions ?? []} />
         <RoadmapCard map={roadmap(data.lessons)} />
         <Units units={unitProgress(data.lessons)} />
       </div>

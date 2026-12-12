@@ -223,13 +223,12 @@ export interface Report {
   today: string;
   /** 배운 날(레슨에서 처음 낸 답)의 정답률과 1일, 3일, 7일, 18일 복습의 통과율 */
   curve: { learnedDay: Rate; day1: Rate; day3: Rate; day7: Rate; day18: Rate };
-  /** 최근 26주 동안 답을 낸 날. 답이 없는 날은 빠진다 */
+  /** 최근 53주 동안 답을 낸 날. 답이 없는 날은 빠진다 */
   activity: DayActivity[];
   /** 많이 놓친 것부터, 같으면 최근에 놓친 것부터 5개까지 */
-  weakQuestions: WeakQuestion[];
   /** 최근 30일에 복습한 과정만, 과정 순서대로 */
   unitRecall: UnitRecall[];
-  /** 최근 26주 동안 날마다 학습한 시간(초). 화면이 잰 값이고(lib/studyClock.ts) 없는 날은 빠진다. 2026-12-12부터 쌓인다 */
+  /** 최근 53주 동안 날마다 학습한 시간(초). 화면이 잰 값이고(lib/studyClock.ts) 없는 날은 빠진다. 2026-12-12부터 쌓인다 */
   studyTime: { date: string; seconds: number }[];
 }
 
@@ -252,6 +251,8 @@ export interface Home {
   retrievals: number;
   /** 이번 주(월~일)에 답을 낸 날. 답이 없는 날은 빠진다 */
   weekSolved: DayActivity[];
+  /** 최근 30일의 복습에서 놓친 질문. 많이 놓친 것부터 5개까지. 이 값을 모르는 서버(배포가 엇갈린 잠깐)는 주지 않는다 */
+  weakQuestions?: WeakQuestion[];
   /** 최근 30일 동안 복습에서 통과한 수와 전체 수 */
   recall: Rate;
 }
