@@ -36,7 +36,7 @@ export function studyBarLabel(day: StudyDay): string {
  * 날의 표시 (오늘 화면의 연속 학습 줄과 기록 화면의 달력). 답을 낸 날에는 모두 체크가 있다:
  * 조금 한 날은 옅은 면에 라벤더 체크, 다 한 날은 광택이 있는 면에 흰 체크(globals.css의 .day-gem). 오늘은 테두리다.
  * 옅은 면만 두면 칠하다 만 것처럼 보였고, 진하기만 다르면 다 한 날이 더 값지게 읽히지 않았다 (2026-12-12 사용자 의견).
- * 큰 표시(오늘 화면)는 처음 보일 때 빛이 한 번 지나간다
+ * 큰 표시(오늘 화면)는 빛이 5초마다 한 번 지나간다
  */
 export function DayDot({ day, size }: { day: StudyDay; size: "md" | "sm" }) {
   const box = size === "md" ? "size-8" : "size-7";

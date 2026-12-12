@@ -258,7 +258,10 @@ html[data-resuming] body::after {
     0 1.5px 4px rgb(108 95 211 / 0.28);
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* 처음 보일 때 빛이 한 번 지나간다. 오늘 화면의 연속 학습 줄에만 쓴다: 달력에서 수십 개가 함께 반짝이면 산만하다 */
+  /*
+   * 빛이 5초마다 한 번 지나간다 (2026-12-12 사용자 의견: 한 번으로 끝나지 않고 되풀이되게). 지나가는 데 1초쯤, 나머지는 쉰다.
+   * 오늘 화면의 연속 학습 줄에만 쓴다: 달력에서 수십 개가 함께 반짝이면 산만하다
+   */
   .day-gem-sheen::after {
     content: "";
     position: absolute;
@@ -268,12 +271,13 @@ html[data-resuming] body::after {
     height: 140%;
     background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.65), transparent);
     transform: skewX(-18deg);
-    animation: day-sheen 1100ms ease-out 500ms 1 both;
+    animation: day-sheen 5s ease-out 500ms infinite both;
   }
 }
 
 @keyframes day-sheen {
-  to {
+  22%,
+  100% {
     left: 130%;
   }
 }
