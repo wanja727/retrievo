@@ -385,9 +385,10 @@ class CoreQuestionProgresses {
 
     /**
      * 카드로 넘겨 볼 질문 하나. unit은 과정 이름.
-     * weak: since부터 지금까지의 복습에서 한 번이라도 놓친 질문이다. 카드 복습은 이런 질문을 먼저 낸다
+     * missedOn: since부터 지금까지의 복습에서 마지막으로 놓친 날. 놓친 적이 없으면 null이다. 카드 복습은 이런 질문을 먼저 내고, 따로 모아 볼 수도 있다.
+     * learnedOn: 이 질문을 배운 날. 최근에 배운 레슨의 카드를 모을 때 쓴다
      */
-    record Card(Core core, String unit, boolean weak) {
+    record Card(Core core, String unit, LocalDate missedOn, LocalDate learnedOn) {
     }
 
     /**
@@ -397,9 +398,10 @@ class CoreQuestionProgresses {
     List<Card> cards(long userId, LocalDate since, ReviewScope scope) {
         return jdbc.sql(CORE_SELECT + """
                                , u.title as unit,
-                               exists (select 1 from review_check r
-                                       where r.user_id = p.user_id and r.core_question_id = c.id
-                                         and not r.passed and r.service_date >= ?) as weak
+                               (select max(r.service_date) from review_check r
+                                 where r.user_id = p.user_id and r.core_question_id = c.id
+                                   and not r.passed and r.service_date >= ?) as missed_on,
+                               p.learned_on
                         from core_question_progress p
                         join core_question c on c.id = p.core_question_id
                         join lesson l on l.id = c.lesson_id
@@ -410,7 +412,8 @@ class CoreQuestionProgresses {
                         order by u.sort_order, l.sort_order, l.id, c.sort_order
                         """)
                 .params(since, userId)
-                .query((rs, n) -> new Card(toCore(rs), rs.getString("unit"), rs.getBoolean("weak")))
+                .query((rs, n) -> new Card(toCore(rs), rs.getString("unit"),
+                        rs.getObject("missed_on", LocalDate.class), rs.getObject("learned_on", LocalDate.class)))
                 .list();
     }
 

@@ -593,6 +593,8 @@ class ReviewLoopTest extends IntegrationTest {
         assertThat(first.get("blanks").get(1).asText()).isEqualTo("첫째 질문의 {둘째|두 번째} 줄이에요");
         assertThat(first.get("modelAnswer").asText()).isEqualTo("첫째 질문의 모범 답이에요.");
         assertThat(first.get("weak").asBoolean()).isFalse();
+        assertThat(first.get("missedOn").isNull()).isTrue();
+        assertThat(first.get("learnedOn").asText()).isEqualTo(DAY0.toString());
         assertThat(cards.get(1).get("anchor").asText()).isEqualTo("q2");
         // 빈칸 문장이 없는 질문은 null이다. 화면은 뒤집는 카드로 낸다
         assertThat(cards.get(1).get("blanks").isNull()).isTrue();
@@ -604,7 +606,10 @@ class ReviewLoopTest extends IntegrationTest {
         body(explain("q1", "포인트1을 말하고 포인트2도 말했어요"));
         cards = getJson("/api/me/cards");
         assertThat(cards.get(0).get("weak").asBoolean()).isTrue();
+        // 놓친 날은 마지막으로 놓친 날이다. 그 뒤에 통과한 날이 아니다
+        assertThat(cards.get(0).get("missedOn").asText()).isEqualTo(DAY0.plusDays(1).toString());
         assertThat(cards.get(1).get("weak").asBoolean()).isFalse();
+        assertThat(cards.get(1).get("missedOn").isNull()).isTrue();
 
         // 카드를 받아 가는 것만으로는 일정도 기록도 바뀌지 않는다
         Map<String, Object> before = progress("q1");

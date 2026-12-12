@@ -5,9 +5,13 @@ import {
   buildDeck,
   flip,
   hazyCards,
+  inCollection,
   inUnit,
   isFinished,
   mark,
+  missedCards,
+  recentCards,
+  recentLessons,
   sizeChoices,
   splitPoint,
   startRun,
@@ -26,6 +30,8 @@ function card(id: number, unit: string, weak = false): QuestionCard {
     blanks: null,
     modelAnswer: "모범 답",
     weak,
+    missedOn: weak ? "2026-12-10" : null,
+    learnedOn: "2026-12-01",
   };
 }
 
@@ -164,5 +170,44 @@ describe("포인트 나누기", () => {
   it("문장 가운데의 괄호는 떼지 않는다", () => {
     const point = "값이 달라지는 것(반복 불가능 읽기)을 막아요";
     expect(splitPoint(point)).toEqual({ main: point, aside: null });
+  });
+});
+
+describe("카드 모음", () => {
+  const learned = (id: number, lesson: string, learnedOn: string, weak = false): QuestionCard => ({
+    ...card(id, "JPA", weak),
+    lessonKey: lesson,
+    lessonTitle: lesson,
+    learnedOn,
+  });
+  // 서버가 주는 순서: 레슨 순서, 질문 순서
+  const all = [
+    learned(1, "a", "2026-12-01"),
+    learned(2, "a", "2026-12-01", true),
+    learned(3, "b", "2026-12-09"),
+    learned(4, "c", "2026-12-05", true),
+    learned(5, "d", "2026-12-09"),
+    // 레슨의 질문이 나중에 늘면 그 질문만 늦게 배운다. 레슨을 배운 날은 가장 늦은 날이다
+    learned(6, "e", "2026-12-02"),
+    learned(7, "e", "2026-12-12"),
+  ];
+
+  it("놓친 질문만 서버가 준 순서대로 모은다", () => {
+    expect(missedCards(all).map((c) => c.coreQuestionId)).toEqual([2, 4]);
+  });
+
+  it("최근에 배운 레슨을 최근 것부터 고르고, 같은 날이면 과정의 뒤쪽이 먼저다", () => {
+    expect(recentLessons(all).map((l) => l.lessonKey)).toEqual(["e", "d", "b"]);
+    expect(recentLessons(all, 1).map((l) => l.lessonKey)).toEqual(["e"]);
+  });
+
+  it("최근에 배운 레슨의 질문을 모두, 서버가 준 순서대로 모은다", () => {
+    expect(recentCards(all).map((c) => c.coreQuestionId)).toEqual([3, 5, 6, 7]);
+  });
+
+  it("모음을 고르면 그 카드만 남고, 전체는 그대로다", () => {
+    expect(inCollection(all, "missed")).toHaveLength(2);
+    expect(inCollection(all, "recent")).toHaveLength(4);
+    expect(inCollection(all, "all")).toHaveLength(all.length);
   });
 });

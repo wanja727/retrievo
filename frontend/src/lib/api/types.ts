@@ -142,6 +142,10 @@ export interface QuestionCard {
   modelAnswer: string;
   /** 최근 30일의 복습에서 놓친 적이 있는 질문. 카드 복습은 이런 질문을 먼저 낸다 */
   weak: boolean;
+  /** 그 30일 안에서 마지막으로 놓친 날(YYYY-MM-DD). 놓친 적이 없으면 null. "최근에 놓친 질문" 모음이 쓴다 */
+  missedOn: string | null;
+  /** 이 질문을 배운 날(YYYY-MM-DD). "최근에 배운 레슨" 모음이 쓴다 */
+  learnedOn: string;
 }
 
 /** 풀어 본 개념의 진행 상태 */

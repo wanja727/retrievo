@@ -23,6 +23,53 @@ export function inUnit(cards: readonly QuestionCard[], unit: string | null): Que
   return unit === null ? [...cards] : cards.filter((c) => c.unit === unit);
 }
 
+/**
+ * 미리 골라 둔 카드 모음 (2026-12-13). 과정과 장수를 고르는 것은 "무엇을 볼지"를 학습자가 직접 짜야 해서,
+ * 자주 찾는 두 가지를 한 번에 고를 수 있게 했다.
+ * - all: 배운 것 전체. 과정을 골라 좁힐 수 있다
+ * - missed: 최근 30일의 복습에서 놓친 질문만
+ * - recent: 가장 최근에 배운 레슨 몇 개의 질문만
+ */
+export type Collection = "all" | "missed" | "recent";
+
+/** "최근에 배운 레슨"에 넣는 레슨 수. 날짜로 끊지 않는다: 한동안 쉬었다 돌아와도 모음이 비지 않는다 */
+export const RECENT_LESSONS = 3;
+
+/** 최근 30일의 복습에서 놓친 질문. 서버가 준 순서(레슨 순서, 질문 순서) 그대로다 */
+export function missedCards(cards: readonly QuestionCard[]): QuestionCard[] {
+  // 앞 버전의 서버는 이 칸을 주지 않는다 (배포가 화면보다 늦을 때). 없는 것도 놓치지 않은 것으로 본다
+  return cards.filter((c) => c.missedOn != null);
+}
+
+/**
+ * 가장 최근에 배운 레슨들. 레슨을 배운 날은 그 레슨의 질문 가운데 가장 늦게 배운 날이다.
+ * 같은 날 배운 레슨은 과정의 뒤쪽이 먼저다 (배우는 순서가 보통 그렇다). 최근에 배운 것부터 준다
+ */
+export function recentLessons(cards: readonly QuestionCard[], lessons = RECENT_LESSONS): { lessonKey: string; lessonTitle: string }[] {
+  const seen = new Map<string, { lessonKey: string; lessonTitle: string; learnedOn: string; at: number }>();
+  cards.forEach((c, at) => {
+    const lesson = seen.get(c.lessonKey);
+    const learnedOn = c.learnedOn ?? "";
+    if (!lesson) seen.set(c.lessonKey, { lessonKey: c.lessonKey, lessonTitle: c.lessonTitle, learnedOn, at });
+    else if (learnedOn > lesson.learnedOn) lesson.learnedOn = learnedOn;
+  });
+  return [...seen.values()]
+    .sort((a, b) => (a.learnedOn === b.learnedOn ? b.at - a.at : a.learnedOn < b.learnedOn ? 1 : -1))
+    .slice(0, lessons)
+    .map(({ lessonKey, lessonTitle }) => ({ lessonKey, lessonTitle }));
+}
+
+/** 가장 최근에 배운 레슨들의 질문. 서버가 준 순서 그대로다 */
+export function recentCards(cards: readonly QuestionCard[], lessons = RECENT_LESSONS): QuestionCard[] {
+  const keys = new Set(recentLessons(cards, lessons).map((l) => l.lessonKey));
+  return cards.filter((c) => keys.has(c.lessonKey));
+}
+
+/** 고른 모음의 카드 */
+export function inCollection(cards: readonly QuestionCard[], which: Collection): QuestionCard[] {
+  return which === "missed" ? missedCards(cards) : which === "recent" ? recentCards(cards) : [...cards];
+}
+
 /** 고를 수 있는 장수: 카드 수보다 적은 것만. "전부"는 늘 고를 수 있어서 여기에 넣지 않는다 */
 export function sizeChoices(available: number): number[] {
   return DECK_SIZES.filter((n) => n < available);

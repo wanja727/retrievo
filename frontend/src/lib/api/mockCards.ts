@@ -1,3 +1,4 @@
+import { serviceDate } from "../schedule";
 import type { QuestionCard } from "./types";
 
 /*
@@ -177,6 +178,9 @@ const mockBlanks: Record<string, string[]> = {
   "jpa-persistence-context/q4": ["조회할 때 찍어 둔 {스냅샷|스냅숏|스냅샵|snapshot}과 지금 값을 비교해요 (비교는 flush할 때 해요)", "값이 다르면 JPA가 쿼리를 직접 만드는 것이 {변경 감지|더티 체킹|dirty checking}예요"],
 };
 
+/** 레슨마다 배운 날을 다르게 둔다: 목록의 뒤쪽 레슨일수록 최근에 배웠다 */
+const mockLessons = [...new Set(rows.map((row) => row[1]))];
+
 export const mockCards: QuestionCard[] = rows.map(([unit, lessonKey, lessonTitle, anchor, text, points, modelAnswer, weak], i) => ({
   coreQuestionId: 501 + i,
   unit,
@@ -188,4 +192,6 @@ export const mockCards: QuestionCard[] = rows.map(([unit, lessonKey, lessonTitle
   blanks: mockBlanks[`${lessonKey}/${anchor}`] ?? null,
   modelAnswer,
   weak: weak ?? false,
+  missedOn: weak ? serviceDate(-(1 + (i % 5))) : null,
+  learnedOn: serviceDate(-2 - 4 * (mockLessons.length - 1 - mockLessons.indexOf(lessonKey))),
 }));

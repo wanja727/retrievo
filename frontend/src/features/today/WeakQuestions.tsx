@@ -36,8 +36,8 @@ export function WeakQuestions({ questions }: { questions: WeakQuestion[] }) {
           </li>
         ))}
       </ul>
-      <TextButton href="/cards" className="text-accent-ink">
-        놓친 질문부터 카드로 넘겨 보기
+      <TextButton href="/cards?deck=missed" className="text-accent-ink">
+        놓친 질문만 카드로 넘겨 보기
       </TextButton>
     </section>
   );

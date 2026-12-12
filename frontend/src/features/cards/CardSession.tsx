@@ -13,14 +13,17 @@ import {
   buildDeck,
   flip,
   hazyCards,
+  inCollection,
   inUnit,
   isFinished,
   mark,
+  recentLessons,
   sizeChoices,
   splitPoint,
   startRun,
   unitsOf,
   type CardRun,
+  type Collection,
   type DeckSize,
   type Mark,
 } from "@/lib/cards";
@@ -126,13 +129,34 @@ const chip = (on: boolean) =>
     on ? "border-accent bg-accent/15 font-semibold text-accent-ink" : "tile font-medium"
   }`;
 
-/** 시작 전: 과정과 장수를 고른다. 고르지 않아도 바로 시작할 수 있게 전체와 가장 적은 장수가 골라져 있다 */
+/** 주소로 모음을 골라 들어온 경우 (/cards?deck=missed). 오늘 화면의 "자주 놓치는 질문"이 이렇게 보낸다 */
+function collectionFromUrl(): Collection {
+  const deck = new URLSearchParams(window.location.search).get("deck");
+  return deck === "missed" || deck === "recent" ? deck : "all";
+}
+
+/**
+ * 시작 전: 모음, 과정, 장수를 고른다. 고르지 않아도 바로 시작할 수 있게 전체와 가장 적은 장수가 골라져 있다.
+ * 모음(2026-12-13): "최근에 놓친 질문"과 "최근에 배운 레슨"은 한 번 눌러 고른다. 카드가 없는 모음은 보이지 않고,
+ * 배운 레슨이 적어 "최근에 배운 레슨"이 전체와 같을 때도 보이지 않는다. 과정은 전체를 볼 때만 고른다
+ */
 function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: QuestionCard[]) => void }) {
   const units = unitsOf(cards);
+  const missed = inCollection(cards, "missed");
+  const recent = inCollection(cards, "recent");
+  const collections: { key: Collection; label: string; count: number }[] = [
+    { key: "all" as const, label: "배운 것 전체", count: cards.length },
+    { key: "missed" as const, label: "최근에 놓친 질문", count: missed.length },
+    { key: "recent" as const, label: "최근에 배운 레슨", count: recent.length },
+  ].filter((c) => c.key === "all" || (c.count > 0 && (c.key !== "recent" || c.count < cards.length)));
+
+  const [chosen, setChosen] = useState<Collection>(collectionFromUrl);
   const [unit, setUnit] = useState<string | null>(null);
   const [wanted, setWanted] = useState<DeckSize>(() => sizeChoices(cards.length)[0] ?? null);
 
-  const pool = inUnit(cards, unit);
+  // 주소로 고른 모음에 카드가 없으면 전체다
+  const collection = collections.some((c) => c.key === chosen) ? chosen : "all";
+  const pool = collection === "all" ? inUnit(cards, unit) : inCollection(cards, collection);
   const sizes = sizeChoices(pool.length);
   // 과정을 바꿔 카드가 줄면 고른 장수가 맞지 않을 수 있다. 그때는 전부다
   const size = wanted !== null && sizes.includes(wanted) ? wanted : null;
@@ -148,8 +172,40 @@ function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: Ques
           질문을 보고 답을 먼저 떠올린 다음, 카드를 뒤집어 확인해요. 채점하지 않아서 금방 끝나요.
         </p>
 
-        {units.length > 1 && (
-          <section className="mt-8" aria-labelledby="cards-unit-title">
+        {collections.length > 1 && (
+          <section className="mt-8" aria-labelledby="cards-collection-title">
+            <h2 id="cards-collection-title" className="text-[13px] font-medium text-soft">
+              무엇을 볼까요?
+            </h2>
+            <div role="radiogroup" aria-labelledby="cards-collection-title" className="mt-2.5 flex flex-wrap gap-2">
+              {collections.map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={collection === c.key}
+                  onClick={() => setChosen(c.key)}
+                  className={chip(collection === c.key)}
+                >
+                  {c.label}
+                  <span className="text-[13px] font-medium text-soft tabular-nums">{c.count}</span>
+                </button>
+              ))}
+            </div>
+            {collection !== "all" && (
+              <p className="mt-2.5 text-[13px] leading-relaxed text-muted" aria-live="polite">
+                {collection === "missed"
+                  ? "최근 30일의 복습에서 놓친 질문만 모았어요."
+                  : `가장 최근에 배운 레슨이에요: ${recentLessons(cards)
+                      .map((l) => l.lessonTitle)
+                      .join(", ")}`}
+              </p>
+            )}
+          </section>
+        )}
+
+        {collection === "all" && units.length > 1 && (
+          <section className="mt-7" aria-labelledby="cards-unit-title">
             <h2 id="cards-unit-title" className="text-[13px] font-medium text-soft">
               어떤 과정을 볼까요?
             </h2>
@@ -194,12 +250,12 @@ function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: Ques
         )}
 
         <p className="mt-7 text-[13px] leading-relaxed text-soft">
-          {weak > 0 && `복습에서 놓친 적이 있는 질문 ${weak}개를 먼저 넣어요. `}
+          {collection !== "missed" && weak > 0 && `복습에서 놓친 적이 있는 질문 ${weak}개를 먼저 넣어요. `}
           카드 복습은 연습이에요. 다음 복습 날은 바뀌지 않아요.
         </p>
       </div>
       <BottomActions>
-        <PrimaryButton onClick={() => onStart(buildDeck(cards, unit, size))}>
+        <PrimaryButton onClick={() => onStart(buildDeck(pool, null, size))}>
           {count}장 시작하기
           <ArrowRightIcon />
         </PrimaryButton>
