@@ -451,6 +451,7 @@ export function useBlankForm(
 /**
  * 채점한 줄들. 줄마다 맞혔는지를 표로 알리고, 빈칸 자리에 정답을 채워 보이며, 틀린 칸에는 무엇을 적었는지를 단다.
  * 문장 끝 괄호의 풀이는 여기서 처음 보인다.
+ * 받아 주는 다른 답(같은 뜻의 말, 다른 표기)도 줄 밑에 함께 보인다.
  * accepted: 틀렸다고 나왔지만 같은 뜻으로 적었다고 인정한 줄. 맞힌 줄로 보인다. extra: 줄 아래에 붙이는 것 (인정하는 버튼)
  */
 export function BlankLines({
@@ -502,6 +503,18 @@ export function BlankLines({
                 );
               })}
             </p>
+            {/* 받아 주는 다른 답. 적는 동안에는 힌트를 봐야 나오지만, 결과에서는 늘 보인다: 다음에는 어느 말로 적어도 된다는 것을 알려 준다 */}
+            {blanksOf(point).map((blank, j) => {
+              const others = otherAnswers(blank);
+              return (
+                others.length > 0 && (
+                  <p key={j} className="mt-0.5 text-[13px] leading-relaxed text-muted">
+                    {blanksOf(point).length > 1 ? `${shownAnswer(blank)}의 다른 답` : "다른 답"}{" "}
+                    <span className="font-semibold text-ink-2">{others.join(", ")}</span>
+                  </p>
+                )
+              );
+            })}
             {missed.map((m) => (
               <p key={m.answer} className="mt-0.5 text-[13px] leading-relaxed text-muted">
                 {m.typed ? `${m.answer} 자리에 "${m.typed}"라고 적었어요` : `${m.answer} 자리를 비워 뒀어요`}
