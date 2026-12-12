@@ -110,8 +110,9 @@ export function CardSession() {
         again={again}
         // 다시 볼 때는 방금 본 순서 그대로 두지 않고 섞는다
         onAgain={() => begin(buildDeck(marked, null, null), true)}
-        onRestart={() => setDeck(null)}
-        onBack={() => setRun((r) => step(r, -1, deck.length))}
+        // 같은 묶음을 같은 순서로 처음부터. 표시는 그대로 둔다
+        onRestart={() => begin(deck, again)}
+        onEnd={() => setDeck(null)}
       />
     );
   }
@@ -327,15 +328,15 @@ function Faces({
       <div className="deck-face deck-face-back overflow-y-auto px-5 py-6" inert={!flipped} aria-hidden={!flipped}>
         {ribbon}
         {/* 뒷면에도 질문을 둔다: 질문과 답을 한눈에 견줘야 무엇을 놓쳤는지 보인다 */}
-        <p className="pr-8 text-[15px] leading-snug font-semibold tracking-[-0.2px] text-ink-2">{card.text}</p>
+        {/* 글자는 넓은 화면에서 한 단계 키운다 (2026-12-13 사용자 의견). 좁은 화면에서 넘치면 카드 안에서 스크롤한다 */}
+        <p className="pr-8 text-[17px] leading-snug font-semibold tracking-[-0.3px] text-ink-2 lg:text-[19px]">{card.text}</p>
         <div className="mt-4 border-t border-line pt-4">
-          <h2 className="text-[13px] font-medium text-soft">답에 들어 있어야 하는 것</h2>
-          <ul className="mt-2.5 flex flex-col gap-3">
+          <ul className="flex flex-col gap-3">
             {points.map((point) => {
               const { main, aside } = splitPoint(point);
               return (
-                <li key={point} className="flex gap-2.5 text-[15px] leading-relaxed">
-                  <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+                <li key={point} className="flex gap-2.5 text-[16px] leading-relaxed lg:text-[17px]">
+                  <span className="mt-[10px] size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
                   <span>
                     <span className="font-semibold text-ink">
                       <Inline text={main} />
@@ -352,7 +353,7 @@ function Faces({
           </ul>
           <section className="mt-5 rounded-2xl bg-accent-soft px-4 py-3.5">
             <h2 className="text-[13px] font-medium text-accent-ink">모범 답</h2>
-            <p className="mt-1.5 text-[15px] leading-[1.7] text-ink-2">
+            <p className="mt-1.5 text-[15px] leading-[1.7] text-ink-2 lg:text-[16px]">
               <Inline text={card.modelAnswer} />
             </p>
           </section>
@@ -532,7 +533,7 @@ function Flip({
             onClick={() => go(-1)}
             className="tile flex size-14 items-center justify-center rounded-full text-ink transition-[scale] duration-150 active:scale-[0.96] disabled:text-faint motion-reduce:active:scale-100"
           >
-            <ArrowRightIcon className="rotate-180" />
+            <ArrowRightIcon className="rotate-180" strokeWidth={2.2} />
           </button>
           <button
             type="button"
@@ -549,9 +550,12 @@ function Flip({
             type="button"
             aria-label={last ? "마치기" : "다음 카드"}
             onClick={() => go(1)}
-            className="flex size-14 items-center justify-center rounded-full bg-accent-solid text-white transition-[scale] duration-150 active:scale-[0.96] active:bg-accent-solid-press motion-reduce:active:scale-100"
+            // 넘기는 화살표는 양쪽이 같은 흰 버튼이다. 마지막 카드의 마치기만 라벤더로 채운다 (2026-12-13 사용자 의견)
+            className={`flex size-14 items-center justify-center rounded-full transition-[scale] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 ${
+              last ? "bg-accent-solid text-white active:bg-accent-solid-press" : "tile text-ink"
+            }`}
           >
-            {last ? <CheckIcon /> : <ArrowRightIcon />}
+            {last ? <CheckIcon strokeWidth={2.4} /> : <ArrowRightIcon strokeWidth={2.2} />}
           </button>
         </div>
         <button
@@ -571,6 +575,9 @@ function Flip({
   );
 }
 
+/**
+ * 버튼은 둘이다: 카드 복습 종료(카드를 고르는 화면으로)와 처음부터 다시 보기. 다시 볼 카드만 넘겨 보는 것은 목록 옆에 둔다.
+ */
 /** 다 넘긴 뒤: 몇 장을 봤고 몇 장을 다시 볼 카드로 표시했는지. 표시한 카드는 질문을 보여 주고, 눌러서 레슨의 그 부분을 다시 읽을 수 있다 */
 function Done({
   total,
@@ -578,15 +585,17 @@ function Done({
   again,
   onAgain,
   onRestart,
-  onBack,
+  onEnd,
 }: {
   total: number;
   marked: QuestionCard[];
   again: boolean;
+  /** 다시 볼 카드만 넘겨 본다 */
   onAgain: () => void;
+  /** 같은 묶음을 처음부터 다시 본다 */
   onRestart: () => void;
-  /** 마지막 카드로 돌아간다. 화살표를 한 번 더 눌러 끝나 버렸을 때 쓴다 */
-  onBack: () => void;
+  /** 카드를 고르는 화면으로 돌아간다 */
+  onEnd: () => void;
 }) {
   const [peek, setPeek] = useState<QuestionCard | null>(null);
 
@@ -603,9 +612,18 @@ function Done({
 
         {marked.length > 0 && (
           <section className="mt-8" aria-labelledby="marked-title">
-            <h2 id="marked-title" className="px-1 text-[13px] font-medium text-soft">
-              다시 볼 카드
-            </h2>
+            <div className="flex items-center justify-between px-1">
+              <h2 id="marked-title" className="text-[13px] font-medium text-soft">
+                다시 볼 카드
+              </h2>
+              <button
+                type="button"
+                onClick={onAgain}
+                className="relative text-[13px] font-semibold text-accent-ink before:absolute before:-inset-3"
+              >
+                이 {marked.length}장만 넘겨 보기
+              </button>
+            </div>
             <ul className="mt-2 flex flex-col gap-2">
               {marked.map((c) => (
                 <li key={c.coreQuestionId}>
@@ -626,19 +644,10 @@ function Done({
           카드 복습은 연습으로만 남아요. 다음 복습 날은 그대로이고, 그날에는 빈칸을 채워서 확인해요.
         </p>
       </div>
+      {/* 고를 것은 둘만 둔다 (2026-12-13 사용자 의견). 오늘 화면으로는 고르는 화면의 닫기로 간다 */}
       <BottomActions>
-        {marked.length > 0 ? (
-          <>
-            <PrimaryButton onClick={onAgain}>다시 볼 {marked.length}장 넘겨 보기</PrimaryButton>
-            <TextButton href="/">오늘로 돌아가기</TextButton>
-          </>
-        ) : (
-          <>
-            <PrimaryButton href="/">오늘로 돌아가기</PrimaryButton>
-            <TextButton onClick={onRestart}>다른 카드 더 보기</TextButton>
-          </>
-        )}
-        <TextButton onClick={onBack}>마지막 카드로 돌아가기</TextButton>
+        <PrimaryButton onClick={onEnd}>카드 복습 종료</PrimaryButton>
+        <TextButton onClick={onRestart}>처음부터 다시 보기</TextButton>
       </BottomActions>
 
       {peek && (
