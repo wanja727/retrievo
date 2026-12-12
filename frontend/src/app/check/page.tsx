@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FreshOnEntry } from "@/components/ui/FreshOnEntry";
 import { ReviewSession } from "@/features/check/ReviewSession";
 
 export const metadata: Metadata = {
@@ -6,5 +7,9 @@ export const metadata: Metadata = {
 };
 
 export default function CheckPage() {
-  return <ReviewSession />;
+  return (
+    <FreshOnEntry>
+      <ReviewSession />
+    </FreshOnEntry>
+  );
 }
