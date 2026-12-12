@@ -11,6 +11,7 @@ import {
   missedCards,
   recentCards,
   recentLessons,
+  setMark,
   sizeChoices,
   splitPoint,
   startRun,
@@ -31,6 +32,7 @@ function card(id: number, unit: string, weak = false): QuestionCard {
     blanks: null,
     modelAnswer: "모범 답",
     weak,
+    marked: false,
     missedOn: weak ? "2026-12-10" : null,
     learnedOn: "2026-12-01",
   };
@@ -168,6 +170,13 @@ describe("카드 넘기기", () => {
     expect(markedCards(deck, run).map((c) => c.coreQuestionId)).toEqual([1, 3]);
   });
 
+  it("자리를 짚어 표시를 켜고 끌 수 있고, 이미 그 상태면 그대로다", () => {
+    const on = setMark(startRun(), 2, true);
+    expect(on.marked).toEqual([2]);
+    expect(setMark(on, 2, true)).toBe(on);
+    expect(setMark(on, 2, false).marked).toEqual([]);
+  });
+
   it("표시해 둔 채로 시작할 수 있다", () => {
     expect(isMarked(startRun([0, 1]))).toBe(true);
   });
@@ -223,5 +232,8 @@ describe("카드 모음", () => {
     expect(inCollection(all, "missed")).toHaveLength(2);
     expect(inCollection(all, "recent")).toHaveLength(4);
     expect(inCollection(all, "all")).toHaveLength(all.length);
+    expect(inCollection(all, "marked")).toEqual([]);
+    const saved = all.map((c) => ({ ...c, marked: c.coreQuestionId === 5 }));
+    expect(inCollection(saved, "marked").map((c) => c.coreQuestionId)).toEqual([5]);
   });
 });

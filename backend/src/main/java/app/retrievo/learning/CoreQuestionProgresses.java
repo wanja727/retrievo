@@ -386,9 +386,10 @@ class CoreQuestionProgresses {
     /**
      * 카드로 넘겨 볼 질문 하나. unit은 과정 이름.
      * missedOn: since부터 지금까지의 복습에서 마지막으로 놓친 날. 놓친 적이 없으면 null이다. 카드 복습은 이런 질문을 먼저 내고, 따로 모아 볼 수도 있다.
-     * learnedOn: 이 질문을 배운 날. 최근에 배운 레슨의 카드를 모을 때 쓴다
+     * learnedOn: 이 질문을 배운 날. 최근에 배운 레슨의 카드를 모을 때 쓴다.
+     * marked: 다시 볼 카드로 표시해 둔 질문 (card_mark)
      */
-    record Card(Core core, String unit, LocalDate missedOn, LocalDate learnedOn) {
+    record Card(Core core, String unit, LocalDate missedOn, LocalDate learnedOn, boolean marked) {
     }
 
     /**
@@ -401,7 +402,9 @@ class CoreQuestionProgresses {
                                (select max(r.service_date) from review_check r
                                  where r.user_id = p.user_id and r.core_question_id = c.id
                                    and not r.passed and r.service_date >= ?) as missed_on,
-                               p.learned_on
+                               p.learned_on,
+                               exists (select 1 from card_mark m
+                                        where m.user_id = p.user_id and m.core_question_id = c.id) as marked
                         from core_question_progress p
                         join core_question c on c.id = p.core_question_id
                         join lesson l on l.id = c.lesson_id
@@ -413,8 +416,33 @@ class CoreQuestionProgresses {
                         """)
                 .params(since, userId)
                 .query((rs, n) -> new Card(toCore(rs), rs.getString("unit"),
-                        rs.getObject("missed_on", LocalDate.class), rs.getObject("learned_on", LocalDate.class)))
+                        rs.getObject("missed_on", LocalDate.class), rs.getObject("learned_on", LocalDate.class),
+                        rs.getBoolean("marked")))
                 .list();
+    }
+
+    /**
+     * 다시 볼 카드로 표시한다. 배운 질문만 표시할 수 있고, 배우지 않은 질문이면 false다.
+     * 이미 표시한 질문이면 그대로 둔다 (처음 표시한 때를 남긴다). 복습 일정은 건드리지 않는다
+     */
+    boolean markCard(long userId, long coreQuestionId, Instant now) {
+        if (!learned(userId, coreQuestionId)) {
+            return false;
+        }
+        jdbc.sql("""
+                        insert into card_mark (user_id, core_question_id, marked_at) values (?, ?, ?)
+                        on conflict (user_id, core_question_id) do nothing
+                        """)
+                .params(userId, coreQuestionId, Timestamp.from(now))
+                .update();
+        return true;
+    }
+
+    /** 표시를 끈다. 표시한 적이 없어도 된다 */
+    void unmarkCard(long userId, long coreQuestionId) {
+        jdbc.sql("delete from card_mark where user_id = ? and core_question_id = ?")
+                .params(userId, coreQuestionId)
+                .update();
     }
 
     /** 쓰이고 있는 핵심 질문 하나 */

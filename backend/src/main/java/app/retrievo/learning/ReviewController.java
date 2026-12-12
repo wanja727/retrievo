@@ -16,13 +16,16 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 핵심 질문 단위의 복습 (ADR-027). 개념 단위의 지연 확인({@link DelayedCheckController})을 대신한다.
@@ -119,11 +122,12 @@ public class ReviewController {
      * 카드 복습의 카드 한 장. 앞면은 질문(text), 뒷면은 포인트와 모범 답이다.
      * unit: 과정 이름. 화면이 과정별로 고를 때 쓴다. weak: 최근 30일의 복습에서 놓친 적이 있는 질문.
      * missedOn: 그 30일 안에서 마지막으로 놓친 날(없으면 null). learnedOn: 이 질문을 배운 날. 화면이 "최근에 놓친 질문", "최근에 배운 레슨" 모음을 만들 때 쓴다.
-     * blanks: 빈칸 채우기 카드의 줄({답|다른 답} 표시가 든 글). 적지 않은 질문은 null이고 화면은 뒤집는 카드로 낸다
+     * blanks: 빈칸 채우기 카드의 줄({답|다른 답} 표시가 든 글). 적지 않은 질문은 null이고 화면은 뒤집는 카드로 낸다.
+     * marked: 다시 볼 카드로 표시해 둔 질문. 화면은 이 표시로 "다시 볼 카드" 모음을 만든다
      */
     public record Card(long coreQuestionId, String lessonKey, String lessonTitle, String unit, String anchor,
             String text, List<String> points, List<String> blanks, String modelAnswer, boolean weak, LocalDate missedOn,
-            LocalDate learnedOn) {
+            LocalDate learnedOn, boolean marked) {
     }
 
     /** 카드 복습에서 "놓친 적이 있다"고 보는 기간(일) */
@@ -132,7 +136,7 @@ public class ReviewController {
     /**
      * 카드 복습에 낼 질문 전부: 배운 질문 가운데 포인트와 모범 답이 있는 것. 졸업한 질문도 낸다.
      * 이미 배운 질문이라 답을 함께 준다 (스스로 체크할 때의 answer-key와 같은 범위). 화면은 질문을 먼저 보이고 누르면 뒤집는다.
-     * 카드 복습의 결과는 받지 않는다: 스스로 매긴 표시는 채점보다 후해서 복습 일정에 반영하지 않는다
+     * 다시 볼 카드 표시(marked)는 저장하지만 복습 일정에는 반영하지 않는다: 스스로 매긴 표시는 채점보다 후하다
      */
     @GetMapping("/api/me/cards")
     public List<Card> cards(@CurrentUser long userId) {
@@ -141,8 +145,27 @@ public class ReviewController {
                 .map(card -> new Card(card.core().id(), card.core().lessonKey(), card.core().lessonTitle(),
                         card.unit(), card.core().key(), card.core().text(), card.core().points(),
                         card.core().blanks(), card.core().answer(), card.missedOn() != null, card.missedOn(),
-                        card.learnedOn()))
+                        card.learnedOn(), card.marked()))
                 .toList();
+    }
+
+    /**
+     * 카드를 다시 볼 카드로 표시한다 (2026-12-13). 배운 질문만 표시할 수 있다. 같은 요청을 다시 보내도 결과는 같다.
+     * 표시는 책갈피일 뿐이다: 복습 일정도 기록도 바꾸지 않는다
+     */
+    @PutMapping("/api/me/cards/{coreQuestionId}/mark")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markCard(@CurrentUser long userId, @PathVariable long coreQuestionId) {
+        if (!progresses.markCard(userId, coreQuestionId, clock.instant())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "배운 질문만 표시할 수 있다");
+        }
+    }
+
+    /** 표시를 끈다. 표시한 적이 없어도 된다 */
+    @DeleteMapping("/api/me/cards/{coreQuestionId}/mark")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unmarkCard(@CurrentUser long userId, @PathVariable long coreQuestionId) {
+        progresses.unmarkCard(userId, coreQuestionId);
     }
 
     /** 확인할 방법이 없는 질문(포인트도 문제도 없다)은 건너뛴다 */

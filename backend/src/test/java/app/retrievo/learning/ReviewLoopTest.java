@@ -2,6 +2,7 @@ package app.retrievo.learning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -620,6 +621,44 @@ class ReviewLoopTest extends IntegrationTest {
 
         nextDays(ReviewController.CARD_WEAK_DAYS + 1);
         assertThat(getJson("/api/me/cards").get(0).get("weak").asBoolean()).isFalse();
+    }
+
+    @Test
+    void 다시_볼_카드_표시는_켜고_끌_수_있고_일정을_바꾸지_않는다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        answerProblem("b1", "1", "LESSON");
+        long q1 = coreQuestionId("q1");
+        assertThat(getJson("/api/me/cards").get(0).get("marked").asBoolean()).isFalse();
+        Map<String, Object> before = progress("q1");
+
+        // 같은 표시를 두 번 보내도 한 번이다
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put("/api/me/cards/" + q1 + "/mark").header("X-Dev-User-Id", userId).with(csrf()))
+                    .andExpect(status().isNoContent());
+        }
+        assertThat(count("card_mark")).isEqualTo(1);
+        JsonNode cards = getJson("/api/me/cards");
+        assertThat(cards.get(0).get("marked").asBoolean()).isTrue();
+        assertThat(cards.get(1).get("marked").asBoolean()).isFalse();
+        assertThat(progress("q1")).isEqualTo(before);
+
+        // 끄면 사라지고, 한 번 더 꺼도 된다
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(delete("/api/me/cards/" + q1 + "/mark").header("X-Dev-User-Id", userId).with(csrf()))
+                    .andExpect(status().isNoContent());
+        }
+        assertThat(count("card_mark")).isZero();
+        assertThat(getJson("/api/me/cards").get(0).get("marked").asBoolean()).isFalse();
+    }
+
+    @Test
+    void 배우지_않은_질문은_다시_볼_카드로_표시할_수_없다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        mvc.perform(put("/api/me/cards/" + coreQuestionId("q2") + "/mark").header("X-Dev-User-Id", userId).with(csrf()))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/me/cards/" + coreQuestionId("q1") + "/mark").with(csrf()))
+                .andExpect(status().isUnauthorized());
+        assertThat(count("card_mark")).isZero();
     }
 
     @Test

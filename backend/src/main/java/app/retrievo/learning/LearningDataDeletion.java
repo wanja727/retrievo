@@ -24,6 +24,7 @@ class LearningDataDeletion implements UserDataOwner {
         delete("delete from grading_incident where user_id = ?", userId);
         delete("delete from review_check where user_id = ?", userId);
         delete("delete from explanation_answer where user_id = ?", userId);
+        delete("delete from card_mark where user_id = ?", userId);
         delete("delete from core_question_progress where user_id = ?", userId);
         delete("delete from concept_progress where user_id = ?", userId);
         delete("delete from delayed_check where user_id = ?", userId);

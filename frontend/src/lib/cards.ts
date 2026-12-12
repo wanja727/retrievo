@@ -29,8 +29,9 @@ export function inUnit(cards: readonly QuestionCard[], unit: string | null): Que
  * - all: 배운 것 전체. 과정을 골라 좁힐 수 있다
  * - missed: 최근 30일의 복습에서 놓친 질문만
  * - recent: 가장 최근에 배운 레슨 몇 개의 질문만
+ * - marked: 다시 볼 카드로 표시해 둔 질문만. 표시는 서버에 남아서 다음에 들어와도, 다른 기기에서도 모인다
  */
-export type Collection = "all" | "missed" | "recent";
+export type Collection = "all" | "missed" | "recent" | "marked";
 
 /** "최근에 배운 레슨"에 넣는 레슨 수. 날짜로 끊지 않는다: 한동안 쉬었다 돌아와도 모음이 비지 않는다 */
 export const RECENT_LESSONS = 3;
@@ -67,7 +68,11 @@ export function recentCards(cards: readonly QuestionCard[], lessons = RECENT_LES
 
 /** 고른 모음의 카드 */
 export function inCollection(cards: readonly QuestionCard[], which: Collection): QuestionCard[] {
-  return which === "missed" ? missedCards(cards) : which === "recent" ? recentCards(cards) : [...cards];
+  if (which === "missed") return missedCards(cards);
+  if (which === "recent") return recentCards(cards);
+  // 앞 버전의 서버는 marked를 주지 않는다. 없는 것은 표시하지 않은 것으로 본다
+  if (which === "marked") return cards.filter((c) => c.marked === true);
+  return [...cards];
 }
 
 /** 고를 수 있는 장수: 카드 수보다 적은 것만. "전부"는 늘 고를 수 있어서 여기에 넣지 않는다 */
@@ -142,12 +147,16 @@ export function step(run: CardRun, by: 1 | -1, total: number): CardRun {
   return index === run.index ? run : { ...run, index, flipped: false };
 }
 
+/** 그 자리의 카드를 표시하거나(on) 표시를 끈다. 이미 그 상태면 그대로다 */
+export function setMark(run: CardRun, index: number, on: boolean): CardRun {
+  if (run.marked.includes(index) === on) return run;
+  const marked = on ? [...run.marked, index].sort((a, b) => a - b) : run.marked.filter((i) => i !== index);
+  return { ...run, marked };
+}
+
 /** 지금 카드를 다시 볼 카드로 표시하거나 표시를 끈다. 앞면에서도 된다 */
 export function toggleMark(run: CardRun): CardRun {
-  const marked = run.marked.includes(run.index)
-    ? run.marked.filter((i) => i !== run.index)
-    : [...run.marked, run.index].sort((a, b) => a - b);
-  return { ...run, marked };
+  return setMark(run, run.index, !run.marked.includes(run.index));
 }
 
 export function isMarked(run: CardRun): boolean {
