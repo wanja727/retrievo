@@ -77,6 +77,22 @@ export function durationLabel(seconds: number): string {
   return m === 0 ? `${h}시간` : `${h}시간 ${m}분`;
 }
 
+/**
+ * 달력에서 처음에 골라 둘 날. 이번 달이면 오늘, 지난 달이면 그 달에 마지막으로 학습한 날이다. 학습한 날이 없는 지난 달은 없다(null)
+ */
+export function defaultDay(days: StudyDay[]): string | null {
+  const today = days.find((d) => d.isToday);
+  if (today) return today.date;
+  const studied = days.filter((d) => d.mark !== "none");
+  return studied.length > 0 ? studied[studied.length - 1].date : null;
+}
+
+/** "12일 토요일" */
+export function dayLabel(date: string): string {
+  const weekday = ["일", "월", "화", "수", "목", "금", "토"][new Date(`${date}T00:00:00Z`).getUTCDay()];
+  return `${Number(date.slice(8))}일 ${weekday}요일`;
+}
+
 export interface MonthSummary {
   /** 답을 낸 날 수 */
   studied: number;

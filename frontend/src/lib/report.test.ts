@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { StudyDay } from "./activity";
 import {
   calendarWeeks,
+  dayLabel,
+  defaultDay,
   durationLabel,
   firstMonth,
   monthDates,
@@ -68,6 +70,29 @@ describe("학습한 시간", () => {
 
   it("분과 시간으로 말하고 1분이 안 되면 말하지 않는다", () => {
     expect([59, 60, 2820, 3600, 12_000].map(durationLabel)).toEqual(["", "1분", "47분", "1시간", "3시간 20분"]);
+  });
+});
+
+describe("달력에서 고른 날", () => {
+  const day = (date: string, mark: "none" | "some" | "done", isToday = false) => ({
+    date,
+    lessons: 0,
+    reviews: 0,
+    size: 0,
+    mark,
+    isToday,
+    future: false,
+  });
+
+  it("이번 달은 오늘, 지난 달은 마지막으로 학습한 날을 골라 둔다", () => {
+    expect(defaultDay([day("2026-12-11", "done"), day("2026-12-12", "none", true)])).toBe("2026-12-12");
+    expect(defaultDay([day("2026-11-03", "some"), day("2026-11-20", "done"), day("2026-11-21", "none")])).toBe("2026-11-20");
+    expect(defaultDay([day("2026-10-01", "none")])).toBeNull();
+  });
+
+  it("날짜와 요일로 말한다", () => {
+    expect(dayLabel("2026-12-12")).toBe("12일 토요일");
+    expect(dayLabel("2026-11-01")).toBe("1일 일요일");
   });
 });
 

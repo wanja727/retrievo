@@ -15,6 +15,8 @@ import { appLessonHref, asLessonSection } from "@/lib/lessonProgress";
 import { WEEKDAYS } from "@/lib/memory";
 import {
   calendarWeeks,
+  dayLabel,
+  defaultDay,
   durationLabel,
   firstMonth,
   monthDates,
@@ -299,14 +301,44 @@ const DAY_NOTE: Record<StudyDay["mark"], string> = { done: "할 일을 다 함",
  * 학습한 날: 달력은 어느 날 했는지를, 아래 막대는 날마다 얼마나 했는지를 보여 준다 (2026-12-12, 잔디 대신).
  * 표시는 오늘 화면의 연속 학습 줄과 같다: 조금 한 날은 옅은 면에 체크, 다 한 날은 채운 면에 체크, 오늘은 테두리.
  * 기록을 받는 최근 26주 안에서 달을 넘겨 본다.
+ * 날을 누르면 그날 학습한 양과 시간을 달력 아래에 말한다 (2026-12-12 사용자 의견: 시간을 달의 합계로만 보여 주지 말고 날마다도).
+ * 달력의 칸에 시간을 적지 않은 것은 좁은 폰에서 칸마다 글이 두 줄이 되어 표시가 묻혀서다.
  * 학습한 시간은 화면이 잰 값이다 (lib/studyClock.ts). 재기 시작한 2026-12-12 전의 달처럼 잰 것이 없으면 그 문장을 보여 주지 않는다
  */
+/** 달력에서 고른 날에 학습한 양과 시간. 시간은 잰 것이 있는 날에만 말한다 (재기 전의 날에는 없다) */
+function DayDetail({ day, seconds }: { day: StudyDay; seconds: number }) {
+  const amount = studyBarLabel(day);
+  const time = seconds >= 60 ? durationLabel(seconds) : seconds > 0 ? "1분 미만" : "";
+  return (
+    <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface px-3.5 py-3" aria-live="polite">
+      <div className="min-w-0">
+        <p className="text-[13px] font-semibold">
+          {dayLabel(day.date)}
+          {day.isToday && <span className="ml-1.5 font-normal text-accent-ink">오늘</span>}
+        </p>
+        <p className="mt-0.5 text-[12px] text-muted">{amount || (time ? "답을 낸 것은 없어요" : "학습한 기록이 없어요")}</p>
+      </div>
+      {time && (
+        <p className="shrink-0 text-right text-[12px] text-muted">
+          학습한 시간
+          <b className="block text-[15px] font-semibold text-ink tabular-nums">{time}</b>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function CalendarSection({ input, studyTime }: { input: StudyInput; studyTime: Report["studyTime"] }) {
   const thisMonth = monthOf(input.today);
   const first = firstMonth(input.today);
   const [month, setMonth] = useState(thisMonth);
+  const [picked, setPicked] = useState<string | null>(null);
   const days = studyDays(monthDates(month), input);
   const byDate = new Map(days.map((d) => [d.date, d]));
+  // 고른 날이 지금 보는 달의 것이 아니면(달을 넘겼다) 그 달의 기본 날로 돌아간다
+  const selectedDate = picked && monthOf(picked) === month ? picked : defaultDay(days);
+  const selected = selectedDate ? byDate.get(selectedDate) : undefined;
+  const secondsOn = new Map(studyTime.map((d) => [d.date, d.seconds]));
   const summary = monthSummary(days);
   const max = maxSize(days);
   const studied = durationLabel(monthSeconds(month, studyTime));
@@ -353,16 +385,32 @@ function CalendarSection({ input, studyTime }: { input: StudyInput; studyTime: R
             const day = date ? byDate.get(date) : undefined;
             if (!day) return <li key={`blank-${i}`} aria-hidden="true" />;
             const n = Number(day.date.slice(8));
+            const isSelected = day.date === selectedDate;
+            const numberTone = isSelected
+              ? "bg-ink font-semibold text-white"
+              : day.isToday
+                ? "font-semibold text-accent-ink"
+                : day.future
+                  ? "text-faint"
+                  : "text-soft";
             return (
-              <li key={day.date} className="flex flex-col items-center gap-1">
-                <DayDot day={day} size="sm" />
-                <span className={`text-[11px] tabular-nums ${day.isToday ? "font-semibold text-accent-ink" : day.future ? "text-faint" : "text-soft"}`}>
-                  {n}
-                  <span className="sr-only">
-                    일{day.isToday ? " 오늘" : ""}
-                    {day.mark === "none" ? "" : `, ${DAY_NOTE[day.mark]}`}
+              <li key={day.date}>
+                <button
+                  type="button"
+                  disabled={day.future}
+                  aria-pressed={isSelected}
+                  onClick={() => setPicked(day.date)}
+                  className="flex w-full flex-col items-center gap-1 rounded-lg py-0.5 transition-transform active:scale-95 disabled:active:scale-100"
+                >
+                  <DayDot day={day} size="sm" />
+                  <span className={`min-w-5 rounded-full px-1 text-[11px] tabular-nums ${numberTone}`}>
+                    {n}
+                    <span className="sr-only">
+                      일{day.isToday ? " 오늘" : ""}
+                      {day.mark === "none" ? "" : `, ${DAY_NOTE[day.mark]}`}
+                    </span>
                   </span>
-                </span>
+                </button>
               </li>
             );
           })}
@@ -385,6 +433,8 @@ function CalendarSection({ input, studyTime }: { input: StudyInput; studyTime: R
           조금 한 날
         </span>
       </div>
+
+      {selected && <DayDetail day={selected} seconds={secondsOn.get(selected.date) ?? 0} />}
 
       <div className="mt-5 border-t border-line pt-4">
         <div className="flex items-baseline justify-between">
