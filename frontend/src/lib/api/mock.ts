@@ -591,7 +591,14 @@ export const mockApi: RetrievoApi = {
   withdrawPoint: (answerId, pointIndex) => overridePoint(answerId, pointIndex, false),
 
   // 주소에 ?empty를 붙이면 아직 배운 질문이 없는 화면을 본다
-  cards: () => delay(new URLSearchParams(window.location.search).has("empty") ? [] : mockCards),
+  cards: () => delay(new URLSearchParams(window.location.search).has("empty") ? [] : mockCards.map((c) => ({ ...c }))),
+
+  // 표시는 새로 고칠 때까지 남는다
+  markCard: async (coreQuestionId, on) => {
+    const card = mockCards.find((c) => c.coreQuestionId === coreQuestionId);
+    if (card) card.marked = on;
+    await delay(undefined);
+  },
 
   lessons: () => delay(lessons),
 

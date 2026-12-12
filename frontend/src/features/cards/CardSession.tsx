@@ -17,11 +17,11 @@ import {
   isMarked,
   markedCards,
   recentLessons,
+  setMark,
   sizeChoices,
   splitPoint,
   startRun,
   step,
-  toggleMark,
   unitsOf,
   type CardRun,
   type Collection,
@@ -44,7 +44,8 @@ const fetchCards = () => api.cards();
  *   다시 보고 싶은 카드에만 표시를 켠다
  * - 모든 카드를 뒤집는 카드로 낸다 (2026-12-11). 빈칸 채우기는 매일 복습이 맡고, 카드는 단서 없이 앞면의 질문만 보고 답을 떠올리는 연습을 맡는다.
  *   뒷면에는 빈칸 문장(card.blanks)의 줄을 빈칸 없이 보인다. 빈칸 문장이 없는 질문은 채점용 포인트를 보인다
- * - 표시는 이 화면 안에서만 쓴다. 서버에 보내지 않고 복습 일정도 바꾸지 않는다: 스스로 매긴 표시는 채점보다 후하다
+ * - 다시 볼 카드 표시는 서버에 저장한다 (2026-12-13). 다음에 들어와도, 다른 기기에서도 "다시 볼 카드" 모음으로 모인다.
+ *   복습 일정은 바꾸지 않는다: 스스로 매긴 표시는 채점보다 후하다
  * - 다 넘기면 다시 볼 카드로 표시한 것을 보여 주고, 그 카드만 다시 넘겨 볼 수 있다
  */
 export function CardSession() {
@@ -54,6 +55,10 @@ export function CardSession() {
   const [run, setRun] = useState<CardRun>(startRun);
   /** 다시 볼 카드만 넘겨 보는 바퀴인지 */
   const [again, setAgain] = useState(false);
+  /** 이 화면에서 바꾼 표시 (질문 id → 표시 여부). 받아 온 카드의 marked 위에 덮는다 */
+  const [changed, setChanged] = useState<Record<number, boolean>>({});
+  /** 표시를 저장하지 못했는지. 다음에 저장되면 지운다 */
+  const [saveFailed, setSaveFailed] = useState(false);
 
   if (load.status === "loading") {
     return <SessionSkeleton />;
@@ -62,19 +67,39 @@ export function CardSession() {
     return <LoadError what="카드를" message={load.message} onRetry={retry} />;
   }
 
-  const begin = (cards: QuestionCard[], isAgain: boolean) => {
-    setDeck(cards);
-    // 다시 볼 카드만 넘길 때는 모두 표시한 채로 시작한다. 이제 아는 카드의 표시를 끄면 된다
-    setRun(startRun(isAgain ? cards.map((_, i) => i) : []));
+  const isOn = (card: QuestionCard) => changed[card.coreQuestionId] ?? card.marked === true;
+  const cards = load.data.map((c) => ({ ...c, marked: isOn(c) }));
+
+  const begin = (picked: QuestionCard[], isAgain: boolean) => {
+    setDeck(picked);
+    // 전에 표시해 둔 카드는 표시한 채로 나온다. 이제 아는 카드의 표시를 끄면 된다
+    setRun(startRun(picked.flatMap((c, i) => (isOn(c) ? [i] : []))));
     setAgain(isAgain);
     window.scrollTo(0, 0);
+  };
+
+  /** 지금 카드의 표시를 켜거나 끄고 서버에 저장한다. 화면은 먼저 바꾸고, 저장하지 못하면 되돌린다 */
+  const toggle = (card: QuestionCard, index: number) => {
+    const on = !run.marked.includes(index);
+    const apply = (value: boolean) => {
+      setRun((r) => setMark(r, index, value));
+      setChanged((c) => ({ ...c, [card.coreQuestionId]: value }));
+    };
+    apply(on);
+    api.markCard(card.coreQuestionId, on).then(
+      () => setSaveFailed(false),
+      () => {
+        apply(!on);
+        setSaveFailed(true);
+      },
+    );
   };
 
   if (load.data.length === 0) {
     return <Empty />;
   }
   if (!deck) {
-    return <Setup cards={load.data} onStart={(cards) => begin(cards, false)} />;
+    return <Setup cards={cards} onStart={(picked) => begin(picked, false)} />;
   }
   if (isFinished(run, deck.length)) {
     const marked = markedCards(deck, run);
@@ -105,7 +130,8 @@ export function CardSession() {
       again={again}
       onFlip={() => setRun(flip)}
       onStep={(by) => setRun((r) => step(r, by, deck.length))}
-      onMark={() => setRun(toggleMark)}
+      onMark={() => toggle(card, run.index)}
+      saveFailed={saveFailed}
     />
   );
 }
@@ -135,7 +161,7 @@ const chip = (on: boolean) =>
 /** 주소로 모음을 골라 들어온 경우 (/cards?deck=missed). 오늘 화면의 "자주 놓치는 질문"이 이렇게 보낸다 */
 function collectionFromUrl(): Collection {
   const deck = new URLSearchParams(window.location.search).get("deck");
-  return deck === "missed" || deck === "recent" ? deck : "all";
+  return deck === "missed" || deck === "recent" || deck === "marked" ? deck : "all";
 }
 
 /**
@@ -151,6 +177,7 @@ function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: Ques
     { key: "all" as const, label: "배운 것 전체", count: cards.length },
     { key: "missed" as const, label: "최근에 놓친 질문", count: missed.length },
     { key: "recent" as const, label: "최근에 배운 레슨", count: recent.length },
+    { key: "marked" as const, label: "다시 볼 카드", count: inCollection(cards, "marked").length },
   ].filter((c) => c.key === "all" || (c.count > 0 && (c.key !== "recent" || c.count < cards.length)));
 
   const [chosen, setChosen] = useState<Collection>(collectionFromUrl);
@@ -199,7 +226,9 @@ function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: Ques
               <p className="mt-2.5 text-[13px] leading-relaxed text-muted" aria-live="polite">
                 {collection === "missed"
                   ? "최근 30일의 복습에서 놓친 질문만 모았어요."
-                  : `가장 최근에 배운 레슨이에요: ${recentLessons(cards)
+                  : collection === "marked"
+                    ? "카드를 넘기다 다시 볼 카드로 표시해 둔 질문이에요. 이제 아는 카드는 표시를 끄면 빠져요."
+                    : `가장 최근에 배운 레슨이에요: ${recentLessons(cards)
                       .map((l) => l.lessonTitle)
                       .join(", ")}`}
               </p>
@@ -370,6 +399,7 @@ function Flip({
   onFlip,
   onStep,
   onMark,
+  saveFailed,
 }: {
   card: QuestionCard;
   /** 뒷면에 보일 줄. 빈칸 문장이 있으면 그 줄, 없으면 채점용 포인트 */
@@ -382,6 +412,8 @@ function Flip({
   onFlip: () => void;
   onStep: (by: 1 | -1) => void;
   onMark: () => void;
+  /** 표시를 저장하지 못했는지 */
+  saveFailed: boolean;
 }) {
   const [peeking, setPeeking] = useState(false);
   /** 방금 넘긴 방향과, 날아가는 카드의 잔상. n은 넘길 때마다 올라서 같은 움직임을 다시 튼다 */
@@ -487,6 +519,11 @@ function Flip({
       </div>
 
       <BottomActions enter={false}>
+        {saveFailed && (
+          <p role="status" className="pb-2 text-center text-[13px] text-soft">
+            표시를 저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요
+          </p>
+        )}
         <div className="grid grid-cols-[56px_1fr_56px] items-center gap-2">
           <button
             type="button"

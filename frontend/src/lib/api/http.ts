@@ -87,6 +87,7 @@ export const httpApi: RetrievoApi = {
     }),
   answerKey: (coreQuestionId: number) => request<AnswerKey>(`/api/me/core-questions/${coreQuestionId}/answer-key`),
   cards: () => request<QuestionCard[]>("/api/me/cards"),
+  markCard: (coreQuestionId, on) => request<void>(`/api/me/cards/${coreQuestionId}/mark`, { method: on ? "PUT" : "DELETE" }),
   lessons: () => request<LessonSummary[]>("/api/lessons"),
   lesson: (lessonId: number) => request<LessonDetail>(`/api/lessons/${lessonId}`),
   lessonQuestions: (lessonId: number) => request<QuestionView[]>(`/api/lessons/${lessonId}/questions`),

@@ -146,6 +146,8 @@ export interface QuestionCard {
   missedOn: string | null;
   /** 이 질문을 배운 날(YYYY-MM-DD). "최근에 배운 레슨" 모음이 쓴다 */
   learnedOn: string;
+  /** 다시 볼 카드로 표시해 둔 질문 (2026-12-13). 서버에 저장해서 다른 기기에서도 보인다. "다시 볼 카드" 모음이 쓴다 */
+  marked: boolean;
 }
 
 /** 풀어 본 개념의 진행 상태 */
@@ -388,8 +390,10 @@ export interface RetrievoApi {
   withdrawPoint(answerId: number, pointIndex: number): Promise<ExplanationResult>;
   /** 스스로 체크할 때 보는 포인트와 모범 답 */
   answerKey(coreQuestionId: number): Promise<AnswerKey>;
-  /** 카드 복습에 낼 카드 전부: 배운 질문 가운데 포인트와 모범 답이 있는 것. 결과는 서버에 보내지 않는다 */
+  /** 카드 복습에 낼 카드 전부: 배운 질문 가운데 포인트와 모범 답이 있는 것 */
   cards(): Promise<QuestionCard[]>;
+  /** 카드를 다시 볼 카드로 표시하거나(on) 표시를 끈다. 책갈피일 뿐 복습 일정은 바뀌지 않는다 */
+  markCard(coreQuestionId: number, on: boolean): Promise<void>;
   lessons(): Promise<LessonSummary[]>;
   lesson(lessonId: number): Promise<LessonDetail>;
   /** 레슨의 판정 문제. 정답과 해설은 담지 않는다 */

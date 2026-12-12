@@ -192,6 +192,7 @@ export const mockCards: QuestionCard[] = rows.map(([unit, lessonKey, lessonTitle
   blanks: mockBlanks[`${lessonKey}/${anchor}`] ?? null,
   modelAnswer,
   weak: weak ?? false,
+  marked: false,
   missedOn: weak ? serviceDate(-(1 + (i % 5))) : null,
   learnedOn: serviceDate(-2 - 4 * (mockLessons.length - 1 - mockLessons.indexOf(lessonKey))),
 }));
