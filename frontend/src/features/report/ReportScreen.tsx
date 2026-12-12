@@ -139,10 +139,35 @@ function CurveSection({ report }: { report: Report }) {
   const values = rates.map(percent);
   const known = values.map((v, i) => ({ v, i })).filter((p): p is { v: number; i: number } => p.v !== null);
   const W = 342;
-  const H = 140;
+  // 위쪽에 숫자가 들어갈 자리(16)를 둔다. 없으면 100%에 가까운 점의 숫자가 그림 밖으로 나가 보이지 않는다 (2026-12-13)
+  const TOP = 26;
+  const BASE = TOP + 120;
+  const H = BASE + 10;
   const xs = [8, 90, 171, 253, 334];
-  const y = (v: number) => +(130 - v * 1.2).toFixed(1);
+  const y = (v: number) => +(BASE - v * 1.2).toFixed(1);
   const last = known.at(-1);
+  /**
+   * 점마다 숫자를 둘 자리. 기본은 점 바로 위다. 양 끝의 숫자는 그림 안쪽으로 붙인다.
+   * 선이 가파르면 숫자가 선에 걸려서 선이 지나지 않는 쪽으로 옮긴다: 가파르게 내려온 점은 오른쪽 위, 가파르게 올라갈 점은 왼쪽 위,
+   * 골짜기와 가파르게 내려와 끝난 점은 아래. 그래도 스치는 선과 가로줄은 숫자의 흰 테두리가 가린다
+   */
+  const STEEP = 30;
+  const labelAt = (n: number) => {
+    const p = known[n];
+    const cy = y(p.v);
+    const fall = n > 0 ? cy - y(known[n - 1].v) : 0;
+    const rise = n < known.length - 1 ? cy - y(known[n + 1].v) : 0;
+    const first = p.i === 0;
+    const end = p.i === xs.length - 1;
+    const below =
+      cy + 16 < BASE && ((fall > STEEP && rise > STEEP) || (end && fall > STEEP) || (first && rise > STEEP));
+    const side = first || end || below ? 0 : fall > STEEP ? 1 : rise > STEEP ? -1 : 0;
+    return {
+      x: xs[p.i] + side * 5,
+      y: below ? cy + 16 : cy - 9,
+      anchor: first || side === 1 ? ("start" as const) : end || side === -1 ? ("end" as const) : ("middle" as const),
+    };
+  };
 
   return (
     <section className="card fade-up mx-4 mt-4 px-5 py-5" style={{ animationDelay: "50ms" }} aria-labelledby="curve-title">
@@ -164,9 +189,9 @@ function CurveSection({ report }: { report: Report }) {
           viewBox={`0 0 ${W} ${H}`}
           className="mt-4 block"
         >
-          <line x1="0" y1="10" x2={W} y2="10" stroke="var(--color-line)" />
-          <line x1="0" y1="70" x2={W} y2="70" stroke="var(--color-line)" />
-          <line x1="0" y1="130" x2={W} y2="130" stroke="var(--color-line-strong)" />
+          <line x1="0" y1={TOP} x2={W} y2={TOP} stroke="var(--color-line)" />
+          <line x1="0" y1={TOP + 60} x2={W} y2={TOP + 60} stroke="var(--color-line)" />
+          <line x1="0" y1={BASE} x2={W} y2={BASE} stroke="var(--color-line-strong)" />
           {known.length > 1 && (
             <polyline
               points={known.map((p) => `${xs[p.i]},${y(p.v)}`).join(" ")}
@@ -178,27 +203,37 @@ function CurveSection({ report }: { report: Report }) {
             />
           )}
           {known.map((p) => (
-            <g key={p.i}>
-              <circle
-                cx={xs[p.i]}
-                cy={y(p.v)}
-                r={p === last ? 4 : 2.5}
-                fill={p === last ? "var(--color-accent)" : "#FFFFFF"}
-                stroke="var(--color-accent)"
-                strokeWidth="1.4"
-              />
+            <circle
+              key={p.i}
+              cx={xs[p.i]}
+              cy={y(p.v)}
+              r={p === last ? 4 : 2.5}
+              fill={p === last ? "var(--color-accent)" : "#FFFFFF"}
+              stroke="var(--color-accent)"
+              strokeWidth="1.4"
+            />
+          ))}
+          {/* 숫자는 선과 점 위에 그리고, 흰 테두리로 아래에 깔린 선을 가린다 */}
+          {known.map((p, n) => {
+            const at = labelAt(n);
+            return (
               <text
-                x={xs[p.i]}
-                y={y(p.v) - 9}
-                textAnchor={p.i === 0 ? "start" : p.i === 3 ? "end" : "middle"}
+                key={p.i}
+                x={at.x}
+                y={at.y}
+                textAnchor={at.anchor}
                 fontSize="11"
                 fontWeight={p === last ? 600 : 400}
                 fill={p === last ? "var(--color-accent-ink)" : "var(--color-soft)"}
+                stroke="#FFFFFF"
+                strokeWidth="3"
+                strokeLinejoin="round"
+                paintOrder="stroke"
               >
                 {p.v}%
               </text>
-            </g>
-          ))}
+            );
+          })}
         </svg>
       )}
       {/* 라벨은 곡선의 점과 같은 가로 자리에 둔다. 양 끝은 안쪽으로 붙이고 가운데는 점에 맞춘다 */}

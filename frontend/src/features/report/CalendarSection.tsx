@@ -176,7 +176,7 @@ function MonthView({
             if (!day) return <li key={`blank-${i}`} aria-hidden="true" />;
             const isSelected = day.date === selectedDate;
             const numberTone = isSelected
-              ? "bg-ink font-semibold text-white"
+              ? "bg-accent-solid font-semibold text-white"
               : day.isToday
                 ? "font-semibold text-accent-ink"
                 : day.future
