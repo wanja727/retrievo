@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { StudyDay } from "./activity";
-import { calendarWeeks, firstMonth, monthDates, monthSummary, percent, shiftMonth, unitRecallRows } from "./report";
+import {
+  calendarWeeks,
+  durationLabel,
+  firstMonth,
+  monthDates,
+  monthSeconds,
+  monthSummary,
+  percent,
+  shiftMonth,
+  unitRecallRows,
+} from "./report";
 
 describe("percent", () => {
   it("표본이 없으면 null, 있으면 반올림한 백분율", () => {
@@ -42,6 +52,22 @@ describe("달력", () => {
 
   it("기록을 받는 26주의 첫날이 든 달까지 넘겨 볼 수 있다", () => {
     expect(firstMonth("2026-12-12")).toBe("2026-06");
+  });
+});
+
+describe("학습한 시간", () => {
+  it("그 달의 시간만 더한다", () => {
+    const days = [
+      { date: "2026-11-30", seconds: 600 },
+      { date: "2026-12-01", seconds: 900 },
+      { date: "2026-12-12", seconds: 1500 },
+    ];
+    expect(monthSeconds("2026-12", days)).toBe(2400);
+    expect(monthSeconds("2026-10", days)).toBe(0);
+  });
+
+  it("분과 시간으로 말하고 1분이 안 되면 말하지 않는다", () => {
+    expect([59, 60, 2820, 3600, 12_000].map(durationLabel)).toEqual(["", "1분", "47분", "1시간", "3시간 20분"]);
   });
 });
 

@@ -31,8 +31,10 @@ public class ReportController {
     private final JdbcClient jdbc;
     private final Clock clock;
     private final DayActivity dayActivity;
+    private final StudyTimeController studyTime;
 
-    ReportController(JdbcClient jdbc, Clock clock, DayActivity dayActivity) {
+    ReportController(JdbcClient jdbc, Clock clock, DayActivity dayActivity, StudyTimeController studyTime) {
+        this.studyTime = studyTime;
         this.jdbc = jdbc;
         this.clock = clock;
         this.dayActivity = dayActivity;
@@ -65,18 +67,20 @@ public class ReportController {
     /**
      * activity: 최근 26주 동안 답을 낸 날 ({@link DayActivity.Day}. 답이 없는 날은 빠진다).
      * weakQuestions: 최근 30일의 복습에서 놓친 질문. 많이 놓친 것부터, 같으면 최근에 놓친 것부터 5개까지.
-     * unitRecall: 최근 30일에 복습한 과정마다의 통과율. 과정 순서대로 주고, 복습이 없던 과정은 빠진다
+     * unitRecall: 최근 30일에 복습한 과정마다의 통과율. 과정 순서대로 주고, 복습이 없던 과정은 빠진다.
+     * studyTime: 최근 26주 동안 날마다 학습한 시간(초). 화면이 잰 값이고 없는 날은 빠진다 ({@link StudyTimeController})
      */
     public record Report(LocalDate today, Curve curve, List<DayActivity.Day> activity,
-            List<WeakQuestion> weakQuestions, List<UnitRecall> unitRecall) {
+            List<WeakQuestion> weakQuestions, List<UnitRecall> unitRecall, List<StudyTimeController.Day> studyTime) {
     }
 
     @GetMapping("/api/me/report")
     public Report report(@CurrentUser long userId) {
         LocalDate today = ServiceDates.today(clock);
         LocalDate recent = today.minusDays(RECENT_DAYS);
-        return new Report(today, curve(userId), dayActivity.since(userId, today.minusDays(ACTIVITY_DAYS - 1)),
-                weakQuestions(userId, recent), unitRecall(userId, recent));
+        LocalDate from = today.minusDays(ACTIVITY_DAYS - 1);
+        return new Report(today, curve(userId), dayActivity.since(userId, from),
+                weakQuestions(userId, recent), unitRecall(userId, recent), studyTime.since(userId, from));
     }
 
     private Curve curve(long userId) {

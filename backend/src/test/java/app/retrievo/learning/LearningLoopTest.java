@@ -526,6 +526,33 @@ class LearningLoopTest extends IntegrationTest {
     }
 
     @Test
+    void 학습한_시간은_날마다_더해서_쌓고_기록에_준다() throws Exception {
+        addStudyTime(30).andExpect(status().isNoContent());
+        addStudyTime(45).andExpect(status().isNoContent());
+        clock.advance(Duration.ofDays(1));
+        addStudyTime(300).andExpect(status().isNoContent());
+
+        JsonNode days = getJson("/api/me/report").get("studyTime");
+        assertThat(days).hasSize(2);
+        assertThat(days.get(0).get("date").asText()).isEqualTo(DAY0.toString());
+        assertThat(days.get(0).get("seconds").asInt()).isEqualTo(75);
+        assertThat(days.get(1).get("seconds").asInt()).isEqualTo(300);
+
+        // 한 번에 받는 크기를 넘거나 0 이하면 받지 않는다
+        addStudyTime(301).andExpect(status().isBadRequest());
+        addStudyTime(0).andExpect(status().isBadRequest());
+        // 하루의 합은 24시간을 넘지 않는다
+        jdbc.update("update study_time set seconds = 86300 where service_date = ?", DAY0.plusDays(1));
+        addStudyTime(300).andExpect(status().isNoContent());
+        assertThat(getJson("/api/me/report").get("studyTime").get(1).get("seconds").asInt()).isEqualTo(86400);
+    }
+
+    private ResultActions addStudyTime(int seconds) throws Exception {
+        return mvc.perform(post("/api/me/study-time").header("X-Dev-User-Id", userId).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"seconds\": " + seconds + "}"));
+    }
+
+    @Test
     void 로그인하지_않으면_401() throws Exception {
         mvc.perform(get("/api/me/delayed-checks/today")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/me/delayed-checks/today").header("X-Dev-User-Id", 9999))

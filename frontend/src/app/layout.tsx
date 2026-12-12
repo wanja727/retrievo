@@ -3,6 +3,7 @@ import { Inter_Tight, JetBrains_Mono, Noto_Sans_KR } from "next/font/google";
 import { Analytics } from "@/components/Analytics";
 import { GuestResume } from "@/components/GuestResume";
 import { PushSync } from "@/components/PushSync";
+import { StudyTimer } from "@/components/StudyTimer";
 import { apiMode } from "@/lib/api";
 import { RESUME_KEY } from "@/lib/guestResume";
 import { SITE_URL } from "@/lib/site";
@@ -73,6 +74,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <Analytics />
         <PushSync />
+        <StudyTimer />
         <GuestResume />
       </body>
     </html>

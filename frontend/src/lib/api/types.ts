@@ -229,6 +229,8 @@ export interface Report {
   weakQuestions: WeakQuestion[];
   /** 최근 30일에 복습한 과정만, 과정 순서대로 */
   unitRecall: UnitRecall[];
+  /** 최근 26주 동안 날마다 학습한 시간(초). 화면이 잰 값이고(lib/studyClock.ts) 없는 날은 빠진다. 2026-12-12부터 쌓인다 */
+  studyTime: { date: string; seconds: number }[];
 }
 
 /** 오늘 화면. 오늘 복습의 진행, 쌓이는 값들, 이번 주에 낸 답과 최근 기억률. 확인은 핵심 질문 단위의 복습이다 */
@@ -392,6 +394,8 @@ export interface RetrievoApi {
   /** 연습할 문제 하나. 배운 개념만. 아직 안 푼 문제나 가장 오래전에 푼 문제라 방금 틀린 문제와 다르다 (ADR-021) */
   practiceQuestion(conceptId: number): Promise<QuestionView>;
   report(): Promise<Report>;
+  /** 화면이 잰 학습 시간(초)을 오늘의 합계에 더한다. 한 번에 300초까지 (learning/StudyTimeController.java) */
+  addStudyTime(seconds: number): Promise<void>;
   /** 오늘 화면의 진행과 쌓인 값 */
   home(): Promise<Home>;
   me(): Promise<Me>;

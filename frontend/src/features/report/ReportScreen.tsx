@@ -13,7 +13,18 @@ import { api, type Report, type UnitRecall, type WeakQuestion } from "@/lib/api"
 import { mockApi } from "@/lib/api/mock";
 import { appLessonHref, asLessonSection } from "@/lib/lessonProgress";
 import { WEEKDAYS } from "@/lib/memory";
-import { calendarWeeks, firstMonth, monthDates, monthOf, monthSummary, percent, shiftMonth, unitRecallRows } from "@/lib/report";
+import {
+  calendarWeeks,
+  durationLabel,
+  firstMonth,
+  monthDates,
+  monthOf,
+  monthSeconds,
+  monthSummary,
+  percent,
+  shiftMonth,
+  unitRecallRows,
+} from "@/lib/report";
 import { currentSession } from "@/lib/session";
 import { useRemote } from "@/lib/useRemote";
 
@@ -75,7 +86,7 @@ function ReportBody({ data }: { data: ReportData }) {
       </div>
       <div className="contents lg:block lg:[&>:first-child]:mt-1">
         <CurveSection report={report} />
-        <CalendarSection input={input} />
+        <CalendarSection input={input} studyTime={report.studyTime ?? []} />
       </div>
     </div>
   );
@@ -287,9 +298,10 @@ const DAY_NOTE: Record<StudyDay["mark"], string> = { done: "할 일을 다 함",
 /**
  * 학습한 날: 달력은 어느 날 했는지를, 아래 막대는 날마다 얼마나 했는지를 보여 준다 (2026-12-12, 잔디 대신).
  * 표시는 오늘 화면의 연속 학습 줄과 같다: 조금 한 날은 옅은 면에 체크, 다 한 날은 채운 면에 체크, 오늘은 테두리.
- * 기록을 받는 최근 26주 안에서 달을 넘겨 본다
+ * 기록을 받는 최근 26주 안에서 달을 넘겨 본다.
+ * 학습한 시간은 화면이 잰 값이다 (lib/studyClock.ts). 재기 시작한 2026-12-12 전의 달처럼 잰 것이 없으면 그 문장을 보여 주지 않는다
  */
-function CalendarSection({ input }: { input: StudyInput }) {
+function CalendarSection({ input, studyTime }: { input: StudyInput; studyTime: Report["studyTime"] }) {
   const thisMonth = monthOf(input.today);
   const first = firstMonth(input.today);
   const [month, setMonth] = useState(thisMonth);
@@ -297,6 +309,7 @@ function CalendarSection({ input }: { input: StudyInput }) {
   const byDate = new Map(days.map((d) => [d.date, d]));
   const summary = monthSummary(days);
   const max = maxSize(days);
+  const studied = durationLabel(monthSeconds(month, studyTime));
   const monthLabel = `${Number(month.slice(5))}월`;
   const title = month.slice(0, 4) === thisMonth.slice(0, 4) ? monthLabel : `${month.slice(0, 4)}년 ${monthLabel}`;
 
@@ -318,6 +331,12 @@ function CalendarSection({ input }: { input: StudyInput }) {
         ) : (
           <>
             {monthLabel}에 <b className="font-semibold text-ink">{summary.studied}일</b> 학습했고, 그 가운데 {summary.done}일은 그날 할 일을 다 했어요.
+            {studied && (
+              <>
+                {" "}
+                학습한 시간은 <b className="font-semibold text-ink">{studied}</b>이에요.
+              </>
+            )}
           </>
         )}
       </p>
