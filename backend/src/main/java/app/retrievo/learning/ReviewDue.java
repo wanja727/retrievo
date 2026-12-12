@@ -7,21 +7,24 @@ import org.springframework.stereotype.Component;
 
 /**
  * 오늘의 복습이 얼마나 남았는지. 오늘 화면과 복습 알림이 같은 계산을 쓴다.
- * 복습은 핵심 질문 단위다 (ADR-027). 요금제 범위 안의 질문만 세고, 하루 한도를 넘는 것은 다음 날로 넘기므로 세지 않는다
+ * 복습은 핵심 질문 단위다 (ADR-027). 요금제 범위 안의 질문만 세고, 하루 한도를 넘는 것은 다음 날로 넘기므로 세지 않는다.
+ * 하루 한도는 회원이 고른 학습량을 따른다 ({@link StudyPace})
  */
 @Component
 public class ReviewDue {
 
     private final JdbcClient jdbc;
     private final Plans plans;
+    private final StudyPace pace;
 
-    ReviewDue(JdbcClient jdbc, Plans plans) {
+    ReviewDue(JdbcClient jdbc, Plans plans, StudyPace pace) {
         this.jdbc = jdbc;
         this.plans = plans;
+        this.pace = pace;
     }
 
-    /** done: 오늘 끝낸 복습 수. due: 오늘 더 할 복습 수 */
-    public record Today(int done, int due) {
+    /** done: 오늘 끝낸 복습 수. due: 오늘 더 할 복습 수. later: 복습할 때가 되었지만 하루 한도를 넘어 다음 날로 넘긴 수 */
+    public record Today(int done, int due, int later) {
     }
 
     public Today of(long userId, LocalDate today) {
@@ -33,7 +36,8 @@ public class ReviewDue {
                         where p.user_id = ? and p.due_date <= ? and c.active
                         """ + ReviewScope.of(plans.access(userId)).filter("c.id"))
                 .params(userId, today).query(Integer.class).single();
-        return new Today(done, Math.min(waiting, Math.max(0, CoreQuestionSchedule.DAILY_LIMIT - done)));
+        int due = Math.min(waiting, Math.max(0, pace.on(userId, today).reviewLimit() - done));
+        return new Today(done, due, waiting - due);
     }
 
     /** lessonTitle: 오늘 복습에서 처음 나올 질문의 레슨 제목. dueDate: 기다리는 복습 가운데 가장 오래된 날 */

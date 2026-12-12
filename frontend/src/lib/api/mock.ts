@@ -6,6 +6,7 @@ import { mockAdminMetrics, mockAdminOverrides } from "./mockAdmin";
 import { mockCards } from "./mockCards";
 import {
   ApiError,
+  DEFAULT_PACE,
   type ConceptStatus,
   type DayActivity,
   type ExplanationRequest,
@@ -479,6 +480,23 @@ let retrievals = 1284;
 /** 오늘 아직 하지 않은 복습 수 */
 const reviewsLeft = () => reviews.filter((r) => !r.done).length;
 
+/** 고른 하루 학습량(새 레슨 수). 처음에는 1개다 (서버의 StudyPace.DEFAULT_LESSONS) */
+let paceLessons = 1;
+const pace = () => ({ ...DEFAULT_PACE, lessons: paceLessons, reviewLimit: paceLessons * DEFAULT_PACE.reviewsPerLesson });
+
+/**
+ * 주소에 ?later가 있으면 하루 한도를 2개로 줄여, 한도를 넘어 다음 날로 넘긴 질문이 있는 상태를 만든다.
+ * 복습을 마친 화면의 "더 하기"를 눌러 볼 때 쓴다 (lib/testScreens.ts)
+ */
+const LATER_LIMIT = 2;
+const reviewLimit = () => (new URLSearchParams(window.location.search).has("later") ? LATER_LIMIT : pace().reviewLimit);
+/** 오늘 몫으로 남은 복습 수와 다음 날로 넘긴 수 */
+function reviewsToday(extra = 0) {
+  const waiting = reviewsLeft();
+  const due = Math.min(waiting, Math.max(0, reviewLimit() - checksDoneToday) + extra);
+  return { due, later: waiting - due };
+}
+
 /** 어제까지 이어진 연속 학습 일수 (예시 값) */
 const STREAK_UNTIL_YESTERDAY = 12;
 
@@ -521,15 +539,17 @@ let reminderSetting = { enabled: false, hour: 20, minute: 0 };
 let studySecondsToday = 0;
 
 export const mockApi: RetrievoApi = {
-  todayReviews: () => {
+  todayReviews: (extra = 0) => {
+    const { due, later } = reviewsToday(extra);
     return delay({
       items: reviews
         .filter((r) => !r.done)
+        .slice(0, due)
         .map((r) => {
           const problem = questions.find((q) => q.questionVersionId === r.problemId);
           return problem ? { ...r.item, problem: view(problem) } : r.item;
         }),
-      later: 0,
+      later,
       doneToday: checksDoneToday,
     });
   },
@@ -703,11 +723,13 @@ export const mockApi: RetrievoApi = {
   home: () => {
     const today = daysFromToday(0);
     const all = Object.values(progress);
-    const due = reviews.filter((r) => !r.done).length;
+    const { due, later } = reviewsToday();
     return delay<Home>({
       today,
       checksDone: checksDoneToday,
       checksTotal: checksDoneToday + due,
+      checksLater: later,
+      pace: pace(),
       streak: STREAK_UNTIL_YESTERDAY + (answersToday > 0 ? 1 : 0),
       activeDates: weekDates(today).filter((d) => d < today || (d === today && answersToday > 0)),
       learned: all.filter((p) => p.best >= 1).length,
@@ -716,9 +738,11 @@ export const mockApi: RetrievoApi = {
       // 예시 값: 이번 주의 지난 날은 정해 둔 수만큼, 오늘은 실제로 낸 답과 복습 수
       weekSolved: weekDates(today)
         .map((date, i) => {
-          if (date === today) return { date, count: answersToday, reviews: checksDoneToday, cleared: due === 0 };
+          if (date === today) {
+            return { date, count: answersToday, reviews: checksDoneToday, cleared: due === 0, lessonGoal: paceLessons };
+          }
           const reviews = date < today ? [9, 16, 6, 20, 12, 14, 8][i] : 0;
-          return { date, count: reviews, reviews, cleared: i % 3 !== 1 };
+          return { date, count: reviews, reviews, cleared: i % 3 !== 1, lessonGoal: 1 };
         })
         .filter((d) => d.count > 0),
       recall: { correct: 23 + checksCorrectToday, total: 28 + checksDoneToday },
@@ -757,6 +781,14 @@ export const mockApi: RetrievoApi = {
     });
   },
 
+  choosePace: (lessons) => {
+    if (!Number.isInteger(lessons) || lessons < 1 || lessons > DEFAULT_PACE.maxLessons) {
+      return Promise.reject(new ApiError(400, "하루 레슨 수는 1~5개다"));
+    }
+    paceLessons = lessons;
+    return delay(pace());
+  },
+
   addStudyTime: (seconds) => {
     studySecondsToday += seconds;
     return delay(undefined);
@@ -773,7 +805,8 @@ export const mockApi: RetrievoApi = {
           date: daysFromToday(-i),
           count: i === 0 ? answersToday : reviews,
           reviews,
-          cleared: i === 0 ? reviewsLeft() === 0 : i % 3 !== 1,
+          cleared: i === 0 ? reviewsToday().due === 0 : i % 3 !== 1,
+          lessonGoal: i === 0 ? paceLessons : 1,
         });
       }
     }

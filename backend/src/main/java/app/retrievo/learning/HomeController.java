@@ -25,9 +25,11 @@ public class HomeController {
     private final DayActivity dayActivity;
     private final Visits visits;
     private final WeakQuestions weakQuestions;
+    private final StudyPace studyPace;
 
     HomeController(JdbcClient jdbc, Clock clock, ReviewDue reviewDue, DayActivity dayActivity, Visits visits,
-            WeakQuestions weakQuestions) {
+            WeakQuestions weakQuestions, StudyPace studyPace) {
+        this.studyPace = studyPace;
         this.weakQuestions = weakQuestions;
         this.visits = visits;
         this.jdbc = jdbc;
@@ -38,6 +40,8 @@ public class HomeController {
 
     /**
      * checksDone: 오늘 끝낸 확인 수. checksTotal: 끝낸 것과 남은 것을 더한 오늘 확인 전체.
+     * checksLater: 복습할 때가 되었지만 하루 한도를 넘어 다음 날로 넘긴 수. 원하면 오늘 더 할 수 있다 ({@link ReviewController}).
+     * pace: 오늘 쓰는 하루 학습량 ({@link StudyPace}). 오늘 할 일의 새 레슨 수와 복습 한도다.
      * streak: 답을 낸 날이 이어진 일수. 오늘 아직 답을 내지 않았으면 어제까지 센 값.
      * activeDates: 이번 주(월~일) 가운데 답을 낸 날.
      * learned: 학습을 마친 개념 수. longTerm: 21일 뒤에도 기억한 개념 수. retrievals: 지금까지 낸 답 수.
@@ -49,7 +53,8 @@ public class HomeController {
      */
     public record Home(LocalDate today, int checksDone, int checksTotal, int streak, List<LocalDate> activeDates,
             int learned, int longTerm, int retrievals, List<DayActivity.Day> weekSolved,
-            ReportController.Rate recall, List<WeakQuestions.Question> weakQuestions) {
+            ReportController.Rate recall, List<WeakQuestions.Question> weakQuestions, int checksLater,
+            StudyPace.Pace pace) {
     }
 
     /** 최근 기억률을 세는 기간. 오늘을 포함한 날 수 */
@@ -108,6 +113,7 @@ public class HomeController {
 
         return new Home(today, done, done + due, Streaks.count(dates, today), thisWeek, counts.learned(),
                 counts.longTerm(), retrievals, weekSolved, recall,
-                weakQuestions.since(userId, today.minusDays(RECALL_DAYS)));
+                weakQuestions.since(userId, today.minusDays(RECALL_DAYS)), reviews.later(),
+                studyPace.on(userId, today));
     }
 }

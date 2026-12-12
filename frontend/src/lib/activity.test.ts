@@ -50,6 +50,25 @@ describe("studyDays", () => {
     ]);
   });
 
+  it("새 레슨은 그날의 학습량만큼 마쳐야 다 한 날이다", () => {
+    const two: StudyInput = {
+      ...input,
+      activity: [
+        { date: "2026-12-07", count: 9, reviews: 4, cleared: true, lessonGoal: 2 },
+        { date: "2026-12-09", count: 9, reviews: 4, cleared: true, lessonGoal: 2 },
+        { date: "2026-12-10", count: 9, reviews: 4, cleared: true, lessonGoal: 2 },
+      ],
+      concepts: [concept(1, "2026-12-07"), concept(2, "2026-12-09"), concept(3, "2026-12-09"), concept(4, "2026-12-10")],
+      lessons: [lesson(1), lesson(2), lesson(3), lesson(4)],
+    };
+    const marks = studyDays(["2026-12-07", "2026-12-09", "2026-12-10"], two).map((d) => d.mark);
+    expect(marks).toEqual([
+      "some", // 둘을 배우기로 한 날에 하나만 마쳤다
+      "done", // 둘을 마쳤다
+      "done", // 하나만 마쳤지만 더 배울 레슨이 없었다
+    ]);
+  });
+
   it("레슨 하나는 복습 질문 셋만큼의 크기로, 레슨마다 같게 잡는다", () => {
     expect(days[1]).toMatchObject({ lessons: 1, reviews: 4, size: 7 });
     expect(days[2]).toMatchObject({ lessons: 0, reviews: 6, size: 6 });

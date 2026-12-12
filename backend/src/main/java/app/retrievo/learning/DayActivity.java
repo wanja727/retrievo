@@ -24,10 +24,12 @@ public class DayActivity {
     /**
      * 답을 낸 날 하루. count: 그날 낸 답 수(레슨 문제, 복습, 연습을 모두 센다). reviews: 그 가운데 일정에 반영된 복습 수.
      * cleared: 그날 복습을 남기지 않았다. 기다리던 질문을 모두 복습했거나 하루 한도를 채웠다. 복습할 것이 없던 날도 true다.
-     * 화면은 cleared이고 그날 새 레슨도 마쳤으면 "다 한 날"로, 아니면 "조금 한 날"로 그린다.
+     * lessonGoal: 그날 배우기로 한 새 레슨 수. 하루 한도와 함께 그날 쓰던 학습량을 따른다 ({@link StudyPace}).
+     * 학습량을 나중에 바꿔도 지난 날의 값은 그대로다.
+     * 화면은 cleared이고 그날 새 레슨도 lessonGoal만큼 마쳤으면 "다 한 날"로, 아니면 "조금 한 날"로 그린다.
      * 레슨을 마친 날은 화면이 개념의 learnedOn에서 센다
      */
-    public record Day(LocalDate date, int count, int reviews, boolean cleared) {
+    public record Day(LocalDate date, int count, int reviews, boolean cleared, int lessonGoal) {
     }
 
     /**
@@ -58,7 +60,9 @@ public class DayActivity {
                                 from core_question_progress p join core_question c on c.id = p.core_question_id
                                 where p.user_id = :user and p.due_date <= days.d and c.active
                         """ + ReviewScope.of(plans.access(userId)).filter("c.id") + """
-                               ) as waiting
+                               ) as waiting,
+                        """ + StudyPace.lessonsSql(":user", "days.d") + """
+                               as lesson_goal
                         from days left join reviewed on reviewed.d = days.d
                         order by days.d
                         """)
@@ -66,8 +70,9 @@ public class DayActivity {
                 .param("from", from)
                 .query((rs, n) -> {
                     int reviews = rs.getInt("reviews");
-                    boolean cleared = reviews >= CoreQuestionSchedule.DAILY_LIMIT || rs.getInt("waiting") == 0;
-                    return new Day(rs.getObject("d", LocalDate.class), rs.getInt("n"), reviews, cleared);
+                    int lessonGoal = rs.getInt("lesson_goal");
+                    boolean cleared = reviews >= StudyPace.limitFor(lessonGoal) || rs.getInt("waiting") == 0;
+                    return new Day(rs.getObject("d", LocalDate.class), rs.getInt("n"), reviews, cleared, lessonGoal);
                 })
                 .list();
     }

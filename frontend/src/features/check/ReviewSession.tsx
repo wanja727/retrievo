@@ -10,13 +10,11 @@ import { blankPoints } from "@/lib/blanks";
 import { LONG_TERM } from "@/lib/stages";
 import { useRemote } from "@/lib/useRemote";
 import { QuestionFlow } from "../solve/QuestionFlow";
-import { DoneView, type RecordGain } from "./DoneView";
+import { DoneView, MORE_BATCH, type RecordGain } from "./DoneView";
 import { BlankReview } from "./BlankReview";
 import { ExplainFlow } from "./ExplainFlow";
 import { GraduateView } from "./GraduateView";
 import { LessonPeek } from "./LessonPeek";
-
-const fetchToday = () => api.todayReviews();
 
 /** 질문 하나를 복습한 결과. record는 이 답으로 레슨의 기억 기록이 늘었을 때의 전과 후 */
 interface Outcome {
@@ -31,8 +29,28 @@ interface Outcome {
  * 두 번 연속 놓친 질문은 묻기 전에 레슨의 그 구간을 다시 읽게 한다.
  * 놓친 질문은 오늘 복습을 다 마친 뒤 맞힐 때까지 다시 묻는다. 그것은 연습으로만 남고 일정은 바뀌지 않는다.
  * 레슨의 모든 질문이 마지막 복습까지 통과하면 졸업 화면을 보여 준다.
+ *
+ * 하루 한도를 넘어 내일로 넘긴 질문은 마친 화면의 "더 하기"로 한 묶음씩 더 묻는다 (2026-12-13).
+ * 누를 때마다 다음 묶음을 새로 받아 처음부터 같은 흐름으로 돈다. 더 한 복습도 일정에 반영된다:
+ * 복습할 때가 된 질문을 제때 하는 것이라 간격을 당기지 않는다
  */
 export function ReviewSession() {
+  /** "더 하기"를 누른 횟수. 0이면 오늘 몫이다 */
+  const [batch, setBatch] = useState(0);
+  return (
+    <ReviewBatch
+      key={batch}
+      extra={batch > 0}
+      onMore={() => {
+        setBatch(batch + 1);
+        window.scrollTo(0, 0);
+      }}
+    />
+  );
+}
+
+function ReviewBatch({ extra, onMore }: { extra: boolean; onMore: () => void }) {
+  const fetchToday = useCallback(() => api.todayReviews(extra ? MORE_BATCH : 0), [extra]);
   const [load, retry] = useRemote(fetchToday);
   const [index, setIndex] = useState(0);
   /** 질문마다의 결과. 결과 화면에서 판정을 바로잡으면 그 질문의 결과가 바뀐다 */
@@ -76,6 +94,8 @@ export function ReviewSession() {
         relearned={missed.length}
         later={later}
         gains={gains}
+        extra={extra}
+        onMore={onMore}
       />
     );
   }

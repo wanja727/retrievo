@@ -8,7 +8,7 @@ import { ArrowRightIcon } from "@/components/ui/icons";
 import { LoginGate } from "@/components/ui/LoginGate";
 import { DayDot, StudyBar, studyBarLabel } from "@/components/ui/StudyBar";
 import { maxSize, studyDays, type StudyDay } from "@/lib/activity";
-import { api, type Home, type Rate } from "@/lib/api";
+import { api, DEFAULT_PACE, type Home, type Pace, type Rate } from "@/lib/api";
 import { mockApi } from "@/lib/api/mock";
 import {
   greeting,
@@ -29,6 +29,7 @@ import { useClientValue, useRemote } from "@/lib/useRemote";
 import { CardsEntry } from "../cards/CardsEntry";
 import { InterviewEntry } from "../interview/InterviewEntry";
 import { FirstRunSheet } from "./FirstRunSheet";
+import { PaceSheet } from "./PaceSheet";
 import { WeakQuestions } from "./WeakQuestions";
 
 const FIRST_RUN_KEY = "retrievo.firstRunSeen";
@@ -71,6 +72,7 @@ export function TodayScreen() {
   const hour = useClientValue<number | null>(currentHour, null);
   const seen = useClientValue(firstRunSeen, true);
   const [sheetOpen, setSheetOpen] = useState<boolean | null>(null);
+  const [paceOpen, setPaceOpen] = useState(false);
   const data = state.status === "ready" ? state.data : null;
   // 첫 사용 안내는 로그인한 사람에게만 띄운다. 로그인하지 않은 사람에게는 로그인 안내가 먼저다
   const showFirstRun = sheetOpen ?? (!seen && !!data?.me);
@@ -109,7 +111,7 @@ export function TodayScreen() {
     // 넓은 화면에서는 두 단으로 나눈다: 왼쪽은 오늘과 이번 주, 오른쪽은 길게 본 것. 좁은 화면에서는 감싼 틀이 없는 것과 같다
     <div className="contents lg:grid lg:grid-cols-2 lg:items-start">
       <div className="contents lg:block">
-        <Tasks tasks={tasks} onHelp={() => setSheetOpen(true)} />
+        <Tasks tasks={tasks} onHelp={() => setSheetOpen(true)} onPace={() => setPaceOpen(true)} />
         {/* 오늘 할 일이 아니라 틈날 때 하는 연습이라, 할 일 아래에 작은 줄로 둔다. 배운 레슨이 있을 때만 */}
         {data.home.learned > 0 && <CardsEntry className="mt-2" />}
         {data.home.learned > 0 && <InterviewEntry className="mt-2" />}
@@ -160,40 +162,77 @@ export function TodayScreen() {
       <div className="mt-auto pt-6" />
 
       {showFirstRun && <FirstRunSheet title={sheetOpen ? "숫자의 뜻" : undefined} onClose={closeFirstRun} />}
+      {paceOpen && data && (
+        <PaceSheet
+          pace={paceOf(data.home)}
+          onClose={() => setPaceOpen(false)}
+          onSaved={() => {
+            // 오늘 할 일(새 레슨 수, 복습 한도)이 바뀌었으니 다시 불러온다
+            setPaceOpen(false);
+            retry();
+          }}
+        />
+      )}
     </main>
   );
+}
+
+/** 오늘 쓰는 하루 학습량. 서버가 주지 않으면(배포가 엇갈린 잠깐) 고를 수 있게 되기 전의 값이다 */
+function paceOf(home: Home): Pace {
+  return home.pace ?? DEFAULT_PACE;
 }
 
 interface TodayTasks {
   /** 오늘 복습할 개념: 끝낸 것과 남은 것 */
   reviewTotal: number;
   reviewLeft: number;
+  /** 복습할 때가 되었지만 하루 한도를 넘어 내일로 넘긴 수 */
+  reviewLater: number;
+  /** 오늘 배우기로 한 새 레슨 수 (하루 학습량) */
+  lessonGoal: number;
   /** 오늘 배움을 마친 레슨 수 */
   lessonsToday: number;
   /** 아직 배우지 않은 레슨이 남았는가 */
   hasNewLesson: boolean;
+  /** 새 레슨을 오늘의 학습량만큼 배웠거나, 더 배울 레슨이 없다 */
+  lessonDone: boolean;
   allDone: boolean;
 }
 
-/** 오늘 할 일은 복습과 새 레슨 1개다. 어떤 레슨을 배울지는 사용자가 고른다 */
+/**
+ * 오늘 할 일은 복습과 새 레슨이다. 새 레슨 수와 복습 한도는 사용자가 고른 하루 학습량을 따르고(처음에는 레슨 1개),
+ * 어떤 레슨을 배울지는 사용자가 고른다
+ */
 function todayTasks({ home, concepts, lessons }: TodayData): TodayTasks {
+  const lessonGoal = paceOf(home).lessons;
   const lessonsToday = lessonsLearnedOn(concepts, new Set([home.today]));
   const hasNewLesson = lessons.some((p) => p.best === 0);
   const reviewLeft = home.checksTotal - home.checksDone;
+  const lessonDone = lessonsToday >= lessonGoal || !hasNewLesson;
   return {
     reviewTotal: home.checksTotal,
     reviewLeft,
+    reviewLater: home.checksLater ?? 0,
+    lessonGoal,
     lessonsToday,
     hasNewLesson,
-    allDone: reviewLeft === 0 && (lessonsToday > 0 || !hasNewLesson),
+    lessonDone,
+    allDone: reviewLeft === 0 && lessonDone,
   };
 }
 
-/** 오늘 할 일: 복습과 새 레슨. 복습은 남은 개수를 보이고, 다 끝내면 오늘 답한 개수를 보인다. 끝낸 줄은 체크로 채워지고, 버튼은 남은 것 가운데 첫 번째로 간다 */
-function Tasks({ tasks, onHelp }: { tasks: TodayTasks; onHelp: () => void }) {
-  const { reviewTotal, reviewLeft, lessonsToday, hasNewLesson, allDone } = tasks;
+/**
+ * 오늘 할 일: 복습과 새 레슨. 복습은 남은 개수를 보이고, 다 끝내면 오늘 답한 개수를 보인다. 끝낸 줄은 체크로 채워지고, 버튼은 남은 것 가운데 첫 번째로 간다.
+ * 오른쪽 위의 "학습량 바꾸기"로 하루에 배울 레슨 수를 고른다 (PaceSheet).
+ * 오늘 몫의 복습을 끝냈는데 내일로 넘긴 질문이 있으면 더 하러 가는 줄을 둔다. 오늘 할 일은 아니라서 작은 글 버튼이다
+ */
+function Tasks({ tasks, onHelp, onPace }: { tasks: TodayTasks; onHelp: () => void; onPace: () => void }) {
+  const { reviewTotal, reviewLeft, reviewLater, lessonGoal, lessonsToday, hasNewLesson, lessonDone, allDone } = tasks;
   const reviewDone = reviewTotal - reviewLeft;
-  const lessonDone = lessonsToday > 0;
+  const extras = [
+    ...(allDone && hasNewLesson ? [{ href: "/lessons", label: "레슨 더 배우기" }] : []),
+    ...(reviewLeft === 0 && reviewLater > 0 ? [{ href: "/check", label: `내일로 넘긴 복습 ${reviewLater}개 더 하기` }] : []),
+  ];
   return (
     <section className="hero fade-up mx-4 mt-3 px-5 pt-4 pb-5" aria-labelledby="tasks-title">
       <div className="flex items-center gap-2 text-[13px] text-muted">
@@ -205,6 +244,13 @@ function Tasks({ tasks, onHelp }: { tasks: TodayTasks; onHelp: () => void }) {
           className="relative inline-flex size-5 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-accent-ink before:absolute before:-inset-2.5"
         >
           ?
+        </button>
+        <button
+          type="button"
+          onClick={onPace}
+          className="relative ml-auto text-[13px] font-medium text-accent-ink before:absolute before:-inset-2.5"
+        >
+          학습량 바꾸기
         </button>
       </div>
       <ul className="mt-3 flex flex-col gap-3.5">
@@ -223,11 +269,17 @@ function Tasks({ tasks, onHelp }: { tasks: TodayTasks; onHelp: () => void }) {
         ) : (
           <Task done title="복습 없음" note="오늘은 다시 물어볼 질문이 없어요" />
         )}
-        {(hasNewLesson || lessonDone) && (
+        {(hasNewLesson || lessonsToday > 0) && (
           <Task
             done={lessonDone}
-            title="새 레슨 1개"
-            note={lessonDone ? `오늘 ${lessonsToday}개 배웠어요` : "배우고 싶은 레슨을 골라요"}
+            title={`새 레슨 ${lessonGoal}개`}
+            note={
+              lessonDone
+                ? `오늘 ${lessonsToday}개 배웠어요`
+                : lessonsToday > 0
+                  ? `오늘 ${lessonsToday}개 배웠어요. ${lessonGoal - lessonsToday}개 더 골라요`
+                  : "배우고 싶은 레슨을 골라요"
+            }
           />
         )}
       </ul>
@@ -236,17 +288,22 @@ function Tasks({ tasks, onHelp }: { tasks: TodayTasks; onHelp: () => void }) {
           {reviewDone > 0 ? "복습 이어 하기" : "복습 시작하기"}
           <ArrowRightIcon />
         </PrimaryButton>
-      ) : !allDone ? (
-        <PrimaryButton href="/lessons" className="mt-5">
-          새 레슨 고르기
-          <ArrowRightIcon />
-        </PrimaryButton>
       ) : (
-        hasNewLesson && (
-          <TextButton href="/lessons" className="mt-2 -mb-2 text-accent-ink">
-            레슨 더 배우기
-          </TextButton>
+        !allDone && (
+          <PrimaryButton href="/lessons" className="mt-5">
+            새 레슨 고르기
+            <ArrowRightIcon />
+          </PrimaryButton>
         )
+      )}
+      {extras.length > 0 && (
+        <div className="mt-2 -mb-2">
+          {extras.map((e) => (
+            <TextButton key={e.href} href={e.href} className="text-accent-ink">
+              {e.label}
+            </TextButton>
+          ))}
+        </div>
       )}
     </section>
   );

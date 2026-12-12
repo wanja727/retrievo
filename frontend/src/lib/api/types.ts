@@ -197,6 +197,7 @@ export interface Rate {
 /**
  * 답을 낸 날 하루 (learning/DayActivity.Day). count: 그날 낸 답 수. reviews: 그 가운데 일정에 반영된 복습 수.
  * cleared: 그날 복습을 남기지 않았다 (기다리던 질문을 모두 했거나 하루 한도를 채웠다. 복습할 것이 없던 날도 true).
+ * lessonGoal: 그날 배우기로 한 새 레슨 수 (그날 쓰던 하루 학습량). 이 값을 모르는 서버(배포가 엇갈린 잠깐)는 주지 않고, 그때는 1개로 본다.
  * 화면에 그리는 법은 lib/activity.ts
  */
 export interface DayActivity {
@@ -204,7 +205,22 @@ export interface DayActivity {
   count: number;
   reviews: number;
   cleared: boolean;
+  lessonGoal?: number;
 }
+
+/**
+ * 하루 학습량 (learning/StudyPace.java). 고르는 것은 하루에 배울 새 레슨 수 하나이고, 복습 한도는 레슨 하나에 reviewsPerLesson개로 따라 정해진다.
+ * maxLessons: 고를 수 있는 가장 큰 레슨 수
+ */
+export interface Pace {
+  lessons: number;
+  reviewLimit: number;
+  reviewsPerLesson: number;
+  maxLessons: number;
+}
+
+/** 서버가 학습량을 주지 않을 때(배포가 엇갈린 잠깐) 쓰는 값. 고를 수 있게 되기 전의 학습량과 같다 */
+export const DEFAULT_PACE: Pace = { lessons: 1, reviewLimit: 20, reviewsPerLesson: 20, maxLessons: 5 };
 
 /** 최근 30일의 복습에서 놓친 핵심 질문. misses: 놓친 횟수, total: 그 기간에 복습한 횟수 */
 export interface WeakQuestion {
@@ -245,6 +261,10 @@ export interface Home {
   checksDone: number;
   /** 오늘 확인 전체: 끝낸 것과 남은 것 */
   checksTotal: number;
+  /** 복습할 때가 되었지만 하루 한도를 넘어 다음 날로 넘긴 수. 원하면 오늘 더 할 수 있다. 모르는 서버는 주지 않는다 */
+  checksLater?: number;
+  /** 오늘 쓰는 하루 학습량. 모르는 서버는 주지 않는다 (DEFAULT_PACE로 본다) */
+  pace?: Pace;
   /** 답을 낸 날이 이어진 일수. 오늘 아직 답을 내지 않았으면 어제까지 센 값 */
   streak: number;
   /** 이번 주(월~일) 가운데 답을 낸 날 */
@@ -377,8 +397,11 @@ export interface AdminOverrideDetail {
 }
 
 export interface RetrievoApi {
-  /** 오늘 복습할 핵심 질문 */
-  todayReviews(): Promise<TodayReviews>;
+  /**
+   * 오늘 복습할 핵심 질문. extra를 주면 하루 한도와 상관없이 그만큼 더 받는다 (한도를 채운 뒤의 "더 하기").
+   * 더 받는 것도 복습할 때가 된 질문뿐이다
+   */
+  todayReviews(extra?: number): Promise<TodayReviews>;
   /** 핵심 질문에 직접 답한 것을 채점한다. 채점할 수 없으면 ApiError 503, 하루 한도를 넘으면 429 */
   explain(request: ExplanationRequest): Promise<ExplanationResult>;
   /**
@@ -407,6 +430,8 @@ export interface RetrievoApi {
   addStudyTime(seconds: number): Promise<void>;
   /** 오늘 화면의 진행과 쌓인 값 */
   home(): Promise<Home>;
+  /** 하루 학습량을 고른다. 오늘부터 쓰고, 지난 날의 기록은 그대로다 (learning/StudyPaceController.java) */
+  choosePace(lessons: number): Promise<Pace>;
   me(): Promise<Me>;
   /** 로그인했으면 내 프로필, 아니면 null. me와 달리 로그인 화면으로 보내지 않는다 (로그인 없이 읽는 레슨 화면) */
   session(): Promise<Me | null>;

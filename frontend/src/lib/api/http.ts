@@ -21,6 +21,7 @@ import {
   type AnswerKey,
   type ExplanationRequest,
   type ExplanationResult,
+  type Pace,
   type TodayReviews,
 } from "./types";
 
@@ -74,7 +75,7 @@ async function request<T>(path: string, init?: RequestInit, { loginOn401 = true 
 }
 
 export const httpApi: RetrievoApi = {
-  todayReviews: () => request<TodayReviews>("/api/me/reviews/today"),
+  todayReviews: (extra = 0) => request<TodayReviews>(`/api/me/reviews/today${extra > 0 ? `?extra=${extra}` : ""}`),
   explain: (body: ExplanationRequest) =>
     request<ExplanationResult>("/api/me/reviews/explanations", { method: "POST", body: JSON.stringify(body) }),
   acceptPoint: (answerId: number, pointIndex: number) =>
@@ -102,6 +103,8 @@ export const httpApi: RetrievoApi = {
       { loginOn401: false },
     ),
   home: () => request<Home>("/api/me/home"),
+  choosePace: (lessons: number) =>
+    request<Pace>("/api/me/pace", { method: "PUT", body: JSON.stringify({ lessons }) }),
   me: () => request<Me>("/api/me"),
   session: async () => {
     try {

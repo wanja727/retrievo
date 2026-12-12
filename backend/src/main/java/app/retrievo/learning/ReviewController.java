@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -38,11 +39,13 @@ public class ReviewController {
     private final LessonQueryService lessons;
     private final ExplanationService explanations;
     private final Plans plans;
+    private final StudyPace pace;
     private final Clock clock;
 
     ReviewController(CoreQuestionProgresses progresses, LessonQueryService lessons, ExplanationService explanations,
-            Plans plans, Clock clock) {
+            Plans plans, StudyPace pace, Clock clock) {
         this.plans = plans;
+        this.pace = pace;
         this.progresses = progresses;
         this.lessons = lessons;
         this.explanations = explanations;
@@ -65,17 +68,29 @@ public class ReviewController {
     }
 
     /**
-     * items: 오늘 복습할 질문. 하루 한도(오늘 이미 한 것을 뺀 만큼)까지만 준다.
+     * items: 오늘 복습할 질문. 하루 한도(오늘 이미 한 것을 뺀 만큼)까지만 준다. 한도는 회원이 고른 학습량을 따른다 ({@link StudyPace}).
      * later: 복습할 때가 되었지만 한도를 넘어 다음 날로 넘긴 질문 수. doneToday: 오늘 이미 복습한 질문 수
      */
     public record TodayReviews(List<ReviewItem> items, int later, int doneToday) {
     }
 
+    /** 한 번에 더 달라고 할 수 있는 가장 큰 수 */
+    static final int MAX_EXTRA = 50;
+
+    /**
+     * extra: 하루 한도와 상관없이 더 받을 질문 수 (2026-12-13). 화면이 한도를 채운 뒤 "더 하기"를 눌렀을 때 보낸다.
+     * 더 주는 것도 복습할 때가 된 질문뿐이라 간격을 당기지 않는다. 오히려 한도 때문에 늦어지던 복습을 제때 한다.
+     * 하루 한도는 며칠 쉬고 돌아온 사람이 쌓인 양에 질리지 않게 하려는 것이라, 스스로 더 하겠다는 사람을 막을 이유가 없다.
+     * 오늘 할 일(오늘 화면의 복습 수, 다 한 날)은 그대로 하루 한도로 따진다
+     */
     @GetMapping("/api/me/reviews/today")
-    public TodayReviews today(@CurrentUser long userId) {
+    public TodayReviews today(@CurrentUser long userId, @RequestParam(defaultValue = "0") int extra) {
+        if (extra < 0 || extra > MAX_EXTRA) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "extra는 0~" + MAX_EXTRA + "이다");
+        }
         LocalDate today = ServiceDates.today(clock);
         int done = progresses.checkedToday(userId, today);
-        int room = Math.max(0, CoreQuestionSchedule.DAILY_LIMIT - done);
+        int room = Math.max(0, pace.on(userId, today).reviewLimit() - done) + extra;
         // 요금제 범위 밖 레슨의 질문은 일정을 남겨 두고 묻지 않는다
         ReviewScope scope = ReviewScope.of(plans.access(userId));
         List<ReviewItem> items = new ArrayList<>();

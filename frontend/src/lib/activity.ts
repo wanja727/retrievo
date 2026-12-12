@@ -2,7 +2,8 @@ import type { ConceptStatus, DayActivity, LessonSummary } from "./api/types";
 
 /*
  * 날마다 얼마나 학습했는지 (2026-12-12). 오늘 화면의 이번 주와 기록 화면의 달력이 함께 쓴다.
- * - 표시: 답을 낸 날은 "조금 한 날", 그 가운데 오늘 할 일(복습과 새 레슨 1개)을 다 한 날은 "다 한 날"
+ * - 표시: 답을 낸 날은 "조금 한 날", 그 가운데 오늘 할 일(복습과 새 레슨)을 다 한 날은 "다 한 날".
+ *   새 레슨을 몇 개 배워야 하는지는 그날 쓰던 하루 학습량이 정한다 (DayActivity.lessonGoal, 고르지 않았으면 1개)
  * - 막대: 레슨과 복습을 한 막대에 쌓는다. 레슨 하나는 복습 질문 하나보다 조금 두껍게, 레슨마다 같은 크기로 그린다
  * 화면에 보이는 숫자는 센 개수(레슨 수, 복습 수)뿐이다.
  */
@@ -53,8 +54,9 @@ export interface StudyInput {
 
 /**
  * dates의 날마다 학습한 양과 표시.
- * 다 한 날은 오늘 화면의 "오늘 할 일을 다 했어요"와 같은 기준이다: 복습을 남기지 않았고, 새 레슨을 하나 마쳤다.
- * 그날까지 모든 레슨을 배워서 새로 배울 레슨이 없었으면 복습만으로 다 한 날이다
+ * 다 한 날은 오늘 화면의 "오늘 할 일을 다 했어요"와 같은 기준이다: 복습을 남기지 않았고, 새 레슨을 그날의 학습량만큼 마쳤다.
+ * 그날까지 모든 레슨을 배워서 새로 배울 레슨이 없었으면 거기까지로 다 한 날이다.
+ * 학습량을 나중에 바꿔도 지난 날의 표시는 그대로다: 서버가 날마다 그날의 값을 준다
  */
 export function studyDays(dates: string[], { today, activity, lessons, concepts }: StudyInput): StudyDay[] {
   const byDate = new Map(activity.map((a) => [a.date, a]));
@@ -69,7 +71,8 @@ export function studyDays(dates: string[], { today, activity, lessons, concepts 
     const reviews = a?.reviews ?? 0;
     const answered = (a?.count ?? 0) > 0 || learned.length > 0;
     const nothingNew = finished.filter((f) => f.date <= date).length >= lessons.length;
-    const mark: DayMark = !answered ? "none" : a?.cleared && (learned.length > 0 || nothingNew) ? "done" : "some";
+    const goal = a?.lessonGoal ?? 1;
+    const mark: DayMark = !answered ? "none" : a?.cleared && (learned.length >= goal || nothingNew) ? "done" : "some";
     return {
       date,
       lessons: learned.length,

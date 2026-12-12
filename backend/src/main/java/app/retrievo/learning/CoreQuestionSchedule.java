@@ -30,7 +30,10 @@ final class CoreQuestionSchedule {
     static final int LAST = 4;
     static final int GRADUATED = 5;
 
-    /** 하루에 묻는 질문 수. 넘치면 다음 날로 넘긴다. 며칠 쉬고 돌아왔을 때 쌓인 양에 질리지 않게 한다 */
+    /**
+     * 하루에 새 레슨 하나를 배우는 사람에게 하루에 묻는 질문 수. 넘치면 다음 날로 넘긴다. 며칠 쉬고 돌아왔을 때 쌓인 양에 질리지 않게 한다.
+     * 레슨을 더 배우기로 한 사람은 그만큼 곱한다 ({@link StudyPace}). 넘긴 질문도 원하면 그날 더 할 수 있다 ({@link ReviewController})
+     */
     static final int DAILY_LIMIT = 20;
 
     /** 연속으로 이만큼 놓치면 더 묻기 전에 그 구간을 다시 배우게 한다 */

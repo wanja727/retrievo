@@ -457,6 +457,100 @@ class ReviewLoopTest extends IntegrationTest {
     }
 
     @Test
+    void 하루_한도를_채운_뒤에도_넘긴_질문을_더_달라고_하면_준다() throws Exception {
+        importer.importYaml("many.yaml", manyQuestions(23));
+        for (int i = 1; i <= 23; i++) {
+            body(submitProblem(version("dev/many/p" + i), "1", "LESSON"));
+        }
+        nextDays(1);
+        for (JsonNode item : today().get("items")) {
+            body(submitProblem(item.get("problem").get("questionVersionId").asLong(), "1", "REVIEW"));
+        }
+
+        // 오늘 몫은 끝났다. 넘긴 질문은 오늘 할 일에 넣지 않는다
+        assertThat(today().get("items")).isEmpty();
+        assertThat(today().get("later").asInt()).isEqualTo(3);
+        JsonNode home = getJson("/api/me/home");
+        assertThat(home.get("checksDone").asInt()).isEqualTo(20);
+        assertThat(home.get("checksTotal").asInt()).isEqualTo(20);
+        assertThat(home.get("checksLater").asInt()).isEqualTo(3);
+
+        // 더 달라고 하면 복습할 때가 된 질문만 준다. 10개를 청해도 남은 것은 3개다
+        JsonNode more = getJson("/api/me/reviews/today?extra=10");
+        assertThat(more.get("items")).hasSize(3);
+        assertThat(more.get("later").asInt()).isZero();
+        for (JsonNode item : more.get("items")) {
+            JsonNode result = body(submitProblem(item.get("problem").get("questionVersionId").asLong(), "1",
+                    "REVIEW"));
+            // 더 한 복습도 일정에 반영된다
+            assertThat(result.get("review").get("stage").asInt()).isEqualTo(2);
+        }
+        JsonNode after = getJson("/api/me/home");
+        assertThat(after.get("checksDone").asInt()).isEqualTo(23);
+        assertThat(after.get("checksTotal").asInt()).isEqualTo(23);
+        assertThat(after.get("checksLater").asInt()).isZero();
+
+        mvc.perform(get("/api/me/reviews/today?extra=51").header("X-Dev-User-Id", userId))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/me/reviews/today?extra=-1").header("X-Dev-User-Id", userId))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 하루_학습량을_올리면_그날부터_복습_한도와_새_레슨_수가_늘고_지난_날은_그대로다() throws Exception {
+        importer.importYaml("many.yaml", manyQuestions(46));
+        for (int i = 1; i <= 46; i++) {
+            body(submitProblem(version("dev/many/p" + i), "1", "LESSON"));
+        }
+        JsonNode pace = getJson("/api/me/home").get("pace");
+        assertThat(pace.get("lessons").asInt()).isEqualTo(1);
+        assertThat(pace.get("reviewLimit").asInt()).isEqualTo(20);
+        assertThat(pace.get("reviewsPerLesson").asInt()).isEqualTo(20);
+        assertThat(pace.get("maxLessons").asInt()).isEqualTo(5);
+
+        // 다음 날: 레슨 1개 학습량으로 한도 20개를 채웠다. 26개를 넘겼어도 복습을 남기지 않은 날이다
+        nextDays(1);
+        assertThat(today().get("items")).hasSize(20);
+        for (JsonNode item : today().get("items")) {
+            body(submitProblem(item.get("problem").get("questionVersionId").asLong(), "1", "REVIEW"));
+        }
+        assertThat(getJson("/api/me/home").get("weekSolved").get(1).get("cleared").asBoolean()).isTrue();
+
+        // 그다음 날 학습량을 레슨 2개로 올린다. 한도가 40개가 된다
+        nextDays(1);
+        JsonNode chosen = body(choosePace(2));
+        assertThat(chosen.get("lessons").asInt()).isEqualTo(2);
+        assertThat(chosen.get("reviewLimit").asInt()).isEqualTo(40);
+        JsonNode second = today();
+        assertThat(second.get("items")).hasSize(26);
+        assertThat(second.get("later").asInt()).isZero();
+        JsonNode home = getJson("/api/me/home");
+        assertThat(home.get("pace").get("lessons").asInt()).isEqualTo(2);
+        assertThat(home.get("checksTotal").asInt()).isEqualTo(26);
+
+        // 20개만 하면 오늘은 복습을 남긴 날이다. 어제는 어제의 학습량으로 따져서 그대로 남기지 않은 날이다
+        for (int i = 0; i < 20; i++) {
+            body(submitProblem(second.get("items").get(i).get("problem").get("questionVersionId").asLong(), "1",
+                    "REVIEW"));
+        }
+        JsonNode week = getJson("/api/me/home").get("weekSolved");
+        assertThat(week.get(0).get("lessonGoal").asInt()).isEqualTo(1);
+        assertThat(week.get(1).get("lessonGoal").asInt()).isEqualTo(1);
+        assertThat(week.get(1).get("cleared").asBoolean()).isTrue();
+        assertThat(week.get(2).get("lessonGoal").asInt()).isEqualTo(2);
+        assertThat(week.get(2).get("cleared").asBoolean()).isFalse();
+
+        // 같은 날 다시 고르면 그날의 값을 바꾼다
+        body(choosePace(1));
+        assertThat(getJson("/api/me/home").get("weekSolved").get(2).get("cleared").asBoolean()).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from study_pace where user_id = ?", Integer.class, userId))
+                .isEqualTo(1);
+
+        choosePace(0).andExpect(status().isBadRequest());
+        choosePace(6).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 오늘_화면의_확인_수와_최근_기억률은_핵심_질문의_복습으로_센다() throws Exception {
         answerProblem("a1", "1", "LESSON");
         answerProblem("b1", "1", "LESSON");
@@ -799,6 +893,12 @@ class ReviewLoopTest extends IntegrationTest {
     private ResultActions postExplanation(String body) throws Exception {
         return mvc.perform(post("/api/me/reviews/explanations").header("X-Dev-User-Id", userId).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions choosePace(int lessons) throws Exception {
+        return mvc.perform(put("/api/me/pace").header("X-Dev-User-Id", userId).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("lessons", lessons))));
     }
 
     private JsonNode body(ResultActions result) throws Exception {
