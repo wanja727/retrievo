@@ -65,10 +65,11 @@ export function keyTarget(target: EventTarget | null): KeyTarget {
 /**
  * 화면 전체의 keydown. 안내 시트나 레슨 다시 읽기 같은 창(aria-modal)이 떠 있는 동안에는 부르지 않는다.
  * 누르고 있어서 반복되는 키도 넘기지 않는다: Enter를 누르고 있다고 문제가 줄줄이 넘어가면 안 된다
+ * repeat을 켜면 반복되는 키도 넘긴다 (카드 복습에서 화살표를 누르고 있으면 카드가 이어서 넘어간다). 받는 쪽이 e.repeat을 보고 가린다
  */
-export function useKeydown(handler: (e: KeyboardEvent) => void) {
+export function useKeydown(handler: (e: KeyboardEvent) => void, { repeat = false }: { repeat?: boolean } = {}) {
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.repeat) return;
+    if (e.defaultPrevented || (e.repeat && !repeat)) return;
     if (document.querySelector('[aria-modal="true"]')) return;
     handler(e);
   });

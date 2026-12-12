@@ -1,5 +1,5 @@
 import type { QuestionCard } from "./api/types";
-import { splitPoint, type Mark } from "./cards";
+import { splitPoint } from "./cards";
 
 /**
  * 빈칸 채우기 카드 (docs/roadmap.md "빈칸 채우기 카드"). 포인트 문장의 뼈대는 보이고 핵심 낱말만 빈칸이다.
@@ -258,6 +258,9 @@ export interface PointResult {
 export function gradePoint(point: BlankPoint, inputs: readonly string[], hint: HintLevel): PointResult {
   return { right: blanksOf(point).map((b, i) => isRight(inputs[i] ?? "", b)), hinted: hint > 0 };
 }
+
+/** 빈칸을 채운 결과의 표시. 카드 복습에도 같은 표시가 있었으나 2026-12-13에 없앴다 */
+export type Mark = "known" | "hazy";
 
 /**
  * 채점 결과로 매기는 표시. 모든 빈칸을 힌트 없이 맞혀야 "기억났어요"다.

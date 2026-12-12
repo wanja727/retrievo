@@ -1,20 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { QuestionCard } from "./api/types";
 import {
-  back,
   buildDeck,
   flip,
-  hazyCards,
   inCollection,
   inUnit,
   isFinished,
-  mark,
+  isMarked,
+  markedCards,
   missedCards,
   recentCards,
   recentLessons,
   sizeChoices,
   splitPoint,
   startRun,
+  step,
+  toggleMark,
   unitsOf,
 } from "./cards";
 
@@ -125,37 +126,50 @@ describe("카드 고르기", () => {
 });
 
 describe("카드 넘기기", () => {
-  it("뒷면을 보기 전에는 표시할 수 없다", () => {
-    const run = startRun();
-    expect(mark(run, "known")).toBe(run);
-  });
-
-  it("뒤집고 표시하면 다음 카드의 앞면으로 간다", () => {
-    const run = mark(flip(startRun()), "hazy");
-    expect(run).toEqual({ index: 1, flipped: false, marks: ["hazy"] });
-  });
-
-  it("끝까지 넘기면 끝나고, 가물가물한 카드만 골라낸다", () => {
-    const deck = cards.slice(0, 3);
-    let run = startRun();
-    for (const value of ["known", "hazy", "known"] as const) {
-      expect(isFinished(run, deck.length)).toBe(false);
-      run = mark(flip(run), value);
-    }
-    expect(isFinished(run, deck.length)).toBe(true);
-    expect(hazyCards(deck, run).map((c) => c.coreQuestionId)).toEqual([2]);
-  });
-
-  it("앞 카드로 돌아가면 그 카드의 표시를 지우고 뒷면부터 다시 본다", () => {
-    const run = mark(flip(mark(flip(startRun()), "hazy")), "known");
-    const again = back(run);
-    expect(again).toEqual({ index: 1, flipped: true, marks: ["hazy"] });
-    expect(mark(again, "hazy").marks).toEqual(["hazy", "hazy"]);
-  });
-
-  it("첫 카드에서는 돌아갈 곳이 없다", () => {
+  it("뒤집으면 뒷면, 다시 뒤집으면 앞면이다", () => {
     const run = flip(startRun());
-    expect(back(run)).toBe(run);
+    expect(run.flipped).toBe(true);
+    expect(flip(run).flipped).toBe(false);
+  });
+
+  it("옆 카드로 가면 앞면부터 본다", () => {
+    const run = step(flip(startRun()), 1, 3);
+    expect(run).toEqual({ index: 1, flipped: false, marked: [] });
+    expect(step(flip(run), -1, 3)).toEqual({ index: 0, flipped: false, marked: [] });
+  });
+
+  it("첫 카드에서는 앞으로 갈 곳이 없다", () => {
+    const run = flip(startRun());
+    expect(step(run, -1, 3)).toBe(run);
+  });
+
+  it("마지막 카드에서 다음으로 가면 끝나고, 더 가지 않는다", () => {
+    let run = startRun();
+    for (let i = 0; i < 3; i++) {
+      expect(isFinished(run, 3)).toBe(false);
+      run = step(run, 1, 3);
+    }
+    expect(isFinished(run, 3)).toBe(true);
+    expect(step(run, 1, 3)).toBe(run);
+  });
+
+  it("표시는 켜고 끌 수 있고, 뒤집지 않아도 된다", () => {
+    const on = toggleMark(startRun());
+    expect(isMarked(on)).toBe(true);
+    expect(isMarked(toggleMark(on))).toBe(false);
+  });
+
+  it("표시한 카드만 묶음의 순서대로 골라낸다", () => {
+    const deck = cards.slice(0, 3);
+    // 셋째를 먼저, 첫째를 나중에 표시한다
+    let run = toggleMark(step(step(startRun(), 1, 3), 1, 3));
+    run = toggleMark(step(step(run, -1, 3), -1, 3));
+    expect(run.marked).toEqual([0, 2]);
+    expect(markedCards(deck, run).map((c) => c.coreQuestionId)).toEqual([1, 3]);
+  });
+
+  it("표시해 둔 채로 시작할 수 있다", () => {
+    expect(isMarked(startRun([0, 1]))).toBe(true);
   });
 });
 

@@ -1,36 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
-import { ArrowRightIcon } from "@/components/ui/icons";
+import { ArrowRightIcon, BookmarkIcon, CheckIcon } from "@/components/ui/icons";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { LoadError } from "@/components/ui/LoadError";
 import { SessionSkeleton } from "@/components/ui/SessionSkeleton";
 import { api, type QuestionCard } from "@/lib/api";
 import { recallLines } from "@/lib/blanks";
 import {
-  back,
   buildDeck,
   flip,
-  hazyCards,
   inCollection,
   inUnit,
   isFinished,
-  mark,
+  isMarked,
+  markedCards,
   recentLessons,
   sizeChoices,
   splitPoint,
   startRun,
+  step,
+  toggleMark,
   unitsOf,
   type CardRun,
   type Collection,
   type DeckSize,
-  type Mark,
 } from "@/lib/cards";
-import { digitOf, keyTarget, plainKey, useKeydown, useShortcuts } from "@/lib/shortcuts";
+import { keyTarget, plainKey, useKeydown } from "@/lib/shortcuts";
 import { useRemote } from "@/lib/useRemote";
 import { LessonPeek } from "../check/LessonPeek";
 import { Inline, TopBar } from "./parts";
+import "./deck.css";
 
 const fetchCards = () => api.cards();
 
@@ -38,19 +39,20 @@ const fetchCards = () => api.cards();
  * 카드 복습 (docs/roadmap.md "카드 복습"). 배운 핵심 질문을 한 장씩 넘기며 짧은 시간에 다시 꺼내 본다.
  * 면접 전날이나 이동 중에, 채점을 기다리지 않고 훑는 용도다.
  *
- * - 앞면에는 질문만 있다. 답을 떠올린 뒤 눌러야 뒷면(포인트와 모범 답)이 보인다. 답을 먼저 보여 주면 읽기일 뿐 꺼내기가 아니다
- * - 뒷면을 본 뒤 "기억났어요"나 "가물가물해요"로 스스로 표시한다
+ * - 앞면에는 질문만 있다. 답을 떠올린 뒤 뒤집어야 뒷면(포인트와 모범 답)이 보인다. 답을 먼저 보여 주면 읽기일 뿐 꺼내기가 아니다
+ * - 실물 카드 더미처럼 앞뒤로 자유롭게 넘긴다 (2026-12-13). 카드마다 "기억났어요"나 "가물가물해요"를 누르던 것을 없애고,
+ *   다시 보고 싶은 카드에만 표시를 켠다
  * - 모든 카드를 뒤집는 카드로 낸다 (2026-12-11). 빈칸 채우기는 매일 복습이 맡고, 카드는 단서 없이 앞면의 질문만 보고 답을 떠올리는 연습을 맡는다.
  *   뒷면에는 빈칸 문장(card.blanks)의 줄을 빈칸 없이 보인다. 빈칸 문장이 없는 질문은 채점용 포인트를 보인다
  * - 표시는 이 화면 안에서만 쓴다. 서버에 보내지 않고 복습 일정도 바꾸지 않는다: 스스로 매긴 표시는 채점보다 후하다
- * - 다 넘기면 몇 장을 봤고 몇 장이 가물가물했는지 보여 주고, 가물가물한 카드만 다시 볼 수 있다
+ * - 다 넘기면 다시 볼 카드로 표시한 것을 보여 주고, 그 카드만 다시 넘겨 볼 수 있다
  */
 export function CardSession() {
   const [load, retry] = useRemote(fetchCards);
   /** 지금 넘기고 있는 묶음. 고르는 화면에서는 null */
   const [deck, setDeck] = useState<QuestionCard[] | null>(null);
   const [run, setRun] = useState<CardRun>(startRun);
-  /** 가물가물한 카드만 다시 보는 바퀴인지 */
+  /** 다시 볼 카드만 넘겨 보는 바퀴인지 */
   const [again, setAgain] = useState(false);
 
   if (load.status === "loading") {
@@ -62,7 +64,8 @@ export function CardSession() {
 
   const begin = (cards: QuestionCard[], isAgain: boolean) => {
     setDeck(cards);
-    setRun(startRun());
+    // 다시 볼 카드만 넘길 때는 모두 표시한 채로 시작한다. 이제 아는 카드의 표시를 끄면 된다
+    setRun(startRun(isAgain ? cards.map((_, i) => i) : []));
     setAgain(isAgain);
     window.scrollTo(0, 0);
   };
@@ -74,35 +77,35 @@ export function CardSession() {
     return <Setup cards={load.data} onStart={(cards) => begin(cards, false)} />;
   }
   if (isFinished(run, deck.length)) {
-    const hazy = hazyCards(deck, run);
+    const marked = markedCards(deck, run);
     return (
       <Done
         total={deck.length}
-        hazy={hazy}
+        marked={marked}
         again={again}
         // 다시 볼 때는 방금 본 순서 그대로 두지 않고 섞는다
-        onAgain={() => begin(buildDeck(hazy, null, null), true)}
+        onAgain={() => begin(buildDeck(marked, null, null), true)}
         onRestart={() => setDeck(null)}
+        onBack={() => setRun((r) => step(r, -1, deck.length))}
       />
     );
   }
   const card = deck[run.index];
   return (
     <Flip
-      key={`${again}-${run.index}`}
+      // 바퀴가 바뀌면 넘기는 움직임의 상태를 버린다
+      key={String(again)}
       card={card}
       // 빈칸 문장을 적어 둔 질문은 뒷면에 그 줄을 보인다: 매일 복습의 빈칸과 답이 한 벌이다
       points={recallLines(card) ?? card.points}
       index={run.index}
       total={deck.length}
       flipped={run.flipped}
+      marked={isMarked(run)}
       again={again}
       onFlip={() => setRun(flip)}
-      onMark={(value) => {
-        setRun((r) => mark(r, value));
-        window.scrollTo(0, 0);
-      }}
-      onBack={() => setRun(back)}
+      onStep={(by) => setRun((r) => step(r, by, deck.length))}
+      onMark={() => setRun(toggleMark)}
     />
   );
 }
@@ -265,12 +268,96 @@ function Setup({ cards, onStart }: { cards: QuestionCard[]; onStart: (deck: Ques
   );
 }
 
+/** 카드 한 장의 앞뒤. 넘어가는 카드의 잔상(Flip의 ghost)도 이것으로 그린다 */
+function Faces({
+  card,
+  points,
+  flipped,
+  marked,
+  onPeek,
+}: {
+  card: QuestionCard;
+  points: string[];
+  flipped: boolean;
+  marked: boolean;
+  /** 없으면 잔상이다: 누를 것을 그리지 않는다 */
+  onPeek?: () => void;
+}) {
+  const ribbon = marked && <span className="deck-ribbon" aria-hidden="true" />;
+  return (
+    <div className="deck-flip" data-flipped={flipped}>
+      <div className="deck-face flex flex-col px-5 py-6" inert={flipped} aria-hidden={flipped}>
+        {ribbon}
+        <div className="pr-8 text-[13px] text-muted">
+          {card.unit}, {card.lessonTitle}
+        </div>
+        <h1 className="my-auto py-6 text-[22px] leading-[1.42] font-semibold tracking-[-0.5px]">{card.text}</h1>
+        <p className="text-center text-[13px] leading-relaxed text-soft">답을 떠올려 본 다음 카드를 눌러 뒤집어요</p>
+      </div>
+
+      <div className="deck-face deck-face-back overflow-y-auto px-5 py-6" inert={!flipped} aria-hidden={!flipped}>
+        {ribbon}
+        {/* 뒷면에도 질문을 둔다: 질문과 답을 한눈에 견줘야 무엇을 놓쳤는지 보인다 */}
+        <p className="pr-8 text-[15px] leading-snug font-semibold tracking-[-0.2px] text-ink-2">{card.text}</p>
+        <div className="mt-4 border-t border-line pt-4">
+          <h2 className="text-[13px] font-medium text-soft">답에 들어 있어야 하는 것</h2>
+          <ul className="mt-2.5 flex flex-col gap-3">
+            {points.map((point) => {
+              const { main, aside } = splitPoint(point);
+              return (
+                <li key={point} className="flex gap-2.5 text-[15px] leading-relaxed">
+                  <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+                  <span>
+                    <span className="font-semibold text-ink">
+                      <Inline text={main} />
+                    </span>
+                    {aside && (
+                      <span className="mt-0.5 block text-[13px] text-muted">
+                        <Inline text={aside} />
+                      </span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <section className="mt-5 rounded-2xl bg-accent-soft px-4 py-3.5">
+            <h2 className="text-[13px] font-medium text-accent-ink">모범 답</h2>
+            <p className="mt-1.5 text-[15px] leading-[1.7] text-ink-2">
+              <Inline text={card.modelAnswer} />
+            </p>
+          </section>
+          {onPeek && (
+            <button
+              type="button"
+              onClick={(e) => {
+                // 카드를 누른 것으로 치지 않는다 (뒤집히지 않게)
+                e.stopPropagation();
+                onPeek();
+              }}
+              className="mt-3 inline-flex h-11 items-center text-[13px] font-medium text-muted underline underline-offset-2"
+            >
+              레슨에서 이 부분 다시 읽기
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 이만큼 옆으로 밀면 카드를 넘긴 것으로 본다 (px) */
+const SWIPE = 48;
+
 /**
- * 카드 한 장. 앞면은 질문, 뒷면은 포인트와 모범 답이다.
- * 뒤집어도 질문은 같은 자리에 두고 그 아래에 답이 나타난다: 질문과 답을 한눈에 견줘야 무엇을 놓쳤는지 보인다.
+ * 카드 더미 (2026-12-13, 사용자가 시안 셋 가운데 고름). 실물 카드처럼 그린다: 뒤에 남은 카드가 겹쳐 보이고,
+ * 다음으로 넘기면 보던 카드가 왼쪽으로 날아가며 아래 카드가 올라온다. 앞으로 가면 날아갔던 카드가 돌아온다.
+ * 떠 있는 카드라서 그림자를 쓴다 (docs/design.md "면과 선").
  *
- * 키보드: Space나 Enter로 뒤집고, 왼쪽 화살표(가물가물해요)와 오른쪽 화살표(기억났어요)로 표시한다. 숫자 1, 2도 같다.
- * 뒷면에서는 Enter를 쓰지 않는다. 뒤집은 Enter를 한 번 더 누르는 것만으로 "기억났어요"가 되면 표시가 뜻을 잃는다
+ * - 넘기기: 왼쪽, 오른쪽 화살표나 좌우로 밀기, 아래의 화살표 버튼. 화살표를 누르고 있으면 이어서 넘어간다.
+ *   마지막 카드에서는 누르고 있는 것만으로 끝나지 않는다 (한 번 더 눌러야 마친다)
+ * - 뒤집기: 위 화살표, Space, Enter, 카드 누르기. 뒷면에서 누르면 앞면으로 돌아온다
+ * - 다시 볼 카드 표시: 아래 화살표나 가운데 버튼. 켜고 끈다. 표시한 카드는 귀퉁이에 책갈피가 붙는다
  */
 function Flip({
   card,
@@ -278,10 +365,11 @@ function Flip({
   index,
   total,
   flipped,
+  marked,
   again,
   onFlip,
+  onStep,
   onMark,
-  onBack,
 }: {
   card: QuestionCard;
   /** 뒷면에 보일 줄. 빈칸 문장이 있으면 그 줄, 없으면 채점용 포인트 */
@@ -289,119 +377,155 @@ function Flip({
   index: number;
   total: number;
   flipped: boolean;
+  marked: boolean;
   again: boolean;
   onFlip: () => void;
-  onMark: (value: Mark) => void;
-  onBack: () => void;
+  onStep: (by: 1 | -1) => void;
+  onMark: () => void;
 }) {
   const [peeking, setPeeking] = useState(false);
-  const shortcuts = useShortcuts();
+  /** 방금 넘긴 방향과, 날아가는 카드의 잔상. n은 넘길 때마다 올라서 같은 움직임을 다시 튼다 */
+  const [motion, setMotion] = useState<{
+    n: number;
+    by: 1 | -1;
+    ghost: { card: QuestionCard; points: string[]; flipped: boolean; marked: boolean } | null;
+  }>({ n: 0, by: 1, ghost: null });
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const last = index === total - 1;
 
-  useKeydown((e) => {
-    if (!plainKey(e) || e.shiftKey) return;
-    const where = keyTarget(e.target);
-    if (where === "typing") return;
-    if (!flipped) {
-      // 버튼에 초점이 있을 때의 Space는 그 버튼의 것이다
-      if (e.code === "Space" && where === "page") {
+  const go = (by: 1 | -1, held = false) => {
+    if (by === -1 && index === 0) return;
+    if (by === 1 && last && held) return;
+    setMotion((m) => ({ n: m.n + 1, by, ghost: by === 1 && !last ? { card, points, flipped, marked } : null }));
+    onStep(by);
+  };
+
+  useKeydown(
+    (e) => {
+      if (!plainKey(e) || e.shiftKey) return;
+      const where = keyTarget(e.target);
+      if (where === "typing") return;
+      if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+        e.preventDefault();
+        go(e.code === "ArrowRight" ? 1 : -1, e.repeat);
+        return;
+      }
+      if (e.repeat) return;
+      // 버튼에 초점이 있을 때의 Space와 Enter는 그 버튼의 것이다
+      if (e.code === "ArrowUp" || ((e.code === "Space" || e.code === "Enter") && where === "page")) {
         e.preventDefault();
         onFlip();
+      } else if (e.code === "ArrowDown") {
+        e.preventDefault();
+        onMark();
       }
-      return;
-    }
-    const digit = shortcuts.on ? digitOf(e.code) : null;
-    const value: Mark | null =
-      e.code === "ArrowLeft" || digit === 1 ? "hazy" : e.code === "ArrowRight" || digit === 2 ? "known" : null;
-    if (!value) return;
-    e.preventDefault();
-    onMark(value);
-  });
+    },
+    { repeat: true },
+  );
+
+  const under = Math.min(2, total - 1 - index);
 
   return (
     <main className="app-frame">
-      <TopBar title={`${again ? "다시 보기 " : ""}${index + 1} / ${total}`} current={index + (flipped ? 1 : 0)} total={total} />
-      <div className="flex flex-1 flex-col px-4 pt-6 pb-4">
-        {/* 앞면에서는 카드 어디를 눌러도 뒤집힌다. 키보드와 화면 낭독기는 아래의 "답 확인하기" 버튼을 쓴다 */}
-        <article
-          onClick={flipped ? undefined : onFlip}
-          className={`card fade-up flex flex-1 flex-col px-5 py-6 ${flipped ? "" : "cursor-pointer active:bg-surface"}`}
-        >
-          <div className="text-[13px] text-muted">
-            {card.unit}, {card.lessonTitle}
-          </div>
-          <h1 className="mt-2.5 text-[22px] leading-[1.42] font-semibold tracking-[-0.5px]">{card.text}</h1>
+      <TopBar title={`${again ? "다시 볼 카드 " : ""}${index + 1} / ${total}`} current={index + 1} total={total} />
+      <p className="sr-only" aria-live="polite">
+        {index + 1}번째 카드, {flipped ? "뒷면" : "앞면"}
+        {marked ? ", 다시 볼 카드로 표시함" : ""}
+      </p>
+      <div className="flex flex-1 flex-col overflow-x-clip px-4 pt-6 pb-8">
+        <div className="relative min-h-[420px] flex-1">
+          {under > 1 && <span className="deck-under inset-x-6 top-6 -bottom-5" aria-hidden="true" />}
+          {under > 0 && <span className="deck-under inset-x-3 top-3 -bottom-2.5" aria-hidden="true" />}
 
-          {!flipped ? (
-            <p className="mt-auto pt-10 text-center text-[13px] leading-relaxed text-soft">
-              소리 내거나 머릿속으로 답해 본 다음 뒤집어요
-            </p>
-          ) : (
-            <div className="fade-up mt-6 border-t border-line pt-5" aria-live="polite">
-              <h2 className="text-[13px] font-medium text-soft">답에 들어 있어야 하는 것</h2>
-              <ul className="mt-2.5 flex flex-col gap-3">
-                {points.map((point) => {
-                  const { main, aside } = splitPoint(point);
-                  return (
-                    <li key={point} className="flex gap-2.5 text-[15px] leading-relaxed">
-                      <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-                      <span>
-                        <span className="font-semibold text-ink">
-                          <Inline text={main} />
-                        </span>
-                        {aside && (
-                          <span className="mt-0.5 block text-[13px] text-muted">
-                            <Inline text={aside} />
-                          </span>
-                        )}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-              <section className="mt-5 rounded-2xl bg-accent-soft px-4 py-3.5" aria-labelledby="card-model-title">
-                <h2 id="card-model-title" className="text-[13px] font-medium text-accent-ink">
-                  모범 답
-                </h2>
-                <p className="mt-1.5 text-[15px] leading-[1.7] text-ink-2">
-                  <Inline text={card.modelAnswer} />
-                </p>
-              </section>
-              <button
-                type="button"
-                onClick={() => setPeeking(true)}
-                className="mt-3 inline-flex h-11 items-center text-[13px] font-medium text-muted underline underline-offset-2"
-              >
-                레슨에서 이 부분 다시 읽기
-              </button>
+          {/* 카드 어디를 눌러도 뒤집힌다. 키보드와 화면 낭독기는 아래의 "카드 뒤집기" 버튼을 쓴다 */}
+          <article
+            key={`card-${index}`}
+            className={`deck-card cursor-pointer ${motion.n === 0 ? "fade-up" : motion.by === 1 ? "deck-rise" : "deck-return"}`}
+            onPointerDown={(e) => {
+              drag.current = { x: e.clientX, y: e.clientY };
+            }}
+            onPointerUp={(e) => {
+              const from = drag.current;
+              drag.current = null;
+              if (!from) return;
+              const dx = e.clientX - from.x;
+              const dy = e.clientY - from.y;
+              if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+              // 민 뒤에 따라오는 click으로 뒤집히지 않게 한다
+              swiped.current = true;
+              go(dx < 0 ? 1 : -1);
+            }}
+            onPointerCancel={() => {
+              drag.current = null;
+            }}
+            onClick={() => {
+              if (swiped.current) {
+                swiped.current = false;
+                return;
+              }
+              // 뒷면의 글을 끌어서 고른 것은 누른 것이 아니다
+              if (window.getSelection()?.toString()) return;
+              onFlip();
+            }}
+          >
+            <Faces card={card} points={points} flipped={flipped} marked={marked} onPeek={() => setPeeking(true)} />
+          </article>
+
+          {motion.ghost && (
+            <div
+              key={`ghost-${motion.n}`}
+              className="deck-card deck-fly"
+              aria-hidden="true"
+              inert
+              onAnimationEnd={() => setMotion((m) => ({ ...m, ghost: null }))}
+            >
+              <Faces {...motion.ghost} />
             </div>
           )}
-        </article>
+        </div>
       </div>
 
-      {!flipped ? (
-        <BottomActions>
-          <PrimaryButton onClick={onFlip}>답 확인하기</PrimaryButton>
-          {index > 0 && <TextButton onClick={onBack}>앞 카드로 돌아가기</TextButton>}
-          <KeyHint>Space나 Enter로 뒤집어요.</KeyHint>
-        </BottomActions>
-      ) : (
-        <BottomActions enter={false}>
-          <p className="pb-2 text-center text-[13px] text-soft">답을 보기 전에 떠올린 것과 견줘 보세요</p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => onMark("hazy")}
-              className="tile flex h-14 items-center justify-center rounded-full text-[17px] font-semibold text-ink transition-[scale] duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
-            >
-              가물가물해요
-            </button>
-            <PrimaryButton onClick={() => onMark("known")}>기억났어요</PrimaryButton>
-          </div>
-          <KeyHint letters off="왼쪽 화살표는 가물가물해요, 오른쪽 화살표는 기억났어요.">
-            왼쪽 화살표나 1은 가물가물해요, 오른쪽 화살표나 2는 기억났어요.
-          </KeyHint>
-        </BottomActions>
-      )}
+      <BottomActions enter={false}>
+        <div className="grid grid-cols-[56px_1fr_56px] items-center gap-2">
+          <button
+            type="button"
+            aria-label="앞 카드"
+            disabled={index === 0}
+            onClick={() => go(-1)}
+            className="tile flex size-14 items-center justify-center rounded-full text-ink transition-[scale] duration-150 active:scale-[0.96] disabled:text-faint motion-reduce:active:scale-100"
+          >
+            <ArrowRightIcon className="rotate-180" />
+          </button>
+          <button
+            type="button"
+            aria-pressed={marked}
+            onClick={onMark}
+            className={`flex h-14 items-center justify-center gap-2 rounded-full border text-[15px] font-semibold transition-[scale] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 ${
+              marked ? "border-accent bg-accent/15 text-accent-ink" : "tile text-ink"
+            }`}
+          >
+            <BookmarkIcon size={18} on={marked} />
+            다시 볼 카드
+          </button>
+          <button
+            type="button"
+            aria-label={last ? "마치기" : "다음 카드"}
+            onClick={() => go(1)}
+            className="flex size-14 items-center justify-center rounded-full bg-accent-solid text-white transition-[scale] duration-150 active:scale-[0.96] active:bg-accent-solid-press motion-reduce:active:scale-100"
+          >
+            {last ? <CheckIcon /> : <ArrowRightIcon />}
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={onFlip}
+          className="sr-only focus-visible:not-sr-only focus-visible:mx-auto focus-visible:mt-2 focus-visible:block focus-visible:h-11 focus-visible:px-4 focus-visible:text-[15px] focus-visible:font-medium"
+        >
+          카드 뒤집기
+        </button>
+        <KeyHint>왼쪽, 오른쪽 화살표로 넘기고, 위 화살표로 뒤집고, 아래 화살표로 다시 볼 카드를 표시해요.</KeyHint>
+      </BottomActions>
 
       {peeking && (
         <LessonPeek lessonKey={card.lessonKey} lessonTitle={card.lessonTitle} anchor={card.anchor} onClose={() => setPeeking(false)} />
@@ -410,50 +534,43 @@ function Flip({
   );
 }
 
-/** 다 넘긴 뒤: 몇 장을 봤고 몇 장이 가물가물했는지. 가물가물한 카드는 질문을 보여 주고, 눌러서 레슨의 그 부분을 다시 읽을 수 있다 */
+/** 다 넘긴 뒤: 몇 장을 봤고 몇 장을 다시 볼 카드로 표시했는지. 표시한 카드는 질문을 보여 주고, 눌러서 레슨의 그 부분을 다시 읽을 수 있다 */
 function Done({
   total,
-  hazy,
+  marked,
   again,
   onAgain,
   onRestart,
+  onBack,
 }: {
   total: number;
-  hazy: QuestionCard[];
+  marked: QuestionCard[];
   again: boolean;
   onAgain: () => void;
   onRestart: () => void;
+  /** 마지막 카드로 돌아간다. 화살표를 한 번 더 눌러 끝나 버렸을 때 쓴다 */
+  onBack: () => void;
 }) {
   const [peek, setPeek] = useState<QuestionCard | null>(null);
-  const known = total - hazy.length;
 
   return (
     <main className="app-frame celebrate">
       <div className="fade-up px-6 pt-16 pb-6">
-        <div className="text-[13px] text-muted">{again ? "다시 본 카드" : "넘겨 본 카드"}</div>
+        <div className="text-[13px] text-muted">{again ? "다시 넘겨 본 카드" : "넘겨 본 카드"}</div>
         <div className="mt-2 flex items-baseline gap-2">
           <span className="text-[88px] leading-[0.95] font-semibold tracking-[-5px]">{total}</span>
           <span className="text-[17px] text-soft">
-            장, {hazy.length > 0 ? `${hazy.length}장이 가물가물했어요` : "모두 기억났어요"}
+            장, {marked.length > 0 ? `다시 볼 카드는 ${marked.length}장이에요` : "다시 볼 카드는 없어요"}
           </span>
         </div>
-        {/* 기억난 만큼 채운 막대. 판정이 아니라 스스로 매긴 표시라서 판정 색을 쓰지 않는다 */}
-        <div
-          role="img"
-          aria-label={`${total}장 가운데 ${known}장이 기억났어요`}
-          className="mt-6 flex h-2 gap-[3px]"
-        >
-          {known > 0 && <span className="bar-fill min-w-2 basis-0 rounded-full" style={{ flexGrow: known }} />}
-          {hazy.length > 0 && <span className="min-w-2 basis-0 rounded-full bg-line-strong" style={{ flexGrow: hazy.length }} />}
-        </div>
 
-        {hazy.length > 0 && (
-          <section className="mt-8" aria-labelledby="hazy-title">
-            <h2 id="hazy-title" className="px-1 text-[13px] font-medium text-soft">
-              가물가물했던 질문
+        {marked.length > 0 && (
+          <section className="mt-8" aria-labelledby="marked-title">
+            <h2 id="marked-title" className="px-1 text-[13px] font-medium text-soft">
+              다시 볼 카드
             </h2>
             <ul className="mt-2 flex flex-col gap-2">
-              {hazy.map((c) => (
+              {marked.map((c) => (
                 <li key={c.coreQuestionId}>
                   <button type="button" onClick={() => setPeek(c)} className="card flex w-full items-center gap-3 px-4 py-3 text-left">
                     <span className="min-w-0 flex-1">
@@ -473,9 +590,9 @@ function Done({
         </p>
       </div>
       <BottomActions>
-        {hazy.length > 0 ? (
+        {marked.length > 0 ? (
           <>
-            <PrimaryButton onClick={onAgain}>가물가물한 {hazy.length}장 다시 보기</PrimaryButton>
+            <PrimaryButton onClick={onAgain}>다시 볼 {marked.length}장 넘겨 보기</PrimaryButton>
             <TextButton href="/">오늘로 돌아가기</TextButton>
           </>
         ) : (
@@ -484,6 +601,7 @@ function Done({
             <TextButton onClick={onRestart}>다른 카드 더 보기</TextButton>
           </>
         )}
+        <TextButton onClick={onBack}>마지막 카드로 돌아가기</TextButton>
       </BottomActions>
 
       {peek && (

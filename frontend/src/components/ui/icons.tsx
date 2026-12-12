@@ -92,3 +92,12 @@ export function CardsIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** 다시 볼 카드 표시: 책갈피. on이면 속을 채운다 */
+export function BookmarkIcon({ on = false, ...props }: IconProps & { on?: boolean }) {
+  return (
+    <svg {...base(props)} fill={on ? "currentColor" : "none"}>
+      <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" />
+    </svg>
+  );
+}

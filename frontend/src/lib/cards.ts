@@ -109,46 +109,58 @@ export function buildDeck(
   return shuffled([...lessons.values()], random).flat();
 }
 
-/** 뒷면을 본 뒤 스스로 매긴 표시 */
-export type Mark = "known" | "hazy";
-
+/**
+ * 카드를 넘기는 동안의 상태 (2026-12-13에 다시 짰다).
+ * 전에는 뒷면을 본 뒤 "기억났어요"나 "가물가물해요"를 눌러야 다음 카드로 갔다. 실물 카드처럼 앞뒤로 자유롭게 넘기고,
+ * 다시 보고 싶은 카드에만 표시를 켜고 끄게 바꿨다: "기억났어요"는 눌러도 남는 것이 없었다 (사용자 의견)
+ */
 export interface CardRun {
   /** 지금 카드의 자리(0부터). 다 넘겼으면 카드 수와 같다 */
   index: number;
   /** 지금 카드의 뒷면을 보고 있는지 */
   flipped: boolean;
-  /** 카드마다의 표시. 아직 안 넘긴 카드는 없다 */
-  marks: Mark[];
+  /** 다시 볼 카드로 표시한 자리. 작은 것부터 */
+  marked: number[];
 }
 
-export function startRun(): CardRun {
-  return { index: 0, flipped: false, marks: [] };
+/** marked: 처음부터 표시해 둘 자리. 다시 볼 카드만 넘겨 볼 때는 모두 표시한 채로 시작해, 이제 아는 카드의 표시를 끈다 */
+export function startRun(marked: readonly number[] = []): CardRun {
+  return { index: 0, flipped: false, marked: [...marked] };
 }
 
-/** 뒷면을 본다. 이미 보고 있으면 그대로다 */
+/** 지금 카드를 뒤집는다. 뒷면에서 누르면 앞면으로 돌아온다 */
 export function flip(run: CardRun): CardRun {
-  return run.flipped ? run : { ...run, flipped: true };
+  return { ...run, flipped: !run.flipped };
 }
 
-/** 표시하고 다음 카드로. 뒷면을 보기 전에는 표시할 수 없다 (답을 떠올려 보고 확인한 뒤에 매긴다) */
-export function mark(run: CardRun, value: Mark): CardRun {
-  if (!run.flipped) return run;
-  return { index: run.index + 1, flipped: false, marks: [...run.marks, value] };
+/**
+ * 옆 카드로 간다 (by: 1은 다음, -1은 앞). 옮겨 간 카드는 앞면이다: 답을 먼저 보면 꺼내기가 아니라 읽기다.
+ * 첫 카드에서 앞으로는 가지 않는다. 마지막 카드에서 다음으로 가면 끝난다
+ */
+export function step(run: CardRun, by: 1 | -1, total: number): CardRun {
+  const index = Math.min(Math.max(run.index + by, 0), total);
+  return index === run.index ? run : { ...run, index, flipped: false };
 }
 
-/** 바로 앞 카드로 돌아가 표시를 다시 매긴다. 잘못 눌렀을 때 쓴다. 첫 카드에서는 그대로다 */
-export function back(run: CardRun): CardRun {
-  if (run.index === 0) return run;
-  return { index: run.index - 1, flipped: true, marks: run.marks.slice(0, -1) };
+/** 지금 카드를 다시 볼 카드로 표시하거나 표시를 끈다. 앞면에서도 된다 */
+export function toggleMark(run: CardRun): CardRun {
+  const marked = run.marked.includes(run.index)
+    ? run.marked.filter((i) => i !== run.index)
+    : [...run.marked, run.index].sort((a, b) => a - b);
+  return { ...run, marked };
+}
+
+export function isMarked(run: CardRun): boolean {
+  return run.marked.includes(run.index);
 }
 
 export function isFinished(run: CardRun, total: number): boolean {
   return run.index >= total;
 }
 
-/** 가물가물하다고 표시한 카드 */
-export function hazyCards(deck: readonly QuestionCard[], run: CardRun): QuestionCard[] {
-  return deck.filter((_, i) => run.marks[i] === "hazy");
+/** 다시 볼 카드로 표시한 카드. 묶음의 순서 그대로다 */
+export function markedCards(deck: readonly QuestionCard[], run: CardRun): QuestionCard[] {
+  return deck.filter((_, i) => run.marked.includes(i));
 }
 
 /** 포인트 끝의 괄호는 없어도 되는 덧붙임이다 (docs/content-format.md). 카드에서는 본문과 덧붙임을 나눠 보인다 */

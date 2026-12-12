@@ -66,7 +66,7 @@ export const TEST_GROUPS: TestGroup[] = [
   {
     title: "카드 복습",
     screens: [
-      { label: "카드 복습", href: "/cards", check: "과정과 장수 고르기, 앞면은 질문만, 뒤집으면 빈칸 문장의 줄(없으면 포인트)과 모범 답, 기억났어요/가물가물해요" },
+      { label: "카드 복습", href: "/cards", check: "과정과 장수 고르기, 앞면은 질문만, 뒤집으면 빈칸 문장의 줄(없으면 포인트)과 모범 답, 화살표로 넘기기와 다시 볼 카드 표시" },
       { label: "카드 복습 (배운 것이 없음)", href: "/cards?empty", check: "카드가 없을 때의 안내", mockOnly: true },
     ],
   },
