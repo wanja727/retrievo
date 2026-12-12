@@ -62,6 +62,21 @@ export function firstMonth(today: string): string {
   return first.toISOString().slice(0, 7);
 }
 
+/** 그 달에 학습한 시간(초)의 합 */
+export function monthSeconds(month: string, studyTime: { date: string; seconds: number }[]): number {
+  return studyTime.filter((d) => monthOf(d.date) === month).reduce((sum, d) => sum + d.seconds, 0);
+}
+
+/** 학습한 시간을 "47분", "3시간 20분"으로. 1분이 안 되면 빈 글: 화면은 그 문장을 보여 주지 않는다 */
+export function durationLabel(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return "";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m}분`;
+  return m === 0 ? `${h}시간` : `${h}시간 ${m}분`;
+}
+
 export interface MonthSummary {
   /** 답을 낸 날 수 */
   studied: number;

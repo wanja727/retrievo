@@ -93,6 +93,13 @@ export const httpApi: RetrievoApi = {
   concepts: () => request<ConceptStatus[]>("/api/me/concepts"),
   practiceQuestion: (conceptId: number) => request<QuestionView>(`/api/me/concepts/${conceptId}/practice-question`),
   report: () => request<Report>("/api/me/report"),
+  // 화면을 떠나면서도 보낸다(keepalive). 로그인하지 않은 사람은 401을 받고 그만둔다. 로그인 화면으로 보내지 않는다
+  addStudyTime: (seconds: number) =>
+    request<void>(
+      "/api/me/study-time",
+      { method: "POST", body: JSON.stringify({ seconds }), keepalive: true },
+      { loginOn401: false },
+    ),
   home: () => request<Home>("/api/me/home"),
   me: () => request<Me>("/api/me"),
   session: async () => {

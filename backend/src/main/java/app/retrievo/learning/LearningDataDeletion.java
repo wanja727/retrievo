@@ -29,6 +29,7 @@ class LearningDataDeletion implements UserDataOwner {
         delete("delete from delayed_check where user_id = ?", userId);
         delete("delete from answer_submission where user_id = ?", userId);
         delete("delete from user_visit where user_id = ?", userId);
+        delete("delete from study_time where user_id = ?", userId);
     }
 
     private void delete(String sql, long userId) {

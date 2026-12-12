@@ -517,6 +517,9 @@ function recordLessonAnswer(q: MockQuestion, correct: boolean) {
 /** 복습 알림 설정. 처음에는 꺼져 있고 저녁 8시가 기본이다 (서버의 Reminders.DEFAULT_HOUR) */
 let reminderSetting = { enabled: false, hour: 20, minute: 0 };
 
+/** 오늘 잰 학습 시간(초). 화면이 보낸 것을 이 탭에서 더해 둔다 */
+let studySecondsToday = 0;
+
 export const mockApi: RetrievoApi = {
   todayReviews: () => {
     return delay({
@@ -715,6 +718,11 @@ export const mockApi: RetrievoApi = {
     });
   },
 
+  addStudyTime: (seconds) => {
+    studySecondsToday += seconds;
+    return delay(undefined);
+  },
+
   report: () => {
     // 예시 기록. 실제 값은 백엔드가 풀이·확인 기록에서 센다
     const activity: DayActivity[] = [];
@@ -772,6 +780,13 @@ export const mockApi: RetrievoApi = {
           lastMissedOn: daysFromToday(-9),
         },
       ],
+      // 예시 값: 답을 낸 지난 날마다 정해 둔 시간, 오늘은 실제로 잰 시간
+      studyTime: [
+        ...activity
+          .filter((a) => a.date !== daysFromToday(0))
+          .map((a) => ({ date: a.date, seconds: 420 + ((a.reviews * 97) % 1500) })),
+        { date: daysFromToday(0), seconds: studySecondsToday },
+      ].filter((d) => d.seconds > 0),
       unitRecall: [
         { unit: "JPA", correct: 9, total: 12 },
         { unit: "Spring", correct: 6, total: 7 },
