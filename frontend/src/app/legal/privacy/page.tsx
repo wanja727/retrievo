@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="개인정보처리방침"
-      effective="2026년 12월 10일"
+      effective="2026년 12월 12일"
       intro={
         <>
           {OPERATOR}(이하 &quot;운영자&quot;)는 Retrievo를 운영하면서 필요한 최소한의 개인정보만 처리해요. 이 방침은
@@ -62,6 +62,7 @@ export default function PrivacyPage() {
             "푼 문제와 고른 답, 맞고 틀림, 푼 날짜",
             "핵심 질문별 복습 단계와 다음 복습 날짜",
             "핵심 질문에 직접 설명한 답의 글, 포인트별 채점 결과, 바로잡은 기록",
+            "앱을 연 날짜: 로그인하고 오늘 화면을 연 날을 하루에 한 번 남겨요. 시각, IP 주소, 기기는 남기지 않아요. 서비스를 고치는 데만 쓰고 화면에는 보여 주지 않아요",
           ]}
         />
         <p>

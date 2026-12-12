@@ -35,7 +35,7 @@ class AccountAndTryTest extends IntegrationTest {
     /** 사용자를 가리키는 학습 기록 표. 계정을 지우면 모두 비어야 한다 */
     private static final List<String> USER_TABLES = List.of(
             "answer_submission", "concept_progress", "delayed_check", "core_question_progress",
-            "explanation_answer", "review_check", "point_override", "grading_incident", "user_identity");
+            "explanation_answer", "review_check", "point_override", "grading_incident", "user_identity", "user_visit");
 
     @Autowired
     MockMvc mvc;
@@ -70,6 +70,8 @@ class AccountAndTryTest extends IntegrationTest {
         grader.reset();
         assertThat(rows("grading_incident", me)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from review_check_correction", Integer.class)).isEqualTo(1);
+        mvc.perform(get("/api/me/home").header("X-Dev-User-Id", me)).andExpect(status().isOk());
+        assertThat(rows("user_visit", me)).isEqualTo(1);
 
         mvc.perform(delete("/api/me").header("X-Dev-User-Id", me).with(csrf()))
                 .andExpect(status().isNoContent());
