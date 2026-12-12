@@ -307,7 +307,8 @@ function Streak({ home, week }: { home: Home; week: StudyDay[] }) {
 }
 
 /**
- * 이번 주 학습량: 배운 레슨 수, 한 복습 수, 요일별 막대. 막대 하나에 레슨(진한 색)을 아래에, 복습을 위에 쌓는다.
+ * 이번 주 학습량: 한 복습 수, 배운 레슨 수, 요일별 막대. 막대 하나에 레슨(진한 색)을 아래에, 복습을 위에 쌓는다.
+ * 왼쪽 숫자도 막대와 같은 순서로 복습을 위에, 레슨을 아래에 둔다.
  * 레슨 하나는 복습 질문 하나보다 조금 두껍게 그린다 (lib/activity.ts). 왼쪽 숫자 옆의 네모가 막대의 색을 알려 준다
  */
 function Week({ week }: { week: StudyDay[] }) {
@@ -320,23 +321,23 @@ function Week({ week }: { week: StudyDay[] }) {
     <section
       className="card fade-up mx-4 mt-2 px-5 py-4"
       style={{ animationDelay: "100ms" }}
-      aria-label={`이번 주에 레슨 ${lessons}개를 배우고 복습 ${reviews}개를 했어요`}
+      aria-label={`이번 주에 복습 ${reviews}개를 하고 레슨 ${lessons}개를 배웠어요`}
     >
       <h2 className="text-[13px] text-muted">이번 주</h2>
       <div className="mt-1.5 flex items-end gap-5" aria-hidden="true">
         <div className="shrink-0 pb-[21px]">
           <div className="flex items-baseline gap-1.5">
-            <span className="text-[28px] leading-none font-semibold tracking-[-1px] tabular-nums">{lessonCount}</span>
-            <span className="flex items-center gap-1.5 text-[15px] font-medium text-sub">
-              <span className="size-2 rounded-[2px] bg-accent-ink" />
-              레슨
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-[28px] leading-none font-semibold tracking-[-1px] tabular-nums">{reviewCount}</span>
             <span className="flex items-center gap-1.5 text-[15px] font-medium text-sub">
               <span className="size-2 rounded-[2px] bg-memory-2" />
               복습
+            </span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-[28px] leading-none font-semibold tracking-[-1px] tabular-nums">{lessonCount}</span>
+            <span className="flex items-center gap-1.5 text-[15px] font-medium text-sub">
+              <span className="size-2 rounded-[2px] bg-accent-ink" />
+              레슨
             </span>
           </div>
         </div>
