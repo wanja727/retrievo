@@ -66,7 +66,7 @@ export function BottomNav({ active, wideOnly = false }: { active: Label; wideOnl
       }`}
     >
       <Link href="/" className="mb-4 hidden h-11 items-center gap-2.5 px-3 text-[17px] font-semibold tracking-[-0.3px] lg:flex">
-        <LogoMark className="size-7 rounded-lg" />
+        <LogoMark className="h-7 rounded-lg" />
         Retrievo
       </Link>
       {items.map((item) => {

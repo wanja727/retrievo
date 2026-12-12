@@ -52,17 +52,31 @@ export function logoArt({ colors, scale, small = false }: { colors: LogoColors; 
   );
 }
 
+/** 작은 로고의 칸. 그림(가로 86, 세로 55쯤)에 둘레 여백을 더한 크기다 */
+const MARK_WIDTH = 104;
+const MARK_HEIGHT = 71;
+
 /**
- * 서비스 이름 앞에 놓는 작은 로고. 라벤더 면 위에 그린다. 크기와 모서리는 className으로 준다 (size-6 rounded-md 같은 것).
+ * 서비스 이름 앞에 놓는 작은 로고. 라벤더 면 위에 그린다. 높이와 모서리는 className으로 준다 (h-7 rounded-lg 같은 것).
+ * 면은 정사각형이 아니라 그림에 맞춘 가로로 긴 칸이다 (2026-12-12). 그림이 가로로 길어서 정사각형 안에서는
+ * 높이의 절반만 차지했고, 24px에서 무슨 그림인지 알아볼 수 없었다. 칸을 그림에 맞추면 같은 높이에서 개가 두 배쯤 커진다.
+ * 개를 라벤더로 칠하고 칸을 없애는 방법은 개가 생물로 보이지 않아 쓰지 않았다.
  * 옆의 "Retrievo" 글자가 이름을 말하므로 화면 낭독기에는 숨긴다
  */
 export function LogoMark({ className }: { className: string }) {
   return (
-    <span className={`block shrink-0 overflow-hidden bg-accent ${className}`} aria-hidden="true">
-      <svg viewBox="0 0 100 100" className="block size-full">
+    <span
+      className={`block shrink-0 overflow-hidden bg-accent ${className}`}
+      style={{ aspectRatio: `${MARK_WIDTH} / ${MARK_HEIGHT}` }}
+      aria-hidden="true"
+    >
+      <svg
+        viewBox={`${CENTER_X - MARK_WIDTH / 2} ${CENTER_Y - MARK_HEIGHT / 2} ${MARK_WIDTH} ${MARK_HEIGHT}`}
+        className="block size-full"
+      >
         {logoArt({
           colors: { soft: "var(--color-memory-1)", ink: "var(--color-ink)", ground: "var(--color-accent)" },
-          scale: 0.94,
+          scale: 1,
           small: true,
         })}
       </svg>

@@ -38,7 +38,7 @@ export function LoginScreen() {
     <main className="app-frame celebrate compact">
       <section className="flex flex-1 flex-col justify-center px-6">
         <div className="flex items-center gap-2 text-[15px] font-semibold">
-          <LogoMark className="size-7 rounded-lg" />
+          <LogoMark className="h-7 rounded-lg" />
           Retrievo
         </div>
         <h1 className="mt-5 text-[40px] leading-[1.25] font-semibold tracking-[-1.2px]">
