@@ -1,10 +1,11 @@
+import { lessonDoneDates } from "./activity";
 import type { ConceptStatus, Rate } from "./api/types";
 import type { LessonProgress } from "./lessonProgress";
-import { weekDates } from "./memory";
 
 /*
  * 오늘 화면의 계산 (2026-11-28 다시 설계).
  * 위에서 아래로 시간 범위가 넓어진다: 오늘 할 일 → 연속 학습 → 이번 주 → 최근 기억률 → 전체 로드맵 → 과정별 진행도.
+ * 연속 학습 줄의 표시와 이번 주 막대의 계산은 기록 화면의 달력과 함께 쓰는 lib/activity.ts에 있다.
  * 숫자는 모두 실제 기록에서 센 값이고, 표본이 모자라면 숫자 대신 안내를 보여 준다.
  */
 
@@ -45,34 +46,7 @@ export function withName(text: string, nickname: string | null): string {
 
 /** 오늘(서비스 날짜) 배움을 마친 레슨 수. 레슨의 개념이 모두 오늘까지 배움을 마쳤고 그중 하나가 오늘이면 센다 */
 export function lessonsLearnedOn(concepts: ConceptStatus[], dates: Set<string>): number {
-  const byLesson = new Map<number, ConceptStatus[]>();
-  for (const c of concepts) {
-    byLesson.set(c.lessonId, [...(byLesson.get(c.lessonId) ?? []), c]);
-  }
-  let count = 0;
-  for (const cs of byLesson.values()) {
-    if (cs.some((c) => c.learnedOn === null)) continue;
-    const last = cs.map((c) => c.learnedOn as string).reduce((a, b) => (a > b ? a : b));
-    if (dates.has(last)) count += 1;
-  }
-  return count;
-}
-
-export interface WeekDay {
-  date: string;
-  count: number;
-  /** 이번 주에서 가장 많이 푼 날을 1로 본 높이(0~1) */
-  ratio: number;
-  isToday: boolean;
-  future: boolean;
-}
-
-/** 이번 주 월~일의 푼 문제 수. 답이 없는 날은 0으로 채운다 */
-export function weekBars(today: string, solved: { date: string; count: number }[]): WeekDay[] {
-  const byDate = new Map(solved.map((d) => [d.date, d.count]));
-  const days = weekDates(today).map((date) => ({ date, count: byDate.get(date) ?? 0 }));
-  const max = Math.max(1, ...days.map((d) => d.count));
-  return days.map((d) => ({ ...d, ratio: d.count / max, isToday: d.date === today, future: d.date > today }));
+  return [...lessonDoneDates(concepts).values()].filter((date) => dates.has(date)).length;
 }
 
 /** 기억률을 숫자로 보여 줄 만큼 다시 물은 횟수. 이보다 적으면 한두 번의 결과에 크게 흔들린다 */

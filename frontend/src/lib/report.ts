@@ -1,5 +1,12 @@
-import type { Rate } from "./api/types";
-import { daysBetween } from "./schedule";
+import type { StudyDay } from "./activity";
+import type { Rate, UnitRecall } from "./api/types";
+import { RECALL_MIN_SAMPLES } from "./home";
+
+/*
+ * 기록 화면의 계산 (2026-12-12 다시 설계). 오늘 화면이 지금 할 일과 요약을 맡고, 기록 화면은 무엇이 남고 무엇이 빠지는지를 보여 준다:
+ * 자주 놓치는 질문 → 과정별 기억률 → 내 기억 곡선 → 학습한 날(달력과 날마다의 막대).
+ * 날마다의 표시와 막대는 오늘 화면과 함께 쓰는 lib/activity.ts에 있다.
+ */
 
 /** 정답률(0~100, 반올림). 표본이 없으면 null: 화면은 숫자 대신 아직 없다고 말한다 */
 export function percent(rate: Rate): number | null {
@@ -7,39 +14,68 @@ export function percent(rate: Rate): number | null {
   return Math.round((rate.correct / rate.total) * 100);
 }
 
-/** 꺼낸 날 칸의 진하기 0~4. 0은 답을 내지 않은 날 */
-export function activityLevel(count: number): number {
-  if (count <= 0) return 0;
-  if (count <= 2) return 1;
-  if (count <= 5) return 2;
-  if (count <= 9) return 3;
-  return 4;
+export interface UnitRecallRow extends UnitRecall {
+  /** 기억률(%). 복습한 횟수가 모자라면 null */
+  percent: number | null;
 }
 
-export interface ActivityCell {
-  date: string;
-  count: number;
-  /** 오늘 이후의 칸 (마지막 주의 남은 요일). 그리지 않는다 */
-  future: boolean;
+/** 과정별 기억률을 낮은 과정부터. 표본이 모자란 과정은 숫자 없이 맨 뒤에 둔다 */
+export function unitRecallRows(units: UnitRecall[]): UnitRecallRow[] {
+  const rows = units.map((u) => ({ ...u, percent: u.total < RECALL_MIN_SAMPLES ? null : percent(u) }));
+  const known = rows.filter((r) => r.percent !== null).sort((a, b) => (a.percent as number) - (b.percent as number));
+  return [...known, ...rows.filter((r) => r.percent === null)];
 }
 
-/**
- * 최근 weeks주를 주(열) × 요일(행)로. 마지막 열이 오늘이 있는 주이고, 주는 일요일부터 시작한다.
- * 반환값은 열(주)의 배열이고, 열마다 일~토 7칸이다.
- */
-export function activityGrid(today: string, activity: { date: string; count: number }[], weeks = 26): ActivityCell[][] {
-  const byDate = new Map(activity.map((a) => [a.date, a.count]));
-  const todayMs = Date.parse(`${today}T00:00:00Z`);
-  const weekday = new Date(todayMs).getUTCDay(); // 0 = 일요일
-  const start = todayMs - ((weeks - 1) * 7 + weekday) * 86_400_000;
-  const grid: ActivityCell[][] = [];
-  for (let w = 0; w < weeks; w++) {
-    const column: ActivityCell[] = [];
-    for (let d = 0; d < 7; d++) {
-      const date = new Date(start + (w * 7 + d) * 86_400_000).toISOString().slice(0, 10);
-      column.push({ date, count: byDate.get(date) ?? 0, future: daysBetween(today, date) > 0 });
-    }
-    grid.push(column);
-  }
-  return grid;
+/** 날짜(YYYY-MM-DD)가 든 달(YYYY-MM) */
+export function monthOf(date: string): string {
+  return date.slice(0, 7);
+}
+
+/** 달(YYYY-MM)을 delta달만큼 옮긴다 */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7);
+}
+
+/** 그 달의 날짜를 1일부터 */
+export function monthDates(month: string): string[] {
+  const [y, m] = month.split("-").map(Number);
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+}
+
+/** 달력의 줄(주)마다 월요일부터 일요일까지 7칸. 그 달이 아닌 칸은 null이다 */
+export function calendarWeeks(month: string): (string | null)[][] {
+  const dates = monthDates(month);
+  const lead = (new Date(`${dates[0]}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const cells: (string | null)[] = [...Array<null>(lead).fill(null), ...dates];
+  while (cells.length % 7 !== 0) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+}
+
+/** 서버가 답을 낸 날을 주는 기간(일). ReportController.ACTIVITY_DAYS와 같다 */
+export const ACTIVITY_DAYS = 26 * 7;
+
+/** 달력에서 넘겨 볼 수 있는 가장 이른 달: 기록을 받는 기간의 첫날이 든 달 */
+export function firstMonth(today: string): string {
+  const first = new Date(Date.parse(`${today}T00:00:00Z`) - (ACTIVITY_DAYS - 1) * 86_400_000);
+  return first.toISOString().slice(0, 7);
+}
+
+export interface MonthSummary {
+  /** 답을 낸 날 수 */
+  studied: number;
+  /** 그 가운데 할 일을 다 한 날 수 */
+  done: number;
+  lessons: number;
+  reviews: number;
+}
+
+export function monthSummary(days: StudyDay[]): MonthSummary {
+  return {
+    studied: days.filter((d) => d.mark !== "none").length,
+    done: days.filter((d) => d.mark === "done").length,
+    lessons: days.reduce((sum, d) => sum + d.lessons, 0),
+    reviews: days.reduce((sum, d) => sum + d.reviews, 0),
+  };
 }

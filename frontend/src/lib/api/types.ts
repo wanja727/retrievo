@@ -188,17 +188,47 @@ export interface Rate {
   total: number;
 }
 
+/**
+ * 답을 낸 날 하루 (learning/DayActivity.Day). count: 그날 낸 답 수. reviews: 그 가운데 일정에 반영된 복습 수.
+ * cleared: 그날 복습을 남기지 않았다 (기다리던 질문을 모두 했거나 하루 한도를 채웠다. 복습할 것이 없던 날도 true).
+ * 화면에 그리는 법은 lib/activity.ts
+ */
+export interface DayActivity {
+  date: string;
+  count: number;
+  reviews: number;
+  cleared: boolean;
+}
+
+/** 최근 30일의 복습에서 놓친 핵심 질문. misses: 놓친 횟수, total: 그 기간에 복습한 횟수 */
+export interface WeakQuestion {
+  coreQuestionId: number;
+  lessonKey: string;
+  lessonTitle: string;
+  /** 레슨 페이지에서 이 질문의 구간 id */
+  anchor: string;
+  text: string;
+  misses: number;
+  total: number;
+  lastMissedOn: string;
+}
+
+/** 과정 하나의 최근 30일 복습 통과 수와 전체 수 */
+export interface UnitRecall extends Rate {
+  unit: string;
+}
+
 /** 기록 화면. 모두 실제 풀이·확인 기록에서 센 값이다 */
 export interface Report {
   today: string;
   /** 배운 날(레슨에서 처음 낸 답)의 정답률과 1일, 3일, 7일, 18일 복습의 통과율 */
   curve: { learnedDay: Rate; day1: Rate; day3: Rate; day7: Rate; day18: Rate };
-  /** 개념의 단계별 수 */
-  stages: { learning: number; passed1: number; passed2: number; passed3: number; graduated: number };
-  /** 지금까지 낸 답 수 */
-  retrievals: number;
-  /** 최근 26주 동안 답을 낸 날과 그날 낸 답 수. 답이 없는 날은 빠진다 */
-  activity: { date: string; count: number }[];
+  /** 최근 26주 동안 답을 낸 날. 답이 없는 날은 빠진다 */
+  activity: DayActivity[];
+  /** 많이 놓친 것부터, 같으면 최근에 놓친 것부터 5개까지 */
+  weakQuestions: WeakQuestion[];
+  /** 최근 30일에 복습한 과정만, 과정 순서대로 */
+  unitRecall: UnitRecall[];
 }
 
 /** 오늘 화면. 오늘 복습의 진행, 쌓이는 값들, 이번 주에 낸 답과 최근 기억률. 확인은 핵심 질문 단위의 복습이다 */
@@ -218,8 +248,8 @@ export interface Home {
   longTerm: number;
   /** 지금까지 낸 답 수 */
   retrievals: number;
-  /** 이번 주(월~일)에 답을 낸 날과 그날 낸 답 수. 답이 없는 날은 빠진다 */
-  weekSolved: { date: string; count: number }[];
+  /** 이번 주(월~일)에 답을 낸 날. 답이 없는 날은 빠진다 */
+  weekSolved: DayActivity[];
   /** 최근 30일 동안 복습에서 통과한 수와 전체 수 */
   recall: Rate;
 }

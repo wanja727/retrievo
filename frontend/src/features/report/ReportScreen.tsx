@@ -1,11 +1,19 @@
 "use client";
 
+import Link from "next/link";
+import { useState } from "react";
 import { BottomNav } from "@/components/ui/BottomNav";
+import { TextButton } from "@/components/ui/buttons";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { LoadError } from "@/components/ui/LoadError";
 import { LoginGate } from "@/components/ui/LoginGate";
-import { api, type Home, type Report } from "@/lib/api";
+import { DayDot, StudyBar, studyBarLabel } from "@/components/ui/StudyBar";
+import { maxMinutes, studyDays, type StudyDay, type StudyInput } from "@/lib/activity";
+import { api, type Report, type UnitRecall, type WeakQuestion } from "@/lib/api";
 import { mockApi } from "@/lib/api/mock";
-import { activityGrid, activityLevel, percent } from "@/lib/report";
+import { appLessonHref, asLessonSection } from "@/lib/lessonProgress";
+import { WEEKDAYS } from "@/lib/memory";
+import { calendarWeeks, firstMonth, monthDates, monthOf, monthSummary, percent, shiftMonth, unitRecallRows } from "@/lib/report";
 import { currentSession } from "@/lib/session";
 import { useRemote } from "@/lib/useRemote";
 
@@ -13,15 +21,19 @@ import { useRemote } from "@/lib/useRemote";
 const fetchReport = async () => {
   const me = await currentSession();
   const source = me ? api : mockApi;
-  const [report, home] = await Promise.all([source.report(), source.home()]);
-  return { report, home, guest: !me };
+  const [report, lessons, concepts] = await Promise.all([source.report(), source.lessons(), source.concepts()]);
+  return { report, lessons, concepts, guest: !me };
 };
 
+type ReportData = Awaited<ReturnType<typeof fetchReport>>;
+
 /**
- * 기록 (20장). 인출이 실제로 남았는지를 숫자로 보여준다.
+ * 기록 (2026-12-12 다시 설계). 오늘 화면이 지금 할 일과 요약을 맡고, 여기는 무엇이 남고 무엇이 빠지는지를 질문과 과정 단위로 보여 준다:
+ * 자주 놓치는 질문 → 과정별 기억률 → 내 기억 곡선 → 학습한 날(달력과 날마다의 막대).
  * 모두 실제 풀이·확인 기록에서 센 값이고, 표본이 없으면 숫자 대신 아직 없다고 말한다 (1장 "숫자는 측정한 것만").
+ * 전에 있던 꺼낸 횟수와 개념의 단계별 수는 뺐다: 합계만으로는 무엇을 할지 알 수 없었고 오늘 화면과 겹쳤다
  */
-export function ReportScreen() {
+export function ReportScreen({ readMinutes }: { readMinutes: Record<string, number> }) {
   const [state, retry] = useRemote(fetchReport);
 
   if (state.status === "error") {
@@ -36,76 +48,125 @@ export function ReportScreen() {
       </header>
       {state.status === "loading" ? (
         <div className="mx-4 mt-1" aria-busy="true" aria-label="불러오는 중">
-          <div className="hero h-52" />
+          <div className="card h-52" />
           <div className="card mt-4 h-48" />
         </div>
       ) : state.data.guest ? (
-        <LoginGate place="guest_report" note="꺼낸 기록이 쌓이면 며칠 뒤에도 얼마나 기억하는지 곡선으로 보여 드려요.">
-          <ReportBody report={state.data.report} home={state.data.home} />
+        <LoginGate place="guest_report" note="복습 기록이 쌓이면 자주 놓치는 질문과, 며칠 뒤에도 얼마나 기억하는지를 보여 드려요.">
+          <ReportBody data={state.data} readMinutes={readMinutes} />
         </LoginGate>
       ) : (
-        <ReportBody report={state.data.report} home={state.data.home} />
+        <ReportBody data={state.data} readMinutes={readMinutes} />
       )}
       <div className="mt-auto" />
     </main>
   );
 }
 
-function ReportBody({ report, home }: { report: Report; home: Home }) {
+function ReportBody({ data, readMinutes }: { data: ReportData; readMinutes: Record<string, number> }) {
+  const { report, lessons, concepts } = data;
+  const input: StudyInput = { today: report.today, activity: report.activity, lessons, concepts, readMinutes };
   return (
     // 넓은 화면에서는 두 단으로 나눈다. 좁은 화면에서는 안쪽 틀이 없는 것과 같다
     <div className="pb-8 lg:grid lg:grid-cols-2 lg:items-start">
-      <div className="contents lg:block">
-        <Hero home={home} />
-        <CurveSection report={report} />
+      <div className="contents lg:block lg:[&>:first-child]:mt-1">
+        <WeakSection questions={report.weakQuestions} />
+        <UnitSection units={report.unitRecall} />
       </div>
       <div className="contents lg:block lg:[&>:first-child]:mt-1">
-        <ActivitySection report={report} />
-        <StageSection report={report} />
+        <CurveSection report={report} />
+        <CalendarSection input={input} />
       </div>
     </div>
   );
 }
 
-function SectionTitle({ id, children, right }: { id: string; children: React.ReactNode; right?: React.ReactNode }) {
+function SectionTitle({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between">
-      <h2 id={id} className="text-[15px] font-semibold tracking-[-0.2px]">
-        {children}
-      </h2>
-      {right && <span className="text-[13px] text-soft">{right}</span>}
-    </div>
+    <h2 id={id} className="text-[15px] font-semibold tracking-[-0.2px]">
+      {children}
+    </h2>
   );
 }
 
-/** 맨 위: 지금까지 꺼낸 횟수. 쌓이기만 하는 값을 먼저 보여주고, 정답률 같은 비율은 아래 칸에 둔다 */
-function Hero({ home }: { home: Home }) {
+/**
+ * 자주 놓치는 질문: 최근 30일의 복습에서 놓친 질문을 많이 놓친 것부터. 누르면 레슨의 그 구간으로 간다.
+ * 놓친 횟수만 말한다. 틀렸다는 판정이 아니라 다시 볼 곳의 목록이라 산호색을 쓰지 않는다
+ */
+function WeakSection({ questions }: { questions: WeakQuestion[] }) {
   return (
-    <section className="hero mx-4 mt-1 px-6 pt-5 pb-5" aria-labelledby="hero-title">
-      <h2 id="hero-title" className="text-[13px] text-muted">
-        지금까지 꺼낸 횟수
-      </h2>
-      <div className="mt-1 flex items-baseline gap-1.5">
-        <span className="text-[72px] leading-none font-semibold tracking-[-4px]">
-          {home.retrievals.toLocaleString("ko-KR")}
-        </span>
-        <span className="text-[22px] font-medium text-soft">번</span>
-      </div>
-      <dl className="mt-5 grid grid-cols-3 gap-2">
-        <Stat label="연속 학습 일수" value={home.streak} />
-        <Stat label="배운 개념" value={home.learned} />
-        <Stat label="장기 기억 개념" value={home.longTerm} />
-      </dl>
+    <section className="card fade-up mx-4 mt-1 px-5 pt-5 pb-3" aria-labelledby="weak-title">
+      <SectionTitle id="weak-title">자주 놓치는 질문</SectionTitle>
+      {questions.length === 0 ? (
+        <p className="mt-1.5 pb-2 text-[13px] leading-relaxed text-muted">최근 30일 동안 복습에서 놓친 질문이 없어요.</p>
+      ) : (
+        <>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-muted">최근 30일의 복습에서 놓친 질문이에요. 누르면 레슨의 그 부분을 다시 읽어요.</p>
+          <ul className="mt-2 divide-y divide-line">
+            {questions.map((q) => (
+              <li key={q.coreQuestionId}>
+                <Link href={appLessonHref(q.lessonKey, asLessonSection(q.anchor))} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 active:bg-surface">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] leading-snug font-medium tracking-[-0.2px]">{q.text}</span>
+                    <span className="mt-1 block text-[13px] text-muted">
+                      {q.lessonTitle}에서 {q.total}번 가운데 <b className="font-semibold text-ink">{q.misses}번</b> 놓쳤어요
+                    </span>
+                  </span>
+                  <ArrowRightIcon size={16} className="shrink-0 text-faint" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <TextButton href="/cards" className="text-accent-ink">
+            놓친 질문부터 카드로 넘겨 보기
+          </TextButton>
+        </>
+      )}
     </section>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+/** 과정별 기억률: 최근 30일의 복습에서 과정마다 기억한 비율. 낮은 과정부터 보여 주고, 표본이 모자라면 숫자를 주지 않는다 */
+function UnitSection({ units }: { units: UnitRecall[] }) {
+  const rows = unitRecallRows(units);
   return (
-    <div className="rounded-2xl bg-white/55 px-3 py-3">
-      <dd className="text-[22px] font-semibold tracking-[-0.5px]">{value.toLocaleString("ko-KR")}</dd>
-      <dt className="mt-0.5 text-[11px] text-muted">{label}</dt>
-    </div>
+    <section className="card fade-up mx-4 mt-4 px-5 py-5" style={{ animationDelay: "50ms" }} aria-labelledby="unit-title">
+      <SectionTitle id="unit-title">과정별 기억률</SectionTitle>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+        {rows.length === 0
+          ? "복습을 하면 과정마다 얼마나 기억하는지 여기에 보여요."
+          : "최근 30일의 복습에서 기억한 비율이에요. 낮은 과정부터 보여 드려요."}
+      </p>
+      {rows.length > 0 && (
+        <ul className="mt-4 flex flex-col gap-3">
+          {rows.map((r, i) => (
+            <li key={r.unit} className="grid grid-cols-[minmax(0,104px)_1fr_56px] items-center gap-3">
+              <span className="text-[13px] leading-snug text-muted">{r.unit}</span>
+              <span className="h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
+                {r.percent !== null && r.percent > 0 && (
+                  <span
+                    className="grow-x bar-fill block h-full rounded-full"
+                    style={{ width: `${Math.max(r.percent, 2)}%`, animationDelay: `${100 + i * 40}ms` }}
+                  />
+                )}
+              </span>
+              <span className="text-right text-[13px] tabular-nums">
+                {r.percent === null ? (
+                  <span className="text-[12px] text-soft">아직 없음</span>
+                ) : (
+                  <>
+                    <b className="font-semibold text-ink">{r.percent}%</b>
+                    <span className="sr-only">
+                      , {r.total}번 가운데 {r.correct}번
+                    </span>
+                  </>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -127,7 +188,7 @@ function CurveSection({ report }: { report: Report }) {
   const last = known.at(-1);
 
   return (
-    <section className="card mx-4 mt-4 px-5 py-5" aria-labelledby="curve-title">
+    <section className="card fade-up mx-4 mt-4 px-5 py-5" style={{ animationDelay: "100ms" }} aria-labelledby="curve-title">
       <SectionTitle id="curve-title">내 기억 곡선</SectionTitle>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
         {last && last.i > 0 ? (
@@ -199,88 +260,140 @@ function CurveSection({ report }: { report: Report }) {
   );
 }
 
-const SHADES = ["bg-[#f1eff8]", "bg-memory-1", "bg-memory-2", "bg-accent", "bg-accent-ink"];
-
-/** 꺼낸 날: 최근 26주 동안 답을 낸 날. 진할수록 그날 많이 꺼냈다 */
-function ActivitySection({ report }: { report: Report }) {
-  const grid = activityGrid(report.today, report.activity);
-  const days = report.activity.length;
-  const month = (date: string) => `${Number(date.slice(5, 7))}월`;
+function Chevron({ left }: { left?: boolean }) {
   return (
-    <section className="card mx-4 mt-4 px-5 py-5" aria-labelledby="activity-title">
-      <SectionTitle id="activity-title" right={`최근 26주 동안 ${days}일`}>
-        꺼낸 날
-      </SectionTitle>
-      <div
-        role="img"
-        aria-label={`최근 26주 동안 ${days}일 꺼냄`}
-        className="mt-3.5 grid gap-[3px]"
-        style={{ gridTemplateColumns: `repeat(${grid.length}, minmax(0, 1fr))` }}
-      >
-        {grid.map((column, w) => (
-          <div key={w} className="grid gap-[3px]">
-            {column.map((cell) => (
-              <span
-                key={cell.date}
-                title={cell.future ? undefined : `${cell.date}, ${cell.count}번`}
-                className={`aspect-square rounded-[2px] ${cell.future ? "" : SHADES[activityLevel(cell.count)]}`}
-              />
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="mt-2 flex items-center justify-between text-[11px] text-soft">
-        <span>{month(grid[0][0].date)}</span>
-        <span className="flex items-center gap-1">
-          적게
-          {SHADES.map((s) => (
-            <span key={s} className={`size-2 rounded-[2px] ${s}`} />
-          ))}
-          많이
-        </span>
-        <span>{month(report.today)}</span>
-      </div>
-    </section>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={left ? "M14.5 6l-6 6 6 6" : "M9.5 6l6 6-6 6"} />
+    </svg>
   );
 }
 
-/** 개념이 어디까지 왔는지: 단계별 개념 수. 졸업만 진하게 */
-function StageSection({ report }: { report: Report }) {
-  const { learning, passed1, passed2, passed3, graduated } = report.stages;
-  const rows = [
-    { label: "배우는 중", n: learning },
-    { label: "배운 날 통과", n: passed1 },
-    { label: "3일 뒤 통과", n: passed2 },
-    { label: "7일 뒤 통과", n: passed3 },
-    { label: "장기 기억", n: graduated, last: true },
-  ];
-  const learned = passed1 + passed2 + passed3 + graduated;
-  const max = Math.max(1, ...rows.map((r) => r.n));
+function MonthButton({ label, left, disabled, onClick }: { label: string; left?: boolean; disabled: boolean; onClick: () => void }) {
   return (
-    <section className="card mx-4 mt-4 px-5 py-5" aria-labelledby="stage-title">
-      <SectionTitle id="stage-title">개념이 어디까지 왔는지</SectionTitle>
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="relative flex size-8 items-center justify-center rounded-full text-sub before:absolute before:-inset-1.5 active:bg-surface disabled:text-faint disabled:active:bg-transparent"
+    >
+      <Chevron left={left} />
+    </button>
+  );
+}
+
+const DAY_NOTE: Record<StudyDay["mark"], string> = { done: "할 일을 다 함", some: "조금 함", none: "" };
+
+/**
+ * 학습한 날: 달력은 어느 날 했는지를, 아래 막대는 날마다 얼마나 했는지를 보여 준다 (2026-12-12, 잔디 대신).
+ * 표시는 오늘 화면의 연속 학습 줄과 같다: 다 한 날은 채운 원에 체크, 조금 한 날은 옅은 원, 오늘은 테두리.
+ * 기록을 받는 최근 26주 안에서 달을 넘겨 본다
+ */
+function CalendarSection({ input }: { input: StudyInput }) {
+  const thisMonth = monthOf(input.today);
+  const first = firstMonth(input.today);
+  const [month, setMonth] = useState(thisMonth);
+  const days = studyDays(monthDates(month), input);
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  const summary = monthSummary(days);
+  const max = maxMinutes(days);
+  const monthLabel = `${Number(month.slice(5))}월`;
+  const title = month.slice(0, 4) === thisMonth.slice(0, 4) ? monthLabel : `${month.slice(0, 4)}년 ${monthLabel}`;
+
+  return (
+    <section className="card fade-up mx-4 mt-4 px-5 py-5" style={{ animationDelay: "150ms" }} aria-labelledby="calendar-title">
+      <div className="flex items-center justify-between">
+        <SectionTitle id="calendar-title">학습한 날</SectionTitle>
+        <div className="-my-1.5 -mr-2 flex items-center gap-1">
+          <MonthButton label="이전 달" left disabled={month <= first} onClick={() => setMonth(shiftMonth(month, -1))} />
+          <span className="min-w-[52px] text-center text-[13px] font-semibold tabular-nums" aria-live="polite">
+            {title}
+          </span>
+          <MonthButton label="다음 달" disabled={month >= thisMonth} onClick={() => setMonth(shiftMonth(month, 1))} />
+        </div>
+      </div>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-        {learned === 0 ? (
-          "레슨 문제를 같은 날 모두 맞힌 개념부터 여기에 쌓여요."
+        {summary.studied === 0 ? (
+          `${monthLabel}에는 학습한 날이 없어요.`
         ) : (
           <>
-            배운 개념 {learned}개 가운데 <b className="font-semibold text-ink">{graduated}개</b>가 장기 기억이 돼서 더는 묻지 않아요.
+            {monthLabel}에 <b className="font-semibold text-ink">{summary.studied}일</b> 학습했고, 그 가운데 {summary.done}일은 그날 할 일을 다 했어요.
           </>
         )}
       </p>
-      <div className="mt-4 flex flex-col gap-2.5">
-        {rows.map((r) => (
-          <div key={r.label} className="grid grid-cols-[112px_1fr_28px] items-center gap-3">
-            <span className={`text-[13px] ${r.last ? "font-semibold text-accent-ink" : "text-muted"}`}>{r.label}</span>
-            <div className="h-2 rounded-full bg-line">
-              <div
-                className={`h-full rounded-full ${r.last ? "bar-fill" : "bg-accent-line"}`}
-                style={{ width: `${(r.n / max) * 100}%` }}
-              />
-            </div>
-            <span className="text-right text-[13px] font-semibold">{r.n}</span>
-          </div>
+
+      <div className="mt-4 grid grid-cols-7 gap-x-1 text-center text-[11px] text-soft" aria-hidden="true">
+        {WEEKDAYS.map((w) => (
+          <span key={w}>{w}</span>
         ))}
+      </div>
+      <ol className="mt-2 grid grid-cols-7 gap-x-1 gap-y-2.5">
+        {calendarWeeks(month)
+          .flat()
+          .map((date, i) => {
+            const day = date ? byDate.get(date) : undefined;
+            if (!day) return <li key={`blank-${i}`} aria-hidden="true" />;
+            const n = Number(day.date.slice(8));
+            return (
+              <li key={day.date} className="flex flex-col items-center gap-1">
+                <DayDot day={day} size="sm" />
+                <span className={`text-[11px] tabular-nums ${day.isToday ? "font-semibold text-accent-ink" : day.future ? "text-faint" : "text-soft"}`}>
+                  {n}
+                  <span className="sr-only">
+                    일{day.isToday ? " 오늘" : ""}
+                    {day.mark === "none" ? "" : `, ${DAY_NOTE[day.mark]}`}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+      </ol>
+      <div className="mt-3 flex gap-4 text-[12px] text-muted" aria-hidden="true">
+        <span className="flex items-center gap-1.5">
+          <span className="flex size-3.5 items-center justify-center rounded-full bg-accent text-white">
+            <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          </span>
+          할 일을 다 한 날
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-3.5 rounded-full bg-memory-1" />
+          조금 한 날
+        </span>
+      </div>
+
+      <div className="mt-5 border-t border-line pt-4">
+        <div className="flex items-baseline justify-between">
+          <h3 className="text-[13px] text-muted">날마다 학습한 양</h3>
+          <div className="flex gap-3 text-[12px] text-muted">
+            <span className="flex items-center gap-1.5">
+              <span className="size-2 rounded-[2px] bg-accent-ink" aria-hidden="true" />
+              레슨 <b className="font-semibold text-ink tabular-nums">{summary.lessons}</b>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="size-2 rounded-[2px] bg-memory-2" aria-hidden="true" />
+              복습 <b className="font-semibold text-ink tabular-nums">{summary.reviews}</b>
+            </span>
+          </div>
+        </div>
+        {/* key로 달이 바뀔 때 막대가 다시 차오르게 한다 */}
+        <ol key={month} className="mt-3 flex h-[56px] gap-[2px]" aria-hidden="true">
+          {days.map((day, i) => (
+            <li key={day.date} className="min-w-0 flex-1" title={studyBarLabel(day) ? `${Number(day.date.slice(8))}일: ${studyBarLabel(day)}` : undefined}>
+              <StudyBar day={day} max={max} delay={i * 12} />
+            </li>
+          ))}
+        </ol>
+        <div className="relative mt-1.5 h-4 text-[11px] text-soft tabular-nums" aria-hidden="true">
+          {days.map((day, i) =>
+            i % 7 === 0 ? (
+              <span key={day.date} className="absolute top-0 -translate-x-1/2" style={{ left: `${((i + 0.5) / days.length) * 100}%` }}>
+                {i + 1}
+              </span>
+            ) : null,
+          )}
+        </div>
       </div>
     </section>
   );

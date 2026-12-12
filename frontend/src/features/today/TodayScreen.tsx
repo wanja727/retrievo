@@ -6,6 +6,8 @@ import { BottomNav } from "@/components/ui/BottomNav";
 import { PrimaryButton, TextButton } from "@/components/ui/buttons";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { LoginGate } from "@/components/ui/LoginGate";
+import { DayDot, StudyBar, studyBarLabel } from "@/components/ui/StudyBar";
+import { maxMinutes, studyDays, type StudyDay } from "@/lib/activity";
 import { api, type Home, type Rate } from "@/lib/api";
 import { mockApi } from "@/lib/api/mock";
 import {
@@ -14,7 +16,6 @@ import {
   recallPercent,
   roadmap,
   unitProgress,
-  weekBars,
   withName,
   type Roadmap,
   type UnitProgress,
@@ -62,7 +63,7 @@ function firstRunSeen(): boolean {
  * 인사 → 오늘 할 일(과 카드 복습으로 가는 줄) → 연속 학습 → 이번 주 → 최근 기억률 → 전체 로드맵 → 과정별 진행도.
  * 숫자를 늘어놓지 않고 그림으로 보여 준다. 계산은 lib/home.ts에 있다.
  */
-export function TodayScreen() {
+export function TodayScreen({ readMinutes }: { readMinutes: Record<string, number> }) {
   const [state, retry] = useRemote(fetchToday);
   // 날짜, 시각, 첫 사용 여부는 브라우저에서만 알 수 있다
   const dateLabel = useClientValue(todayLabel, "");
@@ -83,6 +84,16 @@ export function TodayScreen() {
   };
 
   const tasks = data ? todayTasks(data) : null;
+  // 이번 주의 날마다: 연속 학습 줄의 표시와 이번 주 막대가 함께 쓴다
+  const week = data
+    ? studyDays(weekDates(data.home.today), {
+        today: data.home.today,
+        activity: data.home.weekSolved,
+        lessons: data.lessons.map((p) => p.lesson),
+        concepts: data.concepts,
+        readMinutes,
+      })
+    : [];
   const me = data?.me;
   const hello =
     data && tasks && me && hour !== null
@@ -102,8 +113,8 @@ export function TodayScreen() {
         {/* 오늘 할 일이 아니라 틈날 때 하는 연습이라, 할 일 아래에 작은 줄로 둔다. 배운 레슨이 있을 때만 */}
         {data.home.learned > 0 && <CardsEntry className="mt-2" />}
         {data.home.learned > 0 && <InterviewEntry className="mt-2" />}
-        <Streak home={data.home} />
-        <Week home={data.home} lessons={tasks.lessonsThisWeek} />
+        <Streak home={data.home} week={week} />
+        <Week week={week} />
       </div>
       <div className="contents lg:block lg:[&>:first-child]:mt-3">
         <Recall rate={data.home.recall} />
@@ -158,7 +169,6 @@ interface TodayTasks {
   reviewLeft: number;
   /** 오늘 배움을 마친 레슨 수 */
   lessonsToday: number;
-  lessonsThisWeek: number;
   /** 아직 배우지 않은 레슨이 남았는가 */
   hasNewLesson: boolean;
   allDone: boolean;
@@ -173,7 +183,6 @@ function todayTasks({ home, concepts, lessons }: TodayData): TodayTasks {
     reviewTotal: home.checksTotal,
     reviewLeft,
     lessonsToday,
-    lessonsThisWeek: lessonsLearnedOn(concepts, new Set(weekDates(home.today))),
     hasNewLesson,
     allDone: reviewLeft === 0 && (lessonsToday > 0 || !hasNewLesson),
   };
@@ -272,10 +281,11 @@ function Check({ size }: { size: number }) {
   );
 }
 
-/** 연속 학습 일수와 이번 주. 답을 낸 날은 채워지고, 오늘은 테두리로 표시한다 */
-function Streak({ home }: { home: Home }) {
-  const week = weekDates(home.today);
-  const active = new Set(home.activeDates);
+/**
+ * 연속 학습 일수와 이번 주. 오늘 할 일을 다 한 날은 채운 원에 체크, 답을 조금이라도 낸 날은 옅은 원, 오늘은 테두리다.
+ * 연속 학습은 답을 낸 날을 세므로 옅은 원도 이어진 날이다. 기록 화면의 달력과 같은 표시다 (DayDot)
+ */
+function Streak({ home, week }: { home: Home; week: StudyDay[] }) {
   const streak = useCountUp(home.streak);
   return (
     <section className="card fade-up mx-4 mt-3 px-5 py-4" style={{ animationDelay: "50ms" }} aria-label={`연속 학습 ${home.streak}일`}>
@@ -284,61 +294,58 @@ function Streak({ home }: { home: Home }) {
         <span className="text-[15px] font-medium text-sub">일 연속 학습</span>
       </div>
       <ol className="mt-3.5 grid grid-cols-7 gap-1.5" aria-hidden="true">
-        {week.map((date, i) => {
-          const on = active.has(date);
-          const isToday = date === home.today;
-          return (
-            <li key={date} className="flex flex-col items-center gap-1.5">
-              <span
-                className={`flex size-8 items-center justify-center rounded-full ${
-                  on ? "bg-accent text-white" : isToday ? "border-[1.5px] border-accent" : "bg-surface"
-                }`}
-              >
-                {on && <Check size={16} />}
-              </span>
-              <span className={`text-[11px] ${isToday ? "font-semibold text-accent-ink" : "text-soft"}`}>{WEEKDAYS[i]}</span>
-            </li>
-          );
-        })}
+        {week.map((day, i) => (
+          <li key={day.date} className="flex flex-col items-center gap-1.5">
+            <DayDot day={day} size="md" />
+            <span className={`text-[11px] ${day.isToday ? "font-semibold text-accent-ink" : "text-soft"}`}>{WEEKDAYS[i]}</span>
+          </li>
+        ))}
       </ol>
     </section>
   );
 }
 
-/** 이번 주 학습량: 배운 레슨 수, 푼 문제 수, 요일별로 푼 문제 */
-function Week({ home, lessons }: { home: Home; lessons: number }) {
-  const bars = weekBars(home.today, home.weekSolved);
-  const solved = bars.reduce((sum, b) => sum + b.count, 0);
+/**
+ * 이번 주 학습량: 배운 레슨 수, 한 복습 수, 요일별 막대. 막대 하나에 레슨(진한 색)과 복습을 쌓는다.
+ * 레슨은 읽는 시간이 있어 복습 질문 하나보다 크게 그린다 (lib/activity.ts). 왼쪽 숫자 옆의 네모가 막대의 색을 알려 준다
+ */
+function Week({ week }: { week: StudyDay[] }) {
+  const lessons = week.reduce((sum, d) => sum + d.lessons, 0);
+  const reviews = week.reduce((sum, d) => sum + d.reviews, 0);
+  const max = maxMinutes(week);
   const lessonCount = useCountUp(lessons);
-  const solvedCount = useCountUp(solved);
+  const reviewCount = useCountUp(reviews);
   return (
     <section
       className="card fade-up mx-4 mt-2 px-5 py-4"
       style={{ animationDelay: "100ms" }}
-      aria-label={`이번 주에 레슨 ${lessons}개를 배우고 문제 ${solved}개를 풀었어요`}
+      aria-label={`이번 주에 레슨 ${lessons}개를 배우고 복습 ${reviews}개를 했어요`}
     >
       <h2 className="text-[13px] text-muted">이번 주</h2>
       <div className="mt-1.5 flex items-end gap-5" aria-hidden="true">
         <div className="shrink-0 pb-[21px]">
           <div className="flex items-baseline gap-1.5">
             <span className="text-[28px] leading-none font-semibold tracking-[-1px] tabular-nums">{lessonCount}</span>
-            <span className="text-[15px] font-medium text-sub">레슨</span>
+            <span className="flex items-center gap-1.5 text-[15px] font-medium text-sub">
+              <span className="size-2 rounded-[2px] bg-accent-ink" />
+              레슨
+            </span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-[28px] leading-none font-semibold tracking-[-1px] tabular-nums">{solvedCount}</span>
-            <span className="text-[15px] font-medium text-sub">문제</span>
+            <span className="text-[28px] leading-none font-semibold tracking-[-1px] tabular-nums">{reviewCount}</span>
+            <span className="flex items-center gap-1.5 text-[15px] font-medium text-sub">
+              <span className="size-2 rounded-[2px] bg-memory-2" />
+              복습
+            </span>
           </div>
         </div>
         <ol className="grid min-w-0 flex-1 grid-cols-7 gap-1.5">
-          {bars.map((b, i) => (
-            <li key={b.date} className="flex flex-col items-center gap-1.5" title={b.future ? undefined : `${b.count}문제`}>
-              <span className="flex h-[60px] w-full items-end">
-                <span
-                  className={`grow-y w-full rounded-md ${b.count > 0 ? "bar-fill" : "bg-line"}`}
-                  style={{ height: b.count > 0 ? `${Math.max(b.ratio * 100, 10)}%` : 4, animationDelay: `${150 + i * 40}ms` }}
-                />
+          {week.map((day, i) => (
+            <li key={day.date} className="flex flex-col items-center gap-1.5" title={studyBarLabel(day) || undefined}>
+              <span className="block h-[60px] w-full">
+                <StudyBar day={day} max={max} delay={150 + i * 40} />
               </span>
-              <span className={`text-[11px] ${b.isToday ? "font-semibold text-accent-ink" : "text-soft"}`}>{WEEKDAYS[i]}</span>
+              <span className={`text-[11px] ${day.isToday ? "font-semibold text-accent-ink" : "text-soft"}`}>{WEEKDAYS[i]}</span>
             </li>
           ))}
         </ol>

@@ -7,12 +7,14 @@ import { mockCards } from "./mockCards";
 import {
   ApiError,
   type ConceptStatus,
+  type DayActivity,
   type ExplanationRequest,
   type ExplanationResult,
   type Home,
   type LessonSummary,
   type MyPlan,
   type QuestionView,
+  type Report,
   type RetrievoApi,
   type ReviewItem,
   type ReviewNext,
@@ -474,10 +476,11 @@ let checksDoneToday = 0;
 let checksCorrectToday = 0;
 let retrievals = 1284;
 
+/** 오늘 아직 하지 않은 복습 수 */
+const reviewsLeft = () => reviews.filter((r) => !r.done).length;
+
 /** 어제까지 이어진 연속 학습 일수 (예시 값) */
 const STREAK_UNTIL_YESTERDAY = 12;
-
-const stageCount = (stage: number) => Object.values(progress).filter((p) => p.stage === stage).length;
 
 /** 연습에 낸 문제 순서. 가장 오래전에 낸 문제를 먼저 낸다 (백엔드와 같은 규칙) */
 const lastSeen = new Map<number, number>();
@@ -700,9 +703,13 @@ export const mockApi: RetrievoApi = {
       learned: all.filter((p) => p.best >= 1).length,
       longTerm: all.filter((p) => p.best >= 4).length,
       retrievals,
-      // 예시 값: 이번 주의 지난 날은 정해 둔 수만큼, 오늘은 실제로 낸 답 수
+      // 예시 값: 이번 주의 지난 날은 정해 둔 수만큼, 오늘은 실제로 낸 답과 복습 수
       weekSolved: weekDates(today)
-        .map((date, i) => ({ date, count: date < today ? [9, 16, 6, 21, 12, 14, 8][i] : date === today ? answersToday : 0 }))
+        .map((date, i) => {
+          if (date === today) return { date, count: answersToday, reviews: checksDoneToday, cleared: due === 0 };
+          const reviews = date < today ? [9, 16, 6, 20, 12, 14, 8][i] : 0;
+          return { date, count: reviews, reviews, cleared: i % 3 !== 1 };
+        })
         .filter((d) => d.count > 0),
       recall: { correct: 23 + checksCorrectToday, total: 28 + checksDoneToday },
     });
@@ -710,12 +717,20 @@ export const mockApi: RetrievoApi = {
 
   report: () => {
     // 예시 기록. 실제 값은 백엔드가 풀이·확인 기록에서 센다
-    const activity: { date: string; count: number }[] = [];
+    const activity: DayActivity[] = [];
     for (let i = 0; i < 26 * 7; i++) {
       const pattern = (i * 7 + 3) % 11;
-      if (i < 40 ? pattern < 7 : pattern < 4) activity.push({ date: daysFromToday(-i), count: 1 + ((i * 5) % 12) });
+      if (i === 0 ? answersToday > 0 : i < 40 ? pattern < 7 : pattern < 4) {
+        const reviews = i === 0 ? checksDoneToday : 1 + ((i * 5) % 12);
+        activity.push({
+          date: daysFromToday(-i),
+          count: i === 0 ? answersToday : reviews,
+          reviews,
+          cleared: i === 0 ? reviewsLeft() === 0 : i % 3 !== 1,
+        });
+      }
     }
-    return delay({
+    return delay<Report>({
       today: daysFromToday(0),
       curve: {
         learnedDay: { correct: 118, total: 137 },
@@ -724,15 +739,45 @@ export const mockApi: RetrievoApi = {
         day7: { correct: 22, total: 36 },
         day18: { correct: 13, total: 24 },
       },
-      stages: {
-        learning: stageCount(0),
-        passed1: stageCount(1),
-        passed2: stageCount(2),
-        passed3: stageCount(3),
-        graduated: stageCount(4),
-      },
-      retrievals,
       activity: activity.reverse(),
+      weakQuestions: [
+        {
+          coreQuestionId: 504,
+          lessonKey: "optimistic-lock",
+          lessonTitle: "낙관적 락",
+          anchor: "q1",
+          text: "낙관적 락은 충돌을 어떻게 알아채나요?",
+          misses: 2,
+          total: 3,
+          lastMissedOn: daysFromToday(-1),
+        },
+        {
+          coreQuestionId: 502,
+          lessonKey: "transactional-proxy",
+          lessonTitle: "@Transactional 자기 호출",
+          anchor: "q2",
+          text: "같은 클래스 안에서 부르면 왜 트랜잭션이 걸리지 않나요?",
+          misses: 1,
+          total: 2,
+          lastMissedOn: daysFromToday(-4),
+        },
+        {
+          coreQuestionId: 503,
+          lessonKey: "isolation-level",
+          lessonTitle: "격리 수준과 팬텀 리드",
+          anchor: "q1",
+          text: "REPEATABLE READ는 무엇을 막고 무엇을 막지 못하나요?",
+          misses: 1,
+          total: 3,
+          lastMissedOn: daysFromToday(-9),
+        },
+      ],
+      unitRecall: [
+        { unit: "JPA", correct: 9, total: 12 },
+        { unit: "Spring", correct: 6, total: 7 },
+        { unit: "DB", correct: 5, total: 8 },
+        { unit: "네트워크", correct: 3, total: 3 },
+      ],
     });
   },
 

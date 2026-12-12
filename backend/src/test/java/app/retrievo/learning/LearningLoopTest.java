@@ -271,17 +271,13 @@ class LearningLoopTest extends IntegrationTest {
         JsonNode report = getJson("/api/me/report");
 
         assertThat(report.get("today").asText()).isEqualTo(DAY0.plusDays(7).toString());
-        assertThat(report.get("retrievals").asInt()).isEqualTo(6);
         JsonNode curve = report.get("curve");
         assertThat(curve.get("learnedDay").get("correct").asInt()).isEqualTo(2);
         assertThat(curve.get("learnedDay").get("total").asInt()).isEqualTo(3);
         assertThat(curve.get("day3").get("correct").asInt()).isEqualTo(1);
         assertThat(curve.get("day7").get("correct").asInt()).isZero();
         assertThat(curve.get("day7").get("total").asInt()).isEqualTo(1);
-        assertThat(curve.get("day21").get("total").asInt()).isZero();
-        // lazy-loop는 7일 확인에서 틀려 1단계로, fetch-join은 배우는 중
-        assertThat(report.get("stages").get("passed1").asInt()).isEqualTo(1);
-        assertThat(report.get("stages").get("learning").asInt()).isEqualTo(1);
+        assertThat(curve.get("day18").get("total").asInt()).isZero();
         // 답을 낸 날은 배운 날, 3일 뒤, 7일 뒤
         assertThat(report.get("activity")).hasSize(3);
         assertThat(report.get("activity").get(0).get("count").asInt()).isEqualTo(4);

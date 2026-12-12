@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConceptStatus } from "./api/types";
-import { greeting, lessonsLearnedOn, recallPercent, roadmap, timeGreeting, unitProgress, weekBars, withName } from "./home";
+import { greeting, lessonsLearnedOn, recallPercent, roadmap, timeGreeting, unitProgress, withName } from "./home";
 import type { LessonProgress } from "./lessonProgress";
 
 const concept = (lessonId: number, learnedOn: string | null, conceptId = lessonId): ConceptStatus => ({
@@ -66,24 +66,6 @@ describe("lessonsLearnedOn", () => {
     ];
     expect(lessonsLearnedOn(concepts, new Set(["2026-11-28"]))).toBe(2);
     expect(lessonsLearnedOn(concepts, new Set(["2026-11-25", "2026-11-28"]))).toBe(3);
-  });
-});
-
-describe("weekBars", () => {
-  it("월요일부터 일요일까지 채우고 가장 많이 푼 날을 기준으로 높이를 준다", () => {
-    // 2026-11-25는 수요일
-    const bars = weekBars("2026-11-25", [
-      { date: "2026-11-23", count: 10 },
-      { date: "2026-11-25", count: 5 },
-    ]);
-    expect(bars.map((b) => b.count)).toEqual([10, 0, 5, 0, 0, 0, 0]);
-    expect(bars.map((b) => b.ratio)).toEqual([1, 0, 0.5, 0, 0, 0, 0]);
-    expect(bars.map((b) => b.isToday)).toEqual([false, false, true, false, false, false, false]);
-    expect(bars.map((b) => b.future)).toEqual([false, false, false, true, true, true, true]);
-  });
-
-  it("푼 문제가 없어도 0으로 나누지 않는다", () => {
-    expect(weekBars("2026-11-25", []).every((b) => b.ratio === 0)).toBe(true);
   });
 });
 
