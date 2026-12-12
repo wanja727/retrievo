@@ -488,6 +488,53 @@ class ReviewLoopTest extends IntegrationTest {
     }
 
     @Test
+    void 기록은_놓친_질문과_과정별_기억률과_날마다_복습을_남겼는지를_준다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        answerProblem("b1", "1", "LESSON");
+        // 다음 날: q1은 놓치고 q2는 하지 않아 복습을 남겼다
+        nextDays(1);
+        body(explain("q1", "모르겠어요"));
+        // 그다음 날: 둘 다 통과해 남은 복습이 없다
+        nextDays(1);
+        body(explain("q1", "전부"));
+        reviewProblem("q2", "1");
+
+        JsonNode report = getJson("/api/me/report");
+
+        JsonNode weak = report.get("weakQuestions");
+        assertThat(weak).hasSize(1);
+        assertThat(weak.get(0).get("lessonKey").asText()).isEqualTo("review");
+        assertThat(weak.get(0).get("anchor").asText()).isEqualTo("q1");
+        assertThat(weak.get(0).get("text").asText()).isEqualTo("첫째 질문은 무엇인가요?");
+        assertThat(weak.get(0).get("misses").asInt()).isEqualTo(1);
+        assertThat(weak.get(0).get("total").asInt()).isEqualTo(2);
+        assertThat(weak.get(0).get("lastMissedOn").asText()).isEqualTo(DAY0.plusDays(1).toString());
+
+        JsonNode units = report.get("unitRecall");
+        assertThat(units).hasSize(1);
+        assertThat(units.get(0).get("unit").asText()).isEqualTo("시험");
+        assertThat(units.get(0).get("correct").asInt()).isEqualTo(2);
+        assertThat(units.get(0).get("total").asInt()).isEqualTo(3);
+
+        JsonNode activity = report.get("activity");
+        assertThat(activity).hasSize(3);
+        // 배운 날: 복습할 것이 없었다
+        assertThat(activity.get(0).get("count").asInt()).isEqualTo(2);
+        assertThat(activity.get(0).get("reviews").asInt()).isZero();
+        assertThat(activity.get(0).get("cleared").asBoolean()).isTrue();
+        // q2를 하지 않고 넘긴 날은 지나고 나서도 남긴 날로 보인다
+        assertThat(activity.get(1).get("reviews").asInt()).isEqualTo(1);
+        assertThat(activity.get(1).get("cleared").asBoolean()).isFalse();
+        assertThat(activity.get(2).get("reviews").asInt()).isEqualTo(2);
+        assertThat(activity.get(2).get("cleared").asBoolean()).isTrue();
+
+        // 오늘 화면의 이번 주도 같은 값을 준다
+        JsonNode week = getJson("/api/me/home").get("weekSolved");
+        assertThat(week.get(1).get("cleared").asBoolean()).isFalse();
+        assertThat(week.get(2).get("reviews").asInt()).isEqualTo(2);
+    }
+
+    @Test
     void 레슨의_단계는_가장_덜_나아간_질문을_따른다() throws Exception {
         // 세 질문을 모두 배우면 레슨은 학습 완료이고, 다음 확인은 내일이다
         answerProblem("a1", "1", "LESSON");

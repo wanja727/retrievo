@@ -22,10 +22,12 @@ public class HomeController {
     private final JdbcClient jdbc;
     private final Clock clock;
     private final ReviewDue reviewDue;
+    private final DayActivity dayActivity;
 
-    HomeController(JdbcClient jdbc, Clock clock, ReviewDue reviewDue) {
+    HomeController(JdbcClient jdbc, Clock clock, ReviewDue reviewDue, DayActivity dayActivity) {
         this.jdbc = jdbc;
         this.reviewDue = reviewDue;
+        this.dayActivity = dayActivity;
         this.clock = clock;
     }
 
@@ -34,12 +36,13 @@ public class HomeController {
      * streak: 답을 낸 날이 이어진 일수. 오늘 아직 답을 내지 않았으면 어제까지 센 값.
      * activeDates: 이번 주(월~일) 가운데 답을 낸 날.
      * learned: 학습을 마친 개념 수. longTerm: 21일 뒤에도 기억한 개념 수. retrievals: 지금까지 낸 답 수.
-     * weekSolved: 이번 주(월~일)에 답을 낸 날과 그날 낸 답 수. 답이 없는 날은 빠진다.
+     * weekSolved: 이번 주(월~일)에 답을 낸 날마다 낸 답 수, 그 가운데 복습 수, 복습을 남기지 않았는지
+     * ({@link DayActivity.Day}). 답이 없는 날은 빠진다.
      * recall: 최근 30일(오늘 포함) 동안 복습에서 통과한 수와 전체 수. 비율은 화면이 계산한다.
      * 확인(checks)은 핵심 질문 단위의 복습이고, 답을 낸 날과 낸 답에는 핵심 질문에 직접 답한 것도 센다 (ADR-027)
      */
     public record Home(LocalDate today, int checksDone, int checksTotal, int streak, List<LocalDate> activeDates,
-            int learned, int longTerm, int retrievals, List<ReportController.DayCount> weekSolved,
+            int learned, int longTerm, int retrievals, List<DayActivity.Day> weekSolved,
             ReportController.Rate recall) {
     }
 
@@ -81,17 +84,7 @@ public class HomeController {
                         """)
                 .params(userId, userId).query(Integer.class).single();
 
-        List<ReportController.DayCount> weekSolved = jdbc.sql("""
-                        select service_date, count(*) as solved
-                        from (select service_date from answer_submission where user_id = ? and service_date >= ?
-                              union all
-                              select service_date from explanation_answer where user_id = ? and service_date >= ?) a
-                        group by service_date order by service_date
-                        """)
-                .params(userId, weekStart, userId, weekStart)
-                .query((rs, n) -> new ReportController.DayCount(rs.getObject("service_date", LocalDate.class),
-                        rs.getInt("solved")))
-                .list();
+        List<DayActivity.Day> weekSolved = dayActivity.since(userId, weekStart);
         // 며칠 뒤에 다시 꺼내 본 결과: 핵심 질문의 복습(문제와 설명)과, 그 전의 개념 단위 지연 확인
         ReportController.Rate recall = jdbc.sql("""
                         select count(*) filter (where passed) as correct, count(*) as total

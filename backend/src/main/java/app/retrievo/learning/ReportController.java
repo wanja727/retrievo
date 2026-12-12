@@ -18,15 +18,23 @@ import org.springframework.web.bind.annotation.RestController;
 @Transactional(readOnly = true)
 public class ReportController {
 
-    /** 꺼낸 날을 보여주는 기간: 최근 26주 */
+    /** 학습한 날을 보여주는 기간: 최근 26주 */
     static final int ACTIVITY_DAYS = 26 * 7;
+
+    /** 자주 놓치는 질문과 과정별 기억률을 세는 기간. 오늘을 포함한 날 수. 오늘 화면의 최근 기억률과 같다 */
+    static final int RECENT_DAYS = HomeController.RECALL_DAYS;
+
+    /** 자주 놓치는 질문을 몇 개까지 보여 주는지 */
+    static final int WEAK_LIMIT = 5;
 
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final DayActivity dayActivity;
 
-    ReportController(JdbcClient jdbc, Clock clock) {
+    ReportController(JdbcClient jdbc, Clock clock, DayActivity dayActivity) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.dayActivity = dayActivity;
     }
 
     public record Rate(int correct, int total) {
@@ -46,20 +54,35 @@ public class ReportController {
     public record Stages(int learning, int passed1, int passed2, int passed3, int graduated) {
     }
 
-    public record DayCount(LocalDate date, int count) {
+    /**
+     * 최근 복습에서 놓친 핵심 질문 하나. lessonKey와 anchor는 레슨 페이지의 그 구간을 가리킨다.
+     * misses: 기간 안의 복습에서 놓친 횟수. total: 기간 안에 복습한 횟수. lastMissedOn: 마지막으로 놓친 날
+     */
+    public record WeakQuestion(long coreQuestionId, String lessonKey, String lessonTitle, String anchor, String text,
+            int misses, int total, LocalDate lastMissedOn) {
+    }
+
+    /** 과정 하나의 최근 복습 통과 수와 전체 수 */
+    public record UnitRecall(String unit, int correct, int total) {
     }
 
     /**
      * retrievals: 지금까지 낸 답 수(꺼낸 횟수).
-     * activity: 최근 26주 동안 답을 낸 날과 그날 낸 답 수 (답이 없는 날은 빠진다)
+     * activity: 최근 26주 동안 답을 낸 날 ({@link DayActivity.Day}. 답이 없는 날은 빠진다).
+     * weakQuestions: 최근 30일의 복습에서 놓친 질문. 많이 놓친 것부터, 같으면 최근에 놓친 것부터 5개까지.
+     * unitRecall: 최근 30일에 복습한 과정마다의 통과율. 과정 순서대로 주고, 복습이 없던 과정은 빠진다
      */
-    public record Report(LocalDate today, Curve curve, Stages stages, int retrievals, List<DayCount> activity) {
+    public record Report(LocalDate today, Curve curve, Stages stages, int retrievals, List<DayActivity.Day> activity,
+            List<WeakQuestion> weakQuestions, List<UnitRecall> unitRecall) {
     }
 
     @GetMapping("/api/me/report")
     public Report report(@CurrentUser long userId) {
         LocalDate today = ServiceDates.today(clock);
-        return new Report(today, curve(userId), stages(userId), retrievals(userId), activity(userId, today));
+        LocalDate recent = today.minusDays(RECENT_DAYS);
+        return new Report(today, curve(userId), stages(userId), retrievals(userId),
+                dayActivity.since(userId, today.minusDays(ACTIVITY_DAYS - 1)),
+                weakQuestions(userId, recent), unitRecall(userId, recent));
     }
 
     private Curve curve(long userId) {
@@ -106,17 +129,46 @@ public class ReportController {
                 .params(userId, userId).query(Integer.class).single();
     }
 
-    private List<DayCount> activity(long userId, LocalDate today) {
+    /** after 다음 날부터의 복습에서 놓친 질문. 인정으로 통과로 바로잡은 복습은 놓친 것으로 세지 않는다 */
+    private List<WeakQuestion> weakQuestions(long userId, LocalDate after) {
         return jdbc.sql("""
-                        select service_date, count(*) as n
-                        from (select service_date from answer_submission where user_id = ? and service_date > ?
-                              union all
-                              select service_date from explanation_answer where user_id = ? and service_date > ?) a
-                        group by service_date
-                        order by service_date
+                        select c.id, l.external_key as lesson_key, l.title as lesson_title, c.external_key, c.text,
+                               count(*) filter (where not r.passed) as misses, count(*) as total,
+                               max(r.service_date) filter (where not r.passed) as last_missed
+                        from review_check r
+                        join core_question c on c.id = r.core_question_id
+                        join lesson l on l.id = c.lesson_id
+                        where r.user_id = ? and r.service_date > ? and c.active
+                        group by c.id, l.external_key, l.title, c.external_key, c.text
+                        having count(*) filter (where not r.passed) > 0
+                        order by misses desc, last_missed desc, c.id
+                        limit ?
                         """)
-                .params(userId, today.minusDays(ACTIVITY_DAYS), userId, today.minusDays(ACTIVITY_DAYS))
-                .query((rs, n) -> new DayCount(rs.getObject("service_date", LocalDate.class), rs.getInt("n")))
+                .params(userId, after, WEAK_LIMIT)
+                .query((rs, n) -> {
+                    String lessonKey = rs.getString("lesson_key");
+                    String key = rs.getString("external_key");
+                    return new WeakQuestion(rs.getLong("id"), lessonKey.substring(lessonKey.indexOf('/') + 1),
+                            rs.getString("lesson_title"), key.substring(key.lastIndexOf('/') + 1),
+                            rs.getString("text"), rs.getInt("misses"), rs.getInt("total"),
+                            rs.getObject("last_missed", LocalDate.class));
+                })
+                .list();
+    }
+
+    private List<UnitRecall> unitRecall(long userId, LocalDate after) {
+        return jdbc.sql("""
+                        select u.title as unit, count(*) filter (where r.passed) as correct, count(*) as total
+                        from review_check r
+                        join core_question c on c.id = r.core_question_id
+                        join lesson l on l.id = c.lesson_id
+                        join unit u on u.id = l.unit_id
+                        where r.user_id = ? and r.service_date > ?
+                        group by u.id, u.title, u.sort_order
+                        order by u.sort_order, u.id
+                        """)
+                .params(userId, after)
+                .query((rs, n) -> new UnitRecall(rs.getString("unit"), rs.getInt("correct"), rs.getInt("total")))
                 .list();
     }
 }
