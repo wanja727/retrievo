@@ -45,7 +45,7 @@ export function logoArt({ colors, scale, small = false }: { colors: LogoColors; 
           fill="#ffffff"
         />
         <path d="M40 27C27 26 19 40 21 57C22 68 34 71 39 61C43 51 44 38 40 27Z" fill={colors.soft} />
-        <circle cx="59" cy="39" r={small ? 3.8 : 3.2} fill={colors.ink} />
+        <circle cx="59" cy="39" r={small ? 4.4 : 3.2} fill={colors.ink} />
         <ellipse cx="84.5" cy="47.5" rx="4" ry="4.2" fill={colors.ink} />
       </g>
     </g>
