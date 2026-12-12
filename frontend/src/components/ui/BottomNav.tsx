@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdminNavLink } from "./AdminNavLink";
+import { LogoMark } from "./LogoMark";
 
 const items = [
   {
@@ -65,12 +66,7 @@ export function BottomNav({ active, wideOnly = false }: { active: Label; wideOnl
       }`}
     >
       <Link href="/" className="mb-4 hidden h-11 items-center gap-2.5 px-3 text-[17px] font-semibold tracking-[-0.3px] lg:flex">
-        <span
-          className="flex size-7 items-center justify-center rounded-lg bg-accent text-[15px] font-bold text-white"
-          aria-hidden="true"
-        >
-          R
-        </span>
+        <LogoMark className="size-7 rounded-lg" />
         Retrievo
       </Link>
       {items.map((item) => {

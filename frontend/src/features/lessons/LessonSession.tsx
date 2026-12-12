@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
 import { CloseIcon } from "@/components/ui/icons";
+import { LogoMark } from "@/components/ui/LogoMark";
 import { SessionTopBar } from "@/components/ui/SessionTopBar";
 import { newReadDepths, track } from "@/lib/analytics";
 import { api, type LessonSummary, type QuestionView } from "@/lib/api";
@@ -263,12 +264,7 @@ function LessonHeader({ member }: { member: boolean }) {
     <div className="mx-auto flex min-h-12 max-w-[1100px] items-center justify-between gap-3 px-4 py-2">
       <div className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
         <Link href="/" className="flex items-center gap-2 text-[15px] font-semibold text-ink no-underline">
-          <span
-            className="flex size-6 items-center justify-center rounded-md bg-accent text-[13px] font-bold text-white"
-            aria-hidden="true"
-          >
-            R
-          </span>
+          <LogoMark className="size-6 rounded-md" />
           Retrievo
         </Link>
         <p className="text-[12.5px] leading-snug text-balance text-muted">{SERVICE_TAGLINE}</p>

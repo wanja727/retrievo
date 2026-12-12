@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { TextButton } from "@/components/ui/buttons";
+import { LogoMark } from "@/components/ui/LogoMark";
 import { track } from "@/lib/analytics";
 import { apiMode } from "@/lib/api";
 import { type LoginProvider, loginProviders, loginUrl } from "@/lib/loginProviders";
@@ -37,12 +38,7 @@ export function LoginScreen() {
     <main className="app-frame celebrate compact">
       <section className="flex flex-1 flex-col justify-center px-6">
         <div className="flex items-center gap-2 text-[15px] font-semibold">
-          <span
-            className="flex size-7 items-center justify-center rounded-lg bg-accent text-[15px] font-bold text-white"
-            aria-hidden="true"
-          >
-            R
-          </span>
+          <LogoMark className="size-7 rounded-lg" />
           Retrievo
         </div>
         <h1 className="mt-5 text-[40px] leading-[1.25] font-semibold tracking-[-1.2px]">
