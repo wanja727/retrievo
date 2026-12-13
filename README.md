@@ -250,7 +250,7 @@ frontend/src/  (Next.js)
   app/           오늘 · 레슨 · 복습(/check) · 기록 · 나 · 학습 원리 · 로그인 · manifest · icon
   features/      today, lessons, check(복습 · 설명 · 졸업), solve, report, me
   lib/           api(http · mock), useSpeechInput, explanation(마크다운), highlight
-docs/          문제 파일 형식 · 배포 · 디자인 규칙 · 바로잡기 기록
+docs/          문제 파일 형식 · 배포 · 디자인 규칙 · 운영 기록
 .github/workflows/   backend(테스트 → Cloud Run) · frontend(lint · typecheck · test · build)
 ```
 

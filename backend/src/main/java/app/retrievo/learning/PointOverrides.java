@@ -9,7 +9,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * 학습자가 "빠졌어요" 판정을 "맞게 말했어요"로 인정한 기록 (point_override).
- * 판정이 자주 뒤집히는 포인트를 찾아 포인트 문장을 고치는 자료다 (docs/point-overrides.md)
+ * 판정이 자주 뒤집히는 포인트를 찾아 포인트 문장을 고치는 자료다 (docs/ops-records.md)
  */
 @Repository
 class PointOverrides {

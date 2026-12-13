@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 앱을 연 날의 기록 (user_visit). 오늘 화면을 열면 그 서비스 날짜에 한 줄이 남는다.
- * 화면에는 보여 주지 않는다: 열기만 한 날은 학습한 날이 아니다. 운영 지표로만 쓴다 (docs/visit-log.md).
+ * 화면에는 보여 주지 않는다: 열기만 한 날은 학습한 날이 아니다. 운영 지표로만 쓴다 (docs/ops-records.md).
  * 날짜만 남기고 시각, IP, 기기는 남기지 않는다
  */
 @Component
