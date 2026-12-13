@@ -11,8 +11,8 @@
 - 운영에 있지만 꺼 둔 것
   - 무료 제한(`plan_grant`, `plan/Plans.java`): `retrievo.plans.enforce: false`
   - Google Play 결제(`plan/PlayPurchases.java`): `PLAY_PACKAGE_NAME`이 비어 있다. 설정은 `docs/play-billing.md`
-  - 복습 알림(웹 푸시, `reminder` 패키지): VAPID 키가 없으면 화면에 보이지 않는다. 설정은 `docs/deploy.md`의 "복습 알림"
-- 방문 통계(PostHog)는 Vercel에 키를 넣으면 수집한다.
+- 켜 둔 것: 복습 알림(웹 푸시, `reminder` 패키지), 방문 통계(PostHog). 설정은 `docs/deploy.md`의 "복습 알림", "방문 통계"
+- 도메인 `retrievo.kr`은 가비아에서 자동 연장으로 해 두었다
 - 가입자는 아직 운영자 한 명이다 (2026-12-13).
 
 ## 결정한 것
@@ -209,9 +209,6 @@
 ## 남은 일
 
 ### 사용자가 직접 할 것
-- [ ] PostHog: Vercel 환경변수에 프로젝트 키 넣기, 프로젝트 설정에서 IP 저장 끄기 (`docs/deploy.md`의 "방문 통계")
-- [ ] 복습 알림 켜기: VAPID 키 만들기, Secret Manager와 GitHub 변수에 넣기, Cloud Scheduler 작업 만들기, 실제 기기에서 확인 (`docs/deploy.md`의 "복습 알림"). 이 설정을 하기 전에는 알림 화면이 보이지 않는다
-- [ ] 가비아에서 `retrievo.kr` 정기결제(자동 연장) 신청. 등록 확인이 끝나면 할 수 있다. 만기 2027-12-02
 - [ ] Play Console: 개발자 계정, 판매자 정보, 앱(패키지 이름은 바꿀 수 없다), 상품 3개, API 권한, 실시간 알림 (`docs/play-billing.md`)
 - [ ] 결제를 열기 전: Vercel Pro, Supabase Pro 전환
 - [ ] 약관·처리방침의 운영자를 상호와 실명으로 바꾸고(`frontend/src/features/legal/LegalPage.tsx`의 `OPERATOR`), 시행일을 새로 적어 7일 전에 알리기. 법률 검토 한 번
