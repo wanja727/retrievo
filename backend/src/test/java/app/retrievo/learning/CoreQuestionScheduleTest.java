@@ -98,6 +98,13 @@ class CoreQuestionScheduleTest {
         }
     }
 
+    @Test
+    void 빈칸의_첫_힌트는_졸업_확인_전까지만_봐도_된다() {
+        assertThat(CoreQuestionSchedule.freeHints(1)).isEqualTo(1);
+        assertThat(CoreQuestionSchedule.freeHints(3)).isEqualTo(1);
+        assertThat(CoreQuestionSchedule.freeHints(4)).isZero();
+    }
+
     private static long explains(int stage) {
         return IntStream.range(0, 4)
                 .filter(index -> CoreQuestionSchedule.kind(stage, index, 0, true, false, true) == Kind.EXPLAIN)

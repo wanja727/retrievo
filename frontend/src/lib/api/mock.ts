@@ -1,6 +1,6 @@
 import { isCorrect } from "../grading";
 import { weekDates } from "../memory";
-import { blankPoints, gradePoint } from "../blanks";
+import { blankPoints, freeHints, gradePoint } from "../blanks";
 import { serviceDate } from "../schedule";
 import { mockAdminMetrics, mockAdminOverrides } from "./mockAdmin";
 import { mockCards } from "./mockCards";
@@ -404,13 +404,14 @@ async function overridePoint(answerId: number, pointIndex: number, accept: boole
   return delay(result);
 }
 
-/** 빈칸 채우기로 낸 답. 줄마다 힌트 없이 모든 빈칸을 맞혔는지 다시 판정한다 (백엔드 ExplanationService.blanked와 같은 방향) */
+/** 빈칸 채우기로 낸 답. 줄마다 모든 빈칸을 맞혔는지, 힌트를 봐도 되는 만큼만 봤는지 다시 판정한다 (백엔드 ExplanationService.blanked와 같은 방향) */
 function blanked(target: MockReview, request: ExplanationRequest): Promise<ExplanationResult> {
   const lines = target.item.blanks ?? [];
   const parsed = blankPoints({ blanks: lines });
   if (!parsed || request.blankInputs?.length !== lines.length) throw new ApiError(400, "빈칸 답의 줄 수가 맞지 않는다");
   const points = parsed.map((point, i) => {
-    const hinted = (request.blankHints?.[i] ?? 0) > 0;
+    // 놓쳐서 다시 묻는 답(target.done)은 서버에서 단계가 이미 내려가 있어 첫 힌트를 봐도 된다
+    const hinted = (request.blankHints?.[i] ?? 0) > freeHints(target.item.last && !target.done);
     const right = gradePoint(point, request.blankInputs?.[i] ?? [], 0).right.every(Boolean);
     return { point: lines[i], included: right && !hinted, comment: "" };
   });

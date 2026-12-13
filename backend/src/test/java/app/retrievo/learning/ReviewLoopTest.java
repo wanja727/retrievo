@@ -337,12 +337,42 @@ class ReviewLoopTest extends IntegrationTest {
     }
 
     @Test
-    void 빈칸을_틀리거나_힌트를_보면_놓친_것이고_힌트_없이_적은_줄만_같은_뜻으로_인정할_수_있다() throws Exception {
+    void 빈칸의_첫_힌트까지는_보고_맞혀도_통과이고_졸업_확인은_힌트_없이_맞혀야_한다() throws Exception {
         answerProblem("a1", "1", "LESSON");
         nextDays(1);
 
-        // 첫 줄은 힌트를 보고 맞혔고, 둘째 줄은 받아 주지 않는 말로 적었다
-        JsonNode result = body(blanks("q1", "[[\"첫\"], [\"2번째\"]]", "[1, 0]"));
+        // 첫 줄은 초성 힌트를 보고 맞혔다
+        JsonNode hinted = body(blanks("q1", "[[\"첫\"], [\"둘째\"]]", "[1, 0]"));
+        assertThat(hinted.get("passed").asBoolean()).isTrue();
+        assertThat(hinted.get("points").get(0).get("included").asBoolean()).isTrue();
+        assertThat(progress("q1")).containsEntry("stage", 2);
+        // 본 힌트는 통과여도 그대로 남긴다
+        assertThat(jdbc.queryForObject("select answer_text from explanation_answer", String.class))
+                .contains("\"hints\":[1,0]");
+
+        nextDays(2);
+        reviewProblem("q1", "1");
+        nextDays(4);
+        assertThat(body(blanks("q1", "[[\"첫\"], [\"둘째\"]]", "[0, 1]")).get("review").get("stage").asInt())
+                .isEqualTo(4);
+
+        // 졸업 확인에서는 같은 힌트도 놓친 것이다
+        nextDays(11);
+        assertThat(only().get("last").asBoolean()).isTrue();
+        JsonNode last = body(blanks("q1", "[[\"첫\"], [\"둘째\"]]", "[1, 0]"));
+        assertThat(last.get("passed").asBoolean()).isFalse();
+        assertThat(last.get("points").get(0).get("included").asBoolean()).isFalse();
+        assertThat(last.get("points").get(1).get("included").asBoolean()).isTrue();
+        assertThat(progress("q1")).containsEntry("stage", 3).containsEntry("misses", 1);
+    }
+
+    @Test
+    void 빈칸을_틀리거나_힌트를_더_보면_놓친_것이고_힌트_없이_적은_줄만_같은_뜻으로_인정할_수_있다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        nextDays(1);
+
+        // 첫 줄은 첫 글자 힌트까지 보고 맞혔고, 둘째 줄은 받아 주지 않는 말로 적었다
+        JsonNode result = body(blanks("q1", "[[\"첫\"], [\"2번째\"]]", "[2, 0]"));
         assertThat(result.get("passed").asBoolean()).isFalse();
         assertThat(result.get("points").get(0).get("included").asBoolean()).isFalse();
         assertThat(result.get("points").get(1).get("included").asBoolean()).isFalse();

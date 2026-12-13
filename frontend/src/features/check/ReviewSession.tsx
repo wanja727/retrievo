@@ -6,7 +6,7 @@ import { LoadError } from "@/components/ui/LoadError";
 import { SessionSkeleton } from "@/components/ui/SessionSkeleton";
 import { SessionTopBar } from "@/components/ui/SessionTopBar";
 import { api, type ReviewItem } from "@/lib/api";
-import { blankPoints } from "@/lib/blanks";
+import { blankPoints, freeHints } from "@/lib/blanks";
 import { LONG_TERM } from "@/lib/stages";
 import { useRemote } from "@/lib/useRemote";
 import { QuestionFlow } from "../solve/QuestionFlow";
@@ -202,6 +202,7 @@ function ReviewBatch({ extra, onMore }: { extra: boolean; onMore: () => void }) 
         key={item.coreQuestionId}
         item={item}
         points={blanks}
+        free={freeHints(item.last)}
         context={context}
         topBar={topBar}
         nextLabel={nextLabel}
@@ -295,6 +296,8 @@ function RetryRound({ items, onDone }: { items: ReviewItem[]; onDone: () => void
         key={key}
         item={item}
         points={blanks}
+        // 놓친 질문은 단계가 이미 내려가 있다. 졸업 확인에서 놓친 질문도 여기서는 첫 힌트를 봐도 된다 (서버도 그렇게 본다)
+        free={freeHints(false)}
         context={context}
         topBar={topBar}
         nextLabel={nextLabel}

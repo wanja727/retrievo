@@ -88,6 +88,17 @@ final class CoreQuestionSchedule {
         return next == GRADUATED ? new Next(GRADUATED, null) : new Next(next, today.plusDays(gapDays(next)));
     }
 
+    /**
+     * 빈칸 채우기에서 보고도 통과로 치는 힌트 단계 (2026-12-14). 1~3단계의 확인은 첫 힌트(한글은 초성, 영문은 첫 글자)까지,
+     * 졸업 확인(4단계)은 힌트 없이 맞혀야 한다.
+     * 받아 주는 답이 여럿인 빈칸에서는 개념을 알아도 어느 낱말을 적으라는 것인지 몰라 힌트를 보게 된다. 첫 힌트는 그것을 알려 주는 정도라
+     * 놓친 것으로 치면 너무 엄하다. 졸업은 "18일 뒤에도 혼자 꺼냈다"는 뜻이라 그대로 둔다.
+     * 화면의 {@code frontend/src/lib/blanks.ts} freeHints와 같은 기준이다. 바꾸면 두 곳을 함께 고친다
+     */
+    static int freeHints(int stage) {
+        return stage >= LAST ? 0 : 1;
+    }
+
     static boolean relearn(int misses) {
         return misses >= RELEARN_AFTER_MISSES;
     }

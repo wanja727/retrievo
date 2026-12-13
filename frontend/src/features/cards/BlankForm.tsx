@@ -92,8 +92,11 @@ export function useBlankForm(
   points: BlankPoint[],
   {
     focus,
+    free = 0,
     onGraded,
   }: {
+    /** 보고도 통과로 치는 힌트 단계 (lib/blanks.ts의 freeHints) */
+    free?: HintLevel;
     /** 열리면 첫 칸에 커서를 둘지. 폰에서도 둔다 (자판이 뜨면 브라우저가 칸이 보이게 올려 준다) */
     focus: boolean;
     /** 모든 칸을 맞혀 채점했을 때 한 번 부른다 */
@@ -129,7 +132,7 @@ export function useBlankForm(
   const grade = () => {
     if (graded) return;
     const lineHints = hints.map((row) => Math.max(...row) as HintLevel);
-    const done = { results: points.map((p, i) => gradePoint(p, inputs[i], lineHints[i])), inputs, hints: lineHints };
+    const done = { results: points.map((p, i) => gradePoint(p, inputs[i], lineHints[i], free)), inputs, hints: lineHints };
     setGraded(done);
     onGraded(done);
   };
@@ -486,7 +489,10 @@ export function BlankLines({
               {ok ? <CheckIcon size={12} strokeWidth={3} /> : <CloseIcon size={11} strokeWidth={3} />}
               {ok ? "맞혔어요" : "틀렸어요"}
             </span>
-            {result.hinted && <span className="ml-2 text-[13px] text-muted">힌트를 봤어요</span>}
+            {/* 봐도 되는 첫 힌트만 본 줄은 통과지만, 봤다는 것은 알린다 */}
+            {(result.hinted || graded.hints[p] > 0) && (
+              <span className="ml-2 text-[13px] text-muted">{result.hinted ? "힌트를 봤어요" : "첫 힌트만 봤어요"}</span>
+            )}
             <p className="mt-2 text-[15px] leading-[1.9] font-semibold text-ink">
               {point.parts.map((part, i) => {
                 if (typeof part === "string") return <Inline key={i} text={part} />;

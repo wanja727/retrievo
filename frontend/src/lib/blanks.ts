@@ -249,22 +249,32 @@ export function blankWidth(blank: Blank): number {
   return Math.max(1.6, Math.round(width * 10) / 10);
 }
 
-/** 채점한 포인트 하나: 빈칸마다 맞았는지와 힌트를 봤는지 */
+/**
+ * 보고도 통과로 치는 힌트 단계 (2026-12-14). 졸업 확인(마지막 복습)은 힌트 없이, 그 전의 확인은 첫 힌트(한글은 초성, 영문은 첫 글자)까지다.
+ * 받아 주는 답이 여럿인 빈칸에서는 개념을 알아도 어느 낱말을 적으라는 것인지 몰라 힌트를 본다. 첫 힌트는 그것을 알려 주는 정도다.
+ * 백엔드 CoreQuestionSchedule.freeHints와 같은 기준이다. 바꾸면 두 곳을 함께 고친다
+ */
+export function freeHints(last: boolean): HintLevel {
+  return last ? 0 : 1;
+}
+
+/** 채점한 포인트 하나: 빈칸마다 맞았는지와, 봐도 되는 것보다 힌트를 더 봤는지 */
 export interface PointResult {
   right: boolean[];
   hinted: boolean;
 }
 
-export function gradePoint(point: BlankPoint, inputs: readonly string[], hint: HintLevel): PointResult {
-  return { right: blanksOf(point).map((b, i) => isRight(inputs[i] ?? "", b)), hinted: hint > 0 };
+/** free: 보고도 통과로 치는 힌트 단계 (freeHints). 적지 않으면 힌트를 하나라도 보면 놓친 것이다 */
+export function gradePoint(point: BlankPoint, inputs: readonly string[], hint: HintLevel, free: HintLevel = 0): PointResult {
+  return { right: blanksOf(point).map((b, i) => isRight(inputs[i] ?? "", b)), hinted: hint > free };
 }
 
 /** 빈칸을 채운 결과의 표시. 카드 복습에도 같은 표시가 있었으나 2026-12-13에 없앴다 */
 export type Mark = "known" | "hazy";
 
 /**
- * 채점 결과로 매기는 표시. 모든 빈칸을 힌트 없이 맞혀야 "기억났어요"다.
- * 힌트를 본 포인트는 맞혔어도 가물가물한 것이다: 혼자서는 꺼내지 못했다
+ * 채점 결과로 매기는 표시. 모든 빈칸을 맞히고 힌트를 봐도 되는 만큼만 봤어야 "기억났어요"다.
+ * 힌트를 더 본 포인트는 맞혔어도 가물가물한 것이다: 혼자서는 꺼내지 못했다
  */
 export function markOf(results: readonly PointResult[]): Mark {
   return results.every((r) => !r.hinted && r.right.every(Boolean)) ? "known" : "hazy";

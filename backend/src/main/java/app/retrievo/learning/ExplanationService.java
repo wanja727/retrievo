@@ -34,7 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * <ul>
  *   <li>빈칸 문장의 빈칸에 낱말을 적으면 정해 둔 답과 같은지를 본다 ({@link Blanks}). 매일 복습의 확인이 이 방식이다.
- *       힌트를 본 줄은 맞혔어도 놓친 것이다: 혼자서는 꺼내지 못했다
+ *       첫 힌트(초성)까지는 보고 맞혀도 통과다. 그보다 더 본 줄과, 졸업 확인에서 힌트를 본 줄은 놓친 것이다 (2026-12-14)
  *   <li>글이나 음성으로 답하면 모델이 포인트마다 들어 있는지를 판정한다. 머릿속으로 답했으면 포인트를 스스로 체크한다.
  *       면접 대비 연습과, 빈칸 문장이 없는 질문의 복습이 이 방식이다
  *   <li>모든 포인트(빈칸은 모든 줄)가 들어 있어야 통과다
@@ -248,7 +248,10 @@ class ExplanationService {
     record BlankAnswer(List<List<String>> inputs, List<Integer> hints) {
     }
 
-    /** 줄마다 힌트 없이 모든 빈칸을 맞혔는지 본다. 적은 말과 힌트는 그대로 남긴다 */
+    /**
+     * 줄마다 모든 빈칸을 맞혔는지, 본 힌트가 그 단계에서 봐도 되는 만큼인지 본다 ({@link CoreQuestionSchedule#freeHints}).
+     * 단계는 지금의 일정에서 읽는다: 졸업 확인을 앞둔 질문만 힌트 없이 맞혀야 한다. 적은 말과 힌트는 그대로 남긴다
+     */
     private NewAnswer blanked(long userId, Core core, ExplanationRequest request, LocalDate today, Instant now) {
         if (!core.hasBlanks()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "빈칸 문장이 없는 질문이다");
@@ -260,6 +263,7 @@ class ExplanationService {
                 || hints.contains(null)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "줄마다 적은 답과 힌트를 하나씩 보낸다");
         }
+        int freeHints = CoreQuestionSchedule.freeHints(progresses.current(userId, core.id()).next().stage());
         List<List<String>> typed = new ArrayList<>();
         List<PointView> points = new ArrayList<>();
         boolean passed = true;
@@ -268,7 +272,7 @@ class ExplanationService {
             if (row.size() != Blanks.answers(lines.get(i)).size()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "빈칸마다 답을 하나씩 보낸다");
             }
-            boolean included = hints.get(i) == 0 && Blanks.lineRight(lines.get(i), row);
+            boolean included = hints.get(i) <= freeHints && Blanks.lineRight(lines.get(i), row);
             typed.add(row);
             points.add(new PointView(lines.get(i), included, ""));
             passed &= included;

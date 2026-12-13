@@ -5,7 +5,7 @@ import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/button
 import { KeyHint } from "@/components/ui/KeyHint";
 import { RecordUp } from "@/components/ui/Record";
 import { api, type ExplanationResult, type ReviewItem } from "@/lib/api";
-import { rightCount, type BlankPoint } from "@/lib/blanks";
+import { rightCount, type BlankPoint, type HintLevel } from "@/lib/blanks";
 import { nextReviewLine, serviceDate } from "@/lib/schedule";
 import { BlankLines, useBlankForm, type BlankGraded } from "../cards/BlankForm";
 import { Inline } from "../cards/parts";
@@ -19,7 +19,8 @@ const ENTER_GUARD_MS = 700;
  * 질문 아래의 빈칸 문장에 낱말을 적는다. 칸과 적는 동안의 판정은 BlankForm이다.
  * 다 맞히면 적은 말을 서버에 보내고, 서버가 다시 판정해 복습 일정에 반영한다. 모르면 힌트를 끝까지 봐서 정답을 보고 적는다.
  *
- * - 모든 줄을 힌트 없이 맞혀야 통과다. 힌트를 본 줄은 맞혔어도 놓친 것이다: 혼자서는 꺼내지 못했다
+ * - 모든 줄을 맞혀야 통과다. 첫 힌트(초성)까지는 보고 맞혀도 통과이고, 더 본 줄은 맞혔어도 놓친 것이다: 혼자서는 꺼내지 못했다.
+ *   마지막 복습(졸업 확인)은 힌트 없이 맞혀야 한다. 봐도 되는 단계는 free로 받는다 (lib/blanks.ts의 freeHints, 2026-12-14)
  * - 틀렸다고 나온 줄은 "같은 뜻으로 적었어요"로 인정할 수 있다. 받아 줄 말을 다 적어 둘 수 없어서다.
  *   힌트를 봤거나 비워 둔 칸이 있는 줄에는 그 버튼이 없다. 인정하면 서버가 일정을 바로잡고, 같은 자리의 버튼으로 되돌린다
  * - 보내지 못했으면 결과를 그대로 두고 다시 보낼 수 있다. 같은 제출 번호라 두 번 반영되지 않는다
@@ -29,6 +30,7 @@ const ENTER_GUARD_MS = 700;
 export function BlankReview({
   item,
   points,
+  free,
   context,
   topBar,
   nextLabel,
@@ -38,6 +40,8 @@ export function BlankReview({
 }: {
   item: Pick<ReviewItem, "coreQuestionId" | "text" | "lessonKey" | "lessonTitle" | "anchor">;
   points: BlankPoint[];
+  /** 보고도 통과로 치는 힌트 단계. 서버가 같은 기준으로 다시 판정한다 */
+  free: HintLevel;
   /** 질문 위에 작게 보이는 맥락. 예: "영속성 컨텍스트, 빈칸 채우기" */
   context: string;
   topBar: ReactNode;
@@ -81,6 +85,7 @@ export function BlankReview({
 
   const { form, graded, bar } = useBlankForm(points, {
     focus: true,
+    free,
     onGraded: (done) => {
       window.scrollTo(0, 0);
       void send(done);
@@ -133,7 +138,7 @@ export function BlankReview({
           </h1>
           <p className="mx-6 mt-2 text-[15px] leading-relaxed text-muted">
             {result
-              ? `${!result.passed && right === total && hinted ? "힌트를 본 줄은 놓친 것으로 쳐요. " : ""}${nextReviewLine(result.review, serviceDate())}`
+              ? `${!result.passed && right === total && hinted ? (free === 0 ? "마지막 복습은 힌트 없이 맞혀야 통과예요. " : "첫 힌트보다 더 본 줄은 놓친 것으로 쳐요. ") : ""}${nextReviewLine(result.review, serviceDate())}`
               : sending
                 ? "기록하는 중이에요."
                 : "아직 기록하지 못했어요."}
@@ -154,7 +159,7 @@ export function BlankReview({
                 const took = accepted.includes(line);
                 const lineResult = graded.results[line];
                 // 힌트를 봤거나 비워 둔 칸이 있으면 같은 뜻으로 적은 것이 아니다
-                const can = !lineResult.hinted && !lineResult.right.every(Boolean) && graded.inputs[line].every((v) => v.trim() !== "");
+                const can = graded.hints[line] === 0 && !lineResult.right.every(Boolean) && graded.inputs[line].every((v) => v.trim() !== "");
                 if (!result || !can) return null;
                 return (
                   <>

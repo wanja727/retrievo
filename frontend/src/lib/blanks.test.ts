@@ -4,6 +4,7 @@ import {
   checkSpec,
   blanksOf,
   blankWidth,
+  freeHints,
   gradePoint,
   hintFor,
   hintRest,
@@ -322,5 +323,16 @@ describe("표시 매기기", () => {
     const results = [gradePoint(point, ["insert", "update"], 1), gradePoint(other, ["dto"], 0)];
     expect(rightCount(results)).toEqual({ right: 3, total: 3 });
     expect(markOf(results)).toBe("hazy");
+  });
+
+  it("졸업 확인 전에는 첫 힌트까지 보고 맞혀도 기억났어요다", () => {
+    expect(freeHints(false)).toBe(1);
+    expect(freeHints(true)).toBe(0);
+    const first = [gradePoint(point, ["insert", "update"], 1, freeHints(false))];
+    expect(first[0].hinted).toBe(false);
+    expect(markOf(first)).toBe("known");
+    // 첫 글자까지 봤거나, 졸업 확인에서 본 힌트는 놓친 것이다
+    expect(markOf([gradePoint(point, ["insert", "update"], 2, freeHints(false))])).toBe("hazy");
+    expect(markOf([gradePoint(point, ["insert", "update"], 1, freeHints(true))])).toBe("hazy");
   });
 });
