@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { loginProviderNames } from "@/lib/loginProviders";
 
 export const metadata: Metadata = {
   title: "계정 삭제 | Retrievo",
@@ -21,7 +22,7 @@ export default function AccountDeletionPage() {
 
         <h2 className="mt-8 text-[15px] font-semibold">지우는 방법</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px] leading-relaxed text-ink">
-          <li>앱이나 이 사이트에서 가입할 때 쓴 계정(카카오, Google, 네이버)으로 로그인해요.</li>
+          <li>앱이나 이 사이트에서 가입할 때 쓴 계정({loginProviderNames()})으로 로그인해요.</li>
           <li>아래 메뉴의 &quot;나&quot;로 가요.</li>
           <li>맨 아래 &quot;계정 삭제&quot;를 누르고 &quot;모두 지우기&quot;로 확인해요.</li>
         </ol>
@@ -32,7 +33,7 @@ export default function AccountDeletionPage() {
           모든 기기의 로그인 상태. 확인을 누르는 즉시 지우고 따로 보관하지 않아요.
         </p>
         <p className="mt-2 text-[13px] leading-relaxed text-soft">
-          같은 계정으로 다시 로그인하면 새 계정으로 처음부터 시작해요. 로그인에 쓴 카카오, Google, 네이버 계정 자체는 그대로 남아요.
+          같은 계정으로 다시 로그인하면 새 계정으로 처음부터 시작해요. 로그인에 쓴 {loginProviderNames()} 계정 자체는 그대로 남아요.
         </p>
 
         <Link

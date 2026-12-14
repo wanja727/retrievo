@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bullets, CONTACT_EMAIL, FactCard, LegalPage, OPERATOR, Section } from "@/features/legal/LegalPage";
+import { type LoginProvider, loginProviderNames, loginProviders } from "@/lib/loginProviders";
 
 export const metadata: Metadata = {
   title: "개인정보처리방침 | Retrievo",
@@ -17,6 +18,14 @@ export const metadata: Metadata = {
  * 유료 요금제를 열 때는 그 전에 네 곳을 되살린다 (이 파일의 2026-12-13 판에 있다): 처리 목적의 결제 확인,
  * "유료 요금제를 결제할 때" 받는 정보, 결제 기록의 보유 기간(전자상거래법 5년), 위탁처 Google Play
  */
+/** 로그인 수단마다 받는 것. 켜 둔 수단의 것만 적는다 (lib/loginProviders.ts). 수단을 바꾸면 시행일도 함께 고친다 */
+const LOGIN_ITEMS: Record<LoginProvider, string> = {
+  kakao: "카카오: 회원번호, 닉네임",
+  google: "Google: 계정 식별번호, 이름 (닉네임으로 써요)",
+  naver: "네이버: 이용자 식별번호, 별명",
+};
+const LOGINS = loginProviderNames();
+
 export default function PrivacyPage() {
   return (
     <LegalPage
@@ -47,13 +56,11 @@ export default function PrivacyPage() {
         <p>
           <b className="font-semibold">로그인 때 받는 정보 (필수)</b>
         </p>
-        <p>카카오, Google, 네이버 가운데 로그인에 쓴 곳에서만 받아요.</p>
+        <p>{loginProviders.length > 1 ? `${LOGINS} 가운데 로그인에 쓴 곳에서만 받아요.` : `${LOGINS} 로그인에서 받아요.`}</p>
         <Bullets
           items={[
-            "카카오: 회원번호, 닉네임",
-            "Google: 계정 식별번호, 이름 (닉네임으로 써요)",
-            "네이버: 이용자 식별번호, 별명",
-            "닉네임이나 별명 제공에 동의하지 않으면 '학습자'로 만들어요",
+            ...loginProviders.map((provider) => LOGIN_ITEMS[provider]),
+            "닉네임이나 이름을 받지 못하면 '학습자'로 만들어요",
           ]}
         />
         <p>비밀번호, 이메일, 전화번호, 프로필 사진은 받지 않아요.</p>
@@ -88,7 +95,7 @@ export default function PrivacyPage() {
           items={[
             "로그인 상태를 유지하는 쿠키(SESSION)와 요청 위조를 막는 쿠키(XSRF-TOKEN)",
             "접속 IP 주소, 브라우저 정보, 요청 시각 등 서버 접속 기록",
-            "방문 통계: 본 화면의 주소와 들어온 경로, 브라우저와 기기 종류, 화면 크기, 탭을 닫으면 지워지는 임의의 방문 식별값, 레슨 본문을 어디까지 읽었는지, 레슨 문제를 시작하고 끝냈는지, 어느 로그인 버튼(카카오, Google, 네이버)을 눌렀는지, 오늘 가입했는지",
+            `방문 통계: 본 화면의 주소와 들어온 경로, 브라우저와 기기 종류, 화면 크기, 탭을 닫으면 지워지는 임의의 방문 식별값, 레슨 본문을 어디까지 읽었는지, 레슨 문제를 시작하고 끝냈는지, 어느 로그인 버튼(${LOGINS})을 눌렀는지, 오늘 가입했는지`,
           ]}
         />
         <p className="text-[13.5px] text-muted">
@@ -168,7 +175,7 @@ export default function PrivacyPage() {
       <Section title="6. 외부 서비스가 직접 받는 정보">
         <Bullets
           items={[
-            "카카오, Google, 네이버: 로그인할 때 고른 곳의 화면과 정책에 따라 처리해요.",
+            `${LOGINS}: 로그인할 때 그 회사의 화면과 정책에 따라 처리해요.`,
             "레슨 본문: 앱 안에 보이는 레슨 본문은 GitHub Pages에서 불러와요. 이때 브라우저가 GitHub에 접속 IP 등을 보내요.",
             "복습 알림: 알림을 켜면 쓰는 브라우저의 푸시 서비스를 거쳐 알림이 가요. Chrome과 삼성 인터넷은 Google, Safari와 아이폰에서 쓰는 브라우저는 Apple, Firefox는 Mozilla, Edge는 Microsoft예요. 알림 내용은 받는 브라우저만 풀 수 있게 암호화해서 보내요. 푸시 서비스는 알림을 전달하면서 기기와 접속 정보를 각자의 정책에 따라 처리해요. 알림을 끄면 더는 보내지 않아요.",
             "음성 입력: 말로 답할 때는 사용하는 브라우저의 음성 인식 기능(예: Chrome은 Google)이 음성을 처리해요. Retrievo 서버는 음성을 받지 않고 글로 바뀐 답만 받아요.",
@@ -203,7 +210,7 @@ export default function PrivacyPage() {
         <Bullets
           items={[
             "모든 통신을 HTTPS로 암호화해요",
-            "비밀번호를 받지 않고 카카오, Google, 네이버 로그인만 써요",
+            `비밀번호를 받지 않고 ${LOGINS} 로그인만 써요`,
             "서버 열쇠와 비밀값은 별도의 비밀 저장소에 두고, 데이터베이스 접근 권한을 운영자로 한정해요",
             "AI 채점에는 회원을 알아볼 정보를 보내지 않고, 답 안의 지시문을 따르지 않게 해요",
           ]}

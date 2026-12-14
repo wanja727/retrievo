@@ -208,6 +208,14 @@ echo projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/prov
 
 로그인한 곳마다 계정이 따로다. 카카오로 쓰던 사람이 Google로 로그인하면 빈 새 계정이 생긴다. 이메일을 받지 않아서 같은 사람인지 알 수 없다.
 
+**그래서 수단은 하나만 켠다: Google** (2026-12-15, `docs/roadmap.md` "로그인"). 카카오에서 Google로 바꾸는 순서:
+
+1. 아래 1, 3, 4번으로 Google 키를 넣고 백엔드를 다시 배포한다. 이때까지 로그인 화면은 카카오 그대로다
+2. Vercel 변수 `NEXT_PUBLIC_LOGIN_PROVIDERS` = `google`을 넣고 **Redeploy**한다. 로그인 화면, 약관, 처리방침, 계정 삭제 안내의 수단 이름이 함께 바뀐다. 약관과 처리방침의 시행일을 그날로 고친다 (`frontend/src/app/legal`)
+3. 운영 주소에서 Google로 로그인해 본다. 카카오톡으로 링크를 보내 그 안에서 열고, Google 버튼이 기본 브라우저로 넘기는지 본다 (`lib/inAppBrowser.ts`)
+4. 새로 생긴 Google 계정의 id로 `RETRIEVO_ADMIN_USER_IDS`를 바꾼다 (9번 "운영 지표 화면"). 카카오 계정의 id는 뺀다
+5. GitHub 저장소 변수에서 `KAKAO_CLIENT_ID`를 지우고 백엔드를 다시 배포한다. 남겨 두면 버튼은 없어도 `/oauth2/authorization/kakao` 주소로는 카카오 로그인이 된다. 카카오 개발자 앱의 Redirect URI도 지운다
+
 1. **Google:** [Google Cloud 콘솔](https://console.cloud.google.com) → API 및 서비스 → OAuth 동의 화면을 만들고(외부, 범위는 `.../auth/userinfo.profile` 하나) **프로덕션으로 게시**한다. 테스트 상태로 두면 등록한 테스트 사용자만 로그인된다. 사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션)를 만든다.
    - 승인된 리디렉션 URI: `https://retrievo.kr/login/oauth2/code/google`, 로컬은 `http://localhost:3000/login/oauth2/code/google`
    - 이름만 받는다 (`scope: profile`). 이메일은 받지 않는다

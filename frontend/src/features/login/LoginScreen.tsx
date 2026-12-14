@@ -1,23 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { TextButton } from "@/components/ui/buttons";
 import { LogoMark } from "@/components/ui/LogoMark";
 import { track } from "@/lib/analytics";
 import { apiMode } from "@/lib/api";
-import { type LoginProvider, loginProviders, loginUrl } from "@/lib/loginProviders";
+import { inAppBrowser, type InAppBrowser } from "@/lib/inAppBrowser";
+import { type LoginProvider, loginProviderNames, loginProviders, loginUrl } from "@/lib/loginProviders";
 import { memberHint } from "@/lib/memberHint";
 import { useClientValue } from "@/lib/useRemote";
 
 type Notice = "error" | "deleted" | null;
 
 /** 받아 오는 것. Google은 닉네임이 없어서 이름을 받는다 */
-const WHAT_WE_GET = loginProviders.includes("google")
-  ? "로그인한 곳에서 닉네임이나 이름만 받아 와요."
-  : loginProviders.length === 1 && loginProviders[0] === "kakao"
-    ? "카카오에서 닉네임만 받아 와요."
-    : "로그인한 곳에서 닉네임만 받아 와요.";
+const WHAT_WE_GET =
+  loginProviders.length === 1
+    ? loginProviders[0] === "google"
+      ? "Google에서 이름만 받아 와요."
+      : `${loginProviderNames()}에서 닉네임만 받아 와요.`
+    : loginProviders.includes("google")
+      ? "로그인한 곳에서 닉네임이나 이름만 받아 와요."
+      : "로그인한 곳에서 닉네임만 받아 와요.";
 
 /** 로그인에 실패했거나(?error) 계정을 지우고 돌아왔으면(?deleted) 그 안내를 보인다 */
 function readNotice(): Notice {
@@ -28,12 +32,55 @@ function readNotice(): Notice {
 }
 
 /**
- * 로그인. 카카오, Google, 네이버를 쓴다 (ADR-010). 비밀번호를 받지 않는다.
+ * 목 API에서 앱 안의 브라우저인 척할 때 쓰는 사용자 에이전트 (/login?inapp=kakaotalk, android, ios). 화면 점검에 쓴다:
+ * 목 API의 로그인 화면은 버튼 대신 "둘러보기"를 보여서, 이 값이 있으면 Google 버튼을 대신 보인다
+ */
+const PRETEND_IN_APP: Record<string, string> = {
+  kakaotalk: "Mozilla/5.0 (iPhone) Mobile/15E148 KAKAOTALK/11.2.0 (INAPP)",
+  android: "Mozilla/5.0 (Linux; Android 14; SM-S918N Build/UP1A; wv) Chrome/131.0.0.0 Mobile Safari/537.36",
+  ios: "Mozilla/5.0 (iPhone) Mobile/15E148 NAVER(inapp; search; 2000; 12.9.5; 15PRO)",
+};
+
+/** readInApp이 한 번 만든 답. useClientValue는 같은 값을 물을 때마다 같은 객체를 받아야 한다 (useSyncExternalStore) */
+let inAppCache: { key: string; value: InAppBrowser | null } | null = null;
+
+/** 앱 안의 브라우저인지. 로그인 화면의 주소를 기본 브라우저에서 열게 한다 (lib/inAppBrowser.ts) */
+function readInApp(): InAppBrowser | null {
+  const pretend = apiMode === "mock" ? new URLSearchParams(window.location.search).get("inapp") : null;
+  const userAgent = pretend ? (PRETEND_IN_APP[pretend] ?? "") : window.navigator.userAgent;
+  if (inAppCache?.key !== userAgent) {
+    inAppCache = { key: userAgent, value: inAppBrowser(userAgent, `${window.location.origin}/login`) };
+  }
+  return inAppCache.value;
+}
+
+/**
+ * 로그인. 카카오, Google, 네이버 가운데 켜 둔 것을 쓴다 (ADR-010). 비밀번호를 받지 않는다.
  * 버튼은 키를 넣은 곳의 것만 보인다 (lib/loginProviders.ts).
+ * Google은 앱 안의 브라우저(카카오톡으로 받은 링크 등)에서 로그인을 막는다. 그때는 Google 버튼이 로그인으로 가지 않고
+ * 이 화면을 기본 브라우저에서 다시 연다. 열지 못하는 앱에서는 여는 방법을 안내한다.
  * 로그인 버튼은 각 회사의 디자인 가이드(색, 심볼, 문구)를 따른다. 화면의 나머지는 파스텔 테마다 (ADR-023).
  */
 export function LoginScreen() {
   const notice = useClientValue<Notice>(readNotice, null);
+  const inApp = useClientValue<InAppBrowser | null>(readInApp, null);
+  /** 기본 브라우저로 옮기려고 버튼을 눌렀는지. 옮겨지지 않은 사람에게 여는 방법을 보인다 */
+  const [leaving, setLeaving] = useState(false);
+  const [copied, setCopied] = useState(false);
+  // 목 API에서 앱 안의 브라우저인 척할 때는 Google 버튼을 보인다
+  const pretending = apiMode === "mock" && inApp !== null;
+  const providers: readonly LoginProvider[] = pretending ? ["google"] : loginProviders;
+  /** Google 로그인이 막히는 자리인지 */
+  const blocked = inApp !== null && providers.includes("google");
+
+  const copyAddress = async () => {
+    try {
+      await window.navigator.clipboard.writeText(`${window.location.origin}/login`);
+      setCopied(true);
+    } catch {
+      // 복사를 막는 앱도 있다. 안내 글의 주소를 직접 적으면 된다
+    }
+  };
 
   return (
     <main className="app-frame celebrate compact">
@@ -63,7 +110,28 @@ export function LoginScreen() {
             계정과 학습 기록을 모두 지웠어요.
           </p>
         )}
-        {apiMode === "mock" ? (
+        {blocked && inApp && (
+          <div role="status" className="mb-3 rounded-2xl bg-accent-soft px-4 py-3 text-[13px] leading-relaxed text-ink-2">
+            {leaving || !inApp.openUrl ? (
+              <>
+                <p>
+                  {inApp.app} 안에서는 Google 로그인이 막혀 있어요. 화면의 메뉴에서 &quot;다른 브라우저로 열기&quot;를
+                  누르거나, 주소를 복사해 Safari나 Chrome에 붙여 넣어 주세요.
+                </p>
+                <button
+                  type="button"
+                  onClick={copyAddress}
+                  className="mt-1 -ml-1 flex min-h-11 items-center px-1 font-semibold text-accent-ink underline underline-offset-2"
+                >
+                  {copied ? "주소를 복사했어요" : "주소 복사하기"}
+                </button>
+              </>
+            ) : (
+              <p>{inApp.app} 안에서는 Google 로그인이 막혀 있어요. 버튼을 누르면 기본 브라우저에서 이어 가요.</p>
+            )}
+          </div>
+        )}
+        {apiMode === "mock" && !pretending ? (
           <Link
             href="/"
             className="btn-primary flex h-14 w-full items-center justify-center rounded-full text-[17px] font-semibold text-white"
@@ -72,11 +140,18 @@ export function LoginScreen() {
           </Link>
         ) : (
           <div className="space-y-2">
-            {loginProviders.map((provider) => (
+            {providers.map((provider) => (
               <a
                 key={provider}
                 href={loginUrl(provider)}
-                onClick={() => {
+                onClick={(e) => {
+                  if (provider === "google" && inApp) {
+                    // 여기서 Google로 가면 오류 화면만 본다. 이 화면을 기본 브라우저에서 다시 연다
+                    e.preventDefault();
+                    setLeaving(true);
+                    if (inApp.openUrl && apiMode !== "mock") window.location.href = inApp.openUrl;
+                    return;
+                  }
                   // 로그인하고 돌아오는 첫 화면에 소개 화면이 비치지 않게 미리 표시해 둔다. 로그인을 그만두고 돌아와도 서버의 답이 오면 지워진다
                   memberHint.set();
                   track("login_clicked", { provider }, true);

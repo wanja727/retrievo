@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bullets, LegalPage, OPERATOR, Section } from "@/features/legal/LegalPage";
+import { loginProviderNames, loginProviders } from "@/lib/loginProviders";
 
 export const metadata: Metadata = {
   title: "이용약관 | Retrievo",
@@ -12,8 +13,11 @@ export const metadata: Metadata = {
 /**
  * 이용약관. 모든 기능이 무료라서 유료 요금제의 조항을 두지 않는다 (2026-12-15, docs/roadmap.md "요금제").
  * 결제 코드는 남아 있다 (plan/PlayPurchases.java). 유료 요금제를 열 때는 그 전에 "유료 요금제와 결제", "청약 철회와 환불" 조항을
- * 다시 넣고(이 파일의 2026-12-10 판에 있다) 제3조에 따라 미리 알린다
+ * 다시 넣고(이 파일의 2026-12-10 판에 있다) 제3조에 따라 미리 알린다.
+ * 로그인 수단의 이름은 켜 둔 것을 따라 적힌다 (lib/loginProviders.ts). 수단을 바꾸면 시행일도 함께 고친다
  */
+const LOGINS = loginProviderNames();
+
 export default function TermsOfServicePage() {
   return (
     <LegalPage
@@ -21,7 +25,7 @@ export default function TermsOfServicePage() {
       effective="2026년 12월 15일"
       intro={
         <>
-          Retrievo를 쓰기 전에 읽어 주세요. 카카오, Google, 네이버로 로그인하면 이 약관과{" "}
+          Retrievo를 쓰기 전에 읽어 주세요. {LOGINS}로 로그인하면 이 약관과{" "}
           <Link href="/legal/privacy" className="underline">
             개인정보처리방침
           </Link>
@@ -40,7 +44,7 @@ export default function TermsOfServicePage() {
         <Bullets
           items={[
             "이용자: 이 약관에 따라 서비스를 쓰는 사람. 로그인한 회원과 로그인 없이 둘러보는 사람을 모두 말해요",
-            "회원: 카카오, Google, 네이버 로그인으로 계정을 만든 이용자",
+            `회원: ${LOGINS} 로그인으로 계정을 만든 이용자`,
             "콘텐츠: 서비스가 제공하는 레슨, 문제, 해설, 핵심 질문, 모범 답, 채점 포인트",
           ]}
         />
@@ -57,7 +61,9 @@ export default function TermsOfServicePage() {
       <Section title="제4조 회원 가입">
         <Bullets
           items={[
-            "카카오, Google, 네이버 로그인으로 가입하고, 처음 로그인하는 때에 이용 계약이 맺어져요. 로그인한 곳마다 계정이 따로 만들어져요",
+            `${LOGINS} 로그인으로 가입하고, 처음 로그인하는 때에 이용 계약이 맺어져요${
+              loginProviders.length > 1 ? ". 로그인한 곳마다 계정이 따로 만들어져요" : ""
+            }`,
             "만 14세 이상만 가입할 수 있어요",
             "다른 사람의 계정으로 가입하면 안 돼요",
           ]}

@@ -120,7 +120,19 @@ export const TEST_GROUPS: TestGroup[] = [
   {
     title: "로그인과 약관",
     screens: [
-      { label: "로그인", href: "/login", check: "로그인 버튼(카카오, 켰다면 Google과 네이버), 약관 링크" },
+      { label: "로그인", href: "/login", check: "켜 둔 수단의 로그인 버튼, 약관 링크" },
+      {
+        label: "로그인 (카카오톡 안의 브라우저)",
+        href: "/login?inapp=kakaotalk",
+        check: "Google 버튼 위에 기본 브라우저에서 이어 간다는 안내가 보이고, 버튼을 누르면 여는 방법과 주소 복사로 바뀌는지",
+        mockOnly: true,
+      },
+      {
+        label: "로그인 (밖으로 열 수 없는 앱)",
+        href: "/login?inapp=ios",
+        check: "처음부터 여는 방법과 주소 복사가 보이는지",
+        mockOnly: true,
+      },
       { label: "로그인 실패", href: "/login?error", check: "실패 안내 문구" },
       { label: "계정을 지운 뒤", href: "/login?deleted", check: "지웠다는 안내 문구" },
       { label: "계정 삭제 안내", href: "/account-deletion", check: "지우는 방법과 지워지는 것" },
