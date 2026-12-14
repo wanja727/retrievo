@@ -17,8 +17,8 @@ describe("reviewsLesson", () => {
 });
 
 describe("planSummary", () => {
-  it("제한을 적용하지 않으면 베타", () => {
-    expect(planSummary({ ...free, enforced: false, full: true }).name).toBe("베타");
+  it("제한을 적용하지 않으면 모든 기능이 무료", () => {
+    expect(planSummary({ ...free, enforced: false, full: true }).note).toBe("모든 기능을 무료로 써요");
   });
 
   it("이용권이 있으면 이름과 끝나는 날", () => {

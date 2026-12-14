@@ -7,6 +7,7 @@ import { LogoMark } from "@/components/ui/LogoMark";
 import { track } from "@/lib/analytics";
 import { apiMode } from "@/lib/api";
 import { type LoginProvider, loginProviders, loginUrl } from "@/lib/loginProviders";
+import { memberHint } from "@/lib/memberHint";
 import { useClientValue } from "@/lib/useRemote";
 
 type Notice = "error" | "deleted" | null;
@@ -75,7 +76,11 @@ export function LoginScreen() {
               <a
                 key={provider}
                 href={loginUrl(provider)}
-                onClick={() => track("login_clicked", { provider }, true)}
+                onClick={() => {
+                  // 로그인하고 돌아오는 첫 화면에 소개 화면이 비치지 않게 미리 표시해 둔다. 로그인을 그만두고 돌아와도 서버의 답이 오면 지워진다
+                  memberHint.set();
+                  track("login_clicked", { provider }, true);
+                }}
                 className={`flex h-14 w-full items-center justify-center gap-2 rounded-xl text-[17px] font-semibold ${BUTTONS[provider].className}`}
               >
                 {BUTTONS[provider].symbol}

@@ -2,10 +2,11 @@ import Link from "next/link";
 import { BottomNav } from "@/components/ui/BottomNav";
 
 /**
- * 관리 원칙 (시안 Method): 무엇을 언제 다시 묻는지와 그 근거 8가지.
+ * 관리 원칙 (시안 Method): 무엇을 언제 다시 묻는지와 그 근거.
  * 근거 논문은 초록과 2차 요약으로 확인했다 (설계 문서 20장, 2026-11-20 메타분석 위주로 갱신, ADR-022). 화면에도 그렇게 밝힌다.
+ * 소개 화면(features/landing/Landing.tsx)도 같은 목록을 보인다.
  */
-const PRINCIPLES = [
+export const PRINCIPLES = [
   {
     title: "배우기 전에 먼저 꺼내기",
     text: "레슨을 시작하기 전에 예측부터 하게 해요. 틀려도 그 뒤 학습이 더 잘 남아요.",
@@ -13,6 +14,8 @@ const PRINCIPLES = [
   },
   {
     title: "보지 않고 내 말로 설명하기",
+    // 면접 대비(말이나 글로 답하기)에 딸린 원칙. 소개 화면은 그 기능을 "추가 예정"으로 적어서 이 항목을 빼고 보인다
+    planned: true,
     text: "서술형은 자료를 보지 않고 내 말로 설명하게 해요. 말해도 되고 적어도 돼요.",
     source: "Bisra 외, 2018 (메타분석); Karpicke & Blunt, 2011",
   },
@@ -65,7 +68,7 @@ export function MethodScreen() {
           관리하는 방법
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted">
-          편하게 읽는 대신 힘들여 꺼내게 해요. 근거는 여덟 가지예요.
+          편하게 읽는 대신 힘들여 꺼내게 해요. 근거는 {PRINCIPLES.length}가지예요.
         </p>
       </section>
 

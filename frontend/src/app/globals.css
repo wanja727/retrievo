@@ -76,6 +76,30 @@ html[data-resuming] body::after {
   color: var(--color-muted);
 }
 
+/*
+ * 서비스 소개 화면 (features/landing/Landing.tsx, docs/design.md "소개 화면"). 앱 화면과 달리 폰 폭으로 가두지 않는다:
+ * 검색과 글로 처음 오는 사람이 읽는 긴 글이라 화면 폭을 쓴다. 흰 바탕이 화면 끝까지 가고, 내용은 가운데 1120px 안에 둔다
+ */
+.landing {
+  min-height: 100dvh;
+  background: #ffffff;
+}
+.landing-wrap {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+@media (min-width: 1024px) {
+  .landing-wrap {
+    padding-inline: 32px;
+  }
+}
+/* 이 브라우저에서 로그인한 적이 있으면 소개 화면을 가린다. layout.tsx의 인라인 스크립트가 화면을 그리기 전에 data-member를 붙인다 */
+html[data-member] .landing {
+  display: none;
+}
+
 /* 앱은 모바일 웹이다. 1024px보다 좁은 화면에서는 가운데 폰 폭으로만 보여 준다. 그보다 넓으면 아래의 "넓은 화면"이 틀을 바꾼다 */
 .app-frame {
   width: 100%;

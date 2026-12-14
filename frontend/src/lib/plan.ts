@@ -15,8 +15,9 @@ const PLAN_NAMES: Record<MyPlan["plan"], string> = {
 
 /** "나" 화면에 쓰는 요금제 이름과 한 줄 설명 */
 export function planSummary(plan: MyPlan): { name: string; note: string } {
+  // 유료 제한을 켜지 않은 동안에는 요금제의 구분이 없다: 모두 무료다
   if (!plan.enforced) {
-    return { name: "베타", note: "베타 기간에는 모든 기능을 무료로 써요" };
+    return { name: "무료", note: "모든 기능을 무료로 써요" };
   }
   if (plan.plan !== "FREE" && plan.until) {
     return { name: PLAN_NAMES[plan.plan], note: `${formatDay(plan.until)}까지 모든 레슨을 복습해요` };

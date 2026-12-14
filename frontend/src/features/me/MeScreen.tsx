@@ -7,11 +7,13 @@ import { ArrowRightIcon } from "@/components/ui/icons";
 import { LoadError } from "@/components/ui/LoadError";
 import { LoginLink } from "@/components/ui/LoginGate";
 import { api, apiMode } from "@/lib/api";
+import { memberHint } from "@/lib/memberHint";
 import { planSummary } from "@/lib/plan";
 import { currentSession } from "@/lib/session";
 import { useRemote } from "@/lib/useRemote";
 import { forgetDevice } from "@/lib/push";
 import { ReminderCard } from "../reminder/ReminderCard";
+import { PRINCIPLES } from "./MethodScreen";
 import { FirstRunSheet } from "../today/FirstRunSheet";
 
 /** 로그인하지 않았으면 null. 그때는 프로필 자리에 로그인 안내를 두고, 안내와 앱 정보는 그대로 보여 준다 */
@@ -42,6 +44,7 @@ export function MeScreen() {
       // 서버의 구독은 계정과 함께 지워진다. 브라우저에 남은 구독도 끊는다
       await forgetDevice().catch(() => {});
       await api.deleteAccount();
+      memberHint.clear();
       // 계정이 없어졌으니 화면에 남은 내 데이터를 버리고 로그인 화면으로
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 클라이언트 상태를 버리려고 전체를 새로 불러온다
       window.location.href = "/login?deleted";
@@ -58,6 +61,7 @@ export function MeScreen() {
       await forgetDevice().catch(() => {});
       await api.logout();
     } finally {
+      memberHint.clear();
       // 세션이 끝났으니 로그인 화면으로. 화면에 남은 내 데이터를 버리려고 새로 불러온다. 서버 응답이 실패해도 보낸다
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 클라이언트 상태를 버리려고 전체를 새로 불러온다
       window.location.href = "/login";
@@ -115,7 +119,8 @@ export function MeScreen() {
             )}
           </section>
 
-          {me && (
+          {/* 유료 제한을 켜기 전에는 모두 무료라 요금제라는 항목을 두지 않는다 (2026-12-15, docs/roadmap.md "요금제") */}
+          {me?.plan.enforced && (
             <section className="mx-4 mt-6" aria-labelledby="plan-title">
               <h2 id="plan-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">
                 요금제
@@ -139,7 +144,7 @@ export function MeScreen() {
               Retrievo가 묻는 방식
             </h2>
             <div className="card overflow-hidden">
-              <Row href="/me/method" title="기억을 관리하는 방법" note="언제 다시 묻는지와 그 근거 8가지" />
+              <Row href="/me/method" title="기억을 관리하는 방법" note={`언제 다시 묻는지와 그 근거 ${PRINCIPLES.length}가지`} />
               <Row onClick={() => setHelpOpen(true)} title="숫자의 뜻" note="처음에 본 안내를 다시 봐요" />
             </div>
           </section>

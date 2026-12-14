@@ -6,6 +6,7 @@ import { PushSync } from "@/components/PushSync";
 import { StudyTimer } from "@/components/StudyTimer";
 import { apiMode } from "@/lib/api";
 import { RESUME_KEY } from "@/lib/guestResume";
+import { MEMBER_KEY } from "@/lib/memberHint";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -34,7 +35,7 @@ export const metadata: Metadata = {
   title: "Retrievo",
   description: "꺼낼수록 지식이 쌓이는 인출 효과 기반 학습 서비스",
   // 로그인 뒤의 앱 화면은 사람마다 다르고 검색에 나올 것이 없다. 기본은 검색엔진에 내보내지 않고,
-  // 공개 페이지(레슨 본문, 로그인, 약관과 개인정보처리방침)만 각자 index로 연다
+  // 공개 페이지(첫 화면의 서비스 소개, 레슨 본문, 로그인, 약관과 개인정보처리방침)만 각자 index로 연다
   robots: { index: false, follow: true },
 };
 
@@ -58,6 +59,13 @@ const WAKE_BACKEND = `fetch("/api/me",{credentials:"same-origin",headers:{Accept
  */
 const COVER_RESUME = `try{if(location.pathname==="/"&&sessionStorage.getItem(${JSON.stringify(RESUME_KEY)}))document.documentElement.dataset.resuming="1"}catch(e){}`;
 
+/*
+ * 첫 화면(/)의 HTML에는 누구에게나 서비스 소개가 들어 있다 (app/page.tsx). 이 브라우저에서 로그인한 적이 있으면(lib/memberHint.ts)
+ * 화면을 그리기 전에 소개 화면을 가려서, 로그인한 사람에게 소개 화면이 잠깐 비치지 않게 한다 (globals.css의 data-member).
+ * 로그인하지 않은 것으로 확인되면 HomeSwitch가 가림을 걷는다
+ */
+const COVER_LANDING = `try{if(location.pathname==="/"&&localStorage.getItem(${JSON.stringify(MEMBER_KEY)}))document.documentElement.dataset.member="1"}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -68,6 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         {/* next/script의 beforeInteractive는 인라인 코드를 Next 런타임이 받아진 뒤에 실행해서, 그냥 script를 쓴다 */}
         <script id="cover-resume" dangerouslySetInnerHTML={{ __html: COVER_RESUME }} />
+        <script id="cover-landing" dangerouslySetInnerHTML={{ __html: COVER_LANDING }} />
         {apiMode === "http" && <script id="wake-backend" dangerouslySetInnerHTML={{ __html: WAKE_BACKEND }} />}
       </head>
       <body className="font-sans">

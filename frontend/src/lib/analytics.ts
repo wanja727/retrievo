@@ -36,6 +36,7 @@ export type AnalyticsEvent =
   /**
    * 그 띠나 풀이 완료 화면에서 로그인으로 가는 버튼을 눌렀다. place: first_lesson, second_lesson, try_done.
    * 로그인하지 않고 연 화면의 로그인 버튼도 같다. place: guest_today, guest_report, guest_lessons, guest_me
+   * 서비스 소개 화면(첫 화면)의 시작하기 버튼도 같다. place: landing_top, landing_hero, landing_bottom
    */
   | "nudge_clicked"
   /** 로그인하지 않고 푼 답을 로그인한 뒤 기록으로 이었다. answers는 이은 답 수 */
