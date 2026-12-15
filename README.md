@@ -328,6 +328,16 @@ cd backend && ./gradlew gradeEval
 3. `RetrievoApplication`을 실행한다. 활성 프로필 `local`, 프로그램 인수 `--retrievo.content.import-dir=<dev-lessons>/content/questions`
 4. 임시 로그인용 사용자를 넣는다: `docker compose exec postgres psql -U retrievo -d retrievo -c "insert into users (nickname) values ('me') returning id;"`
 5. `curl -H "X-Dev-User-Id: 1" http://localhost:8080/api/lessons`로 확인한다 (`X-Dev-User-Id`는 local · test 프로필에서만 동작)
+6. 프론트를 이 서버에 붙이려면 `frontend/.env.example`을 `frontend/.env.local`로 복사해 `NEXT_PUBLIC_API_MODE=http`, `NEXT_PUBLIC_DEV_USER_ID=1`로 두고 `pnpm dev`를 다시 실행한다. 프론트가 모든 `/api` 요청에 `X-Dev-User-Id`를 붙인다
+
+`docker compose start` / `stop`으로 DB를 켜고 끄고, `docker compose down -v`는 DB를 완전히 지운다 (임시 로그인 사용자도 사라지므로 4번을 다시 한다). PostgreSQL을 Windows에 설치하지 않고 Docker로 쓰는 것은 CI와 테스트(Testcontainers)가 쓰는 PostgreSQL 16과 버전을 맞추려는 것이다.
+
+Windows에서 막혔던 곳:
+
+- **백엔드가 `SQL State 28P01`(비밀번호 인증 실패)로 시작하지 못하고 콘솔 한글이 깨진다** — PC에 Windows용 PostgreSQL이 서비스로 설치되어 있으면 Docker와 둘 다 5432에서 기다리고, 백엔드는 `retrievo` 사용자가 없는 Windows 쪽에 붙는다. `netstat -ano | findstr :5432`에 PID가 둘 나오면 이 경우다. 관리자 PowerShell에서 `Stop-Service postgresql-x64-15`, `Set-Service postgresql-x64-15 -StartupType Manual`로 멈춘다 (서비스 이름은 설치한 버전에 따라 다르다). 둘을 함께 써야 하면 `compose.yaml`의 포트를 5433으로 바꾸고 `application-local.yml`도 맞춘다
+- **Docker Desktop의 Images 탭 ▶로 띄운 컨테이너가 바로 꺼진다** (`superuser password is not specified`) — ▶는 `compose.yaml`의 설정 없이 새 컨테이너를 만든다. 그 컨테이너를 지우고 저장소 루트에서 `docker compose up -d`로 만든다. 그 뒤 Containers 탭에서 켜고 끄는 것은 괜찮다
+- **`pnpm dev`가 `listen EACCES: permission denied 0.0.0.0:3000`** — 3000을 쓰는 프로그램이 없는데도 난다. Windows의 동적 포트 범위가 1024부터로 바뀌어 있으면 Hyper-V/WSL(winnat)이 낮은 포트 묶음을 예약하고, 3000이 그 안에 들어간다. `netsh interface ipv4 show excludedportrange protocol=tcp`와 `netsh int ipv4 show dynamicport tcp`로 확인한다. 관리자 PowerShell에서 `netsh int ipv4 set dynamicport tcp start=49152 num=16384`, `netsh int ipv6 set dynamicport tcp start=49152 num=16384`로 기본값으로 되돌리고 `net stop winnat`, `net start winnat`(또는 재부팅). 급하면 `next dev -p 4000`
+- **IntelliJ 터미널의 PSReadLine 경고** — 표시 문제일 뿐이다. PowerShell 7을 설치하고(`winget install Microsoft.PowerShell`) IntelliJ 설정의 터미널 셸 경로를 `pwsh.exe`로 바꾸면 사라진다
 
 카카오 로그인:
 

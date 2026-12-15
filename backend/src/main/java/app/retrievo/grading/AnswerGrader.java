@@ -3,7 +3,7 @@ package app.retrievo.grading;
 import java.util.List;
 
 /**
- * 핵심 질문에 사용자가 쓴 답을 핵심 포인트로 채점한다 (노션 ADR-027).
+ * 핵심 질문에 사용자가 쓴 답을 핵심 포인트로 채점한다 (ADR-027).
  * 포인트마다 답에 들어 있는지를 판정하고, 사용자에게 보여 줄 한 문장을 단다.
  */
 public interface AnswerGrader {
