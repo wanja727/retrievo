@@ -920,7 +920,6 @@ function mockContent(): AdminLesson[] {
       slug: lesson.key,
       unit: lesson.unit,
       title: lesson.title,
-      hasBody: true,
       concepts: [...new Set(questions.filter((q) => q.lessonId === lesson.id).map((q) => conceptNames[q.conceptId] ?? "개념"))],
       coreQuestions: cores.map((r) => ({
         id: r.item.coreQuestionId,

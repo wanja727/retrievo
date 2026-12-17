@@ -8,7 +8,6 @@ const lesson: AdminLesson = {
   slug: "n-plus-1",
   unit: "JPA",
   title: "N+1 문제",
-  hasBody: true,
   concepts: ["N+1"],
   coreQuestions: [
     { id: 10, key: "dev/n-plus-1/q1", anchor: "q1", text: "N+1은 왜 생기나요?", answer: "답", points: ["포인트"], blanks: null, active: true },

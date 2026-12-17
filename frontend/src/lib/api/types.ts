@@ -452,8 +452,6 @@ export interface AdminLesson {
   slug: string;
   unit: string;
   title: string;
-  /** 레슨 본문(steps)을 가져왔는지 */
-  hasBody: boolean;
   /** 문제 파일의 concepts에 적은 개념의 이름 */
   concepts: string[];
   coreQuestions: AdminCoreQuestion[];

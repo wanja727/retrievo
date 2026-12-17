@@ -82,7 +82,6 @@ class ContentPreviewTest extends IntegrationTest {
         assertThat(a1.get("difficulty").asInt()).isEqualTo(1);
         assertThat(a1.get("versionNo").asInt()).isEqualTo(1);
         assertThat(lesson.get("concepts")).hasSize(1);
-        assertThat(lesson.get("hasBody").asBoolean()).isFalse();
         assertThat(a1.get("explanation").asText()).isNotBlank();
         assertThat(a1.get("questionVersionId").asLong()).isEqualTo(versionId("a1"));
         assertThat(find(lesson.get("problems"), "dev/review/a2").get("status").asText()).isEqualTo("HIDDEN");

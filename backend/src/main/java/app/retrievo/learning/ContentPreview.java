@@ -33,10 +33,10 @@ class ContentPreview {
     }
 
     /**
-     * key는 "주제/레슨", slug는 레슨 부분만 (레슨 화면의 주소). hasBody: 레슨 본문(steps)을 가져왔는지.
-     * concepts: 문제 파일의 concepts에 적은 개념의 이름
+     * key는 "주제/레슨", slug는 레슨 부분만 (레슨 화면의 주소). concepts: 문제 파일의 concepts에 적은 개념의 이름.
+     * 레슨 본문은 여기 없다: 프런트가 빌드할 때 dev-lessons에서 받아 정적 페이지로 만든다 (lesson.body는 쓰지 않는 옛 칸이다)
      */
-    record LessonContent(long id, String key, String slug, String unit, String title, boolean hasBody,
+    record LessonContent(long id, String key, String slug, String unit, String title,
             List<String> concepts, List<CoreContent> coreQuestions, List<ProblemContent> problems) {
     }
 
@@ -100,7 +100,7 @@ class ContentPreview {
                         .add(rs.getString("name")))
                 .list();
         return jdbc.sql("""
-                        select l.id, l.external_key, u.title as unit, l.title, l.body is not null as has_body
+                        select l.id, l.external_key, u.title as unit, l.title
                         from lesson l join unit u on u.id = l.unit_id
                         order by u.sort_order, l.sort_order, l.id
                         """)
@@ -108,7 +108,7 @@ class ContentPreview {
                     long id = rs.getLong("id");
                     String key = rs.getString("external_key");
                     return new LessonContent(id, key, key.substring(key.indexOf('/') + 1), rs.getString("unit"),
-                            rs.getString("title"), rs.getBoolean("has_body"), concepts.getOrDefault(id, List.of()),
+                            rs.getString("title"), concepts.getOrDefault(id, List.of()),
                             cores.getOrDefault(id, List.of()),
                             problems.getOrDefault(id, List.of()));
                 })

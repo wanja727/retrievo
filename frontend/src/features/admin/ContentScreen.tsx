@@ -182,13 +182,9 @@ function LessonCard({
       {open && (
         <div className="border-t border-line px-5 pt-3 pb-4">
           <p className="flex flex-wrap items-center gap-2 text-[12px] text-soft">
-            {lesson.hasBody ? (
-              <a href={`/lessons/${lesson.slug}`} target="_blank" rel="noreferrer" className={PILL}>
-                레슨 본문 열기
-              </a>
-            ) : (
-              <span className={TAG}>본문 없음</span>
-            )}
+            <a href={`/lessons/${lesson.slug}`} target="_blank" rel="noreferrer" className={PILL}>
+              레슨 본문 열기
+            </a>
             {lesson.concepts.length > 0 && <span>개념: {lesson.concepts.join(", ")}</span>}
           </p>
           <ul className="mt-1">
@@ -256,6 +252,9 @@ function CoreRow({
           </details>
         </div>
         <div className="flex shrink-0 gap-1.5">
+          <a href={`/lessons/${lesson.slug}#${core.anchor}`} target="_blank" rel="noreferrer" className={PILL}>
+            본문의 이 구역
+          </a>
           {canBlank && (
             <Link href={contentHref(core.key, "blank")} className={PILL}>
               빈칸 채우기
