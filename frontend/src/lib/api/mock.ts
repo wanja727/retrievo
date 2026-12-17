@@ -2,7 +2,7 @@ import { isCorrect } from "../grading";
 import { weekDates } from "../memory";
 import { blankPoints, freeHints, gradePoint } from "../blanks";
 import { serviceDate } from "../schedule";
-import { mockAdminMetrics, mockAdminOverrides } from "./mockAdmin";
+import { mockAdminMetrics, mockAdminOverrides, mockFeedback } from "./mockAdmin";
 import { mockCards } from "./mockCards";
 import {
   ApiError,
@@ -877,5 +877,33 @@ export const mockApi: RetrievoApi = {
   adminOverride: (id: number) => {
     const detail = mockAdminOverrides[id];
     return detail ? delay(detail) : Promise.reject(new ApiError(404, "Not Found"));
+  },
+  // 보낸 의견은 새로 고칠 때까지 운영 화면의 목록 맨 위에 남는다
+  sendFeedback: async (request) => {
+    mockFeedback.unshift({
+      id: Math.max(0, ...mockFeedback.map((f) => f.id)) + 1,
+      createdAt: new Date().toISOString(),
+      surface: request.surface,
+      category: request.category ?? "OTHER",
+      lessonKey: request.lessonKey ? `dev/${request.lessonKey}` : "dev/jpa-n-plus-1",
+      lessonTitle: "N+1 문제",
+      section: request.section ?? "q1",
+      questionKey: request.questionVersionId ? `dev/jpa-n-plus-1/question-${request.questionVersionId}` : null,
+      coreQuestionKey: request.coreQuestionId ? `dev/jpa-n-plus-1/q${request.coreQuestionId}` : null,
+      targetText: request.context?.["문제"] ?? request.context?.["질문"] ?? "N+1 문제",
+      message: request.message.trim(),
+      context: request.context ?? {},
+      status: "OPEN",
+      resolvedAt: null,
+    });
+    await delay(undefined);
+  },
+  adminFeedback: () => delay(mockFeedback.map((f) => ({ ...f }))),
+  markFeedback: async (id, status) => {
+    const row = mockFeedback.find((f) => f.id === id);
+    if (!row) throw new ApiError(404, "Not Found");
+    row.status = status;
+    row.resolvedAt = status === "OPEN" ? null : new Date().toISOString();
+    await delay(undefined);
   },
 };

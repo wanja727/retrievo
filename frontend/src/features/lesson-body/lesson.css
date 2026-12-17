@@ -401,6 +401,37 @@
       gap: 16px;
     }
 
+    /*
+     * 구역과 문제 아래의 "의견 보내기". 본문을 읽는 데 끼어들지 않게 작은 글 버튼으로 오른쪽 끝에 둔다.
+     * 로그인하지 않은 사람에게는 자리만 두고 보이지 않는다 (interactive.tsx의 LessonFeedback)
+     */
+    & .opinion {
+      display: flex;
+      justify-content: flex-end;
+    }
+    & .opinion[data-off] {
+      visibility: hidden;
+    }
+    & .opinion > button {
+      min-height: 36px;
+      padding: 4px 2px;
+      border: 0;
+      background: none;
+      color: var(--muted);
+      font: inherit;
+      font-size: 14px;
+      text-decoration: underline;
+      text-decoration-color: var(--color-line-strong);
+      text-underline-offset: 4px;
+      cursor: pointer;
+      transition: color 150ms ease-out;
+    }
+    & .opinion > button:hover,
+    & .opinion > button:active {
+      color: var(--accent-ink);
+      text-decoration-color: var(--color-accent-line);
+    }
+
     /* 앞에서 본 코드를 다시 보여 주는 상자: 코드와 같은 면 위에 표시 한 줄을 얹는다 */
     & .again {
       background: var(--panel-soft);

@@ -21,6 +21,9 @@ import {
   type AnswerKey,
   type ExplanationRequest,
   type ExplanationResult,
+  type FeedbackRequest,
+  type FeedbackRow,
+  type FeedbackStatus,
   type Pace,
   type TodayReviews,
 } from "./types";
@@ -137,4 +140,14 @@ export const httpApi: RetrievoApi = {
   adminMetrics: () => request<AdminMetrics>("/api/admin/metrics", undefined, { loginOn401: false }),
   adminOverride: (id: number) =>
     request<AdminOverrideDetail>(`/api/admin/point-overrides/${id}`, undefined, { loginOn401: false }),
+  sendFeedback: async (body: FeedbackRequest) => {
+    await request<{ id: number }>("/api/me/feedback", { method: "POST", body: JSON.stringify(body) });
+  },
+  adminFeedback: () => request<FeedbackRow[]>("/api/admin/feedback", undefined, { loginOn401: false }),
+  markFeedback: (id: number, status: FeedbackStatus) =>
+    request<void>(
+      `/api/admin/feedback/${id}/status`,
+      { method: "PUT", body: JSON.stringify({ status }) },
+      { loginOn401: false },
+    ),
 };

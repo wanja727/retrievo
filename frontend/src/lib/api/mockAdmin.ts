@@ -1,4 +1,4 @@
-import type { AdminDay, AdminMetrics, AdminOverrideDetail } from "./types";
+import type { AdminDay, AdminMetrics, AdminOverrideDetail, FeedbackRow } from "./types";
 
 /*
  * 운영 지표 화면(/admin)의 목 응답. 실제 응답과 형식이 같다. 숫자는 예시다.
@@ -90,3 +90,71 @@ export const mockAdminOverrides: Record<number, AdminOverrideDetail> = {
   6: { id: 6, nickname: "예시 사용자", answerText: "fetch join과 페이징을 같이 쓰면 경고가 나고 전부 가져와서 잘라요." },
   5: { id: 5, nickname: "예시 사용자", answerText: "락을 더 오래 잡아서 느려져요." },
 };
+
+/** 운영 화면의 의견 목록(/admin/feedback)에 보이는 예시. 같은 문제에 두 건, 반영한 것 한 건이 있다 */
+export const mockFeedback: FeedbackRow[] = [
+  {
+    id: 4,
+    createdAt: "2026-12-02T00:40:00Z",
+    surface: "PROBLEM",
+    category: "WRONG",
+    lessonKey: "dev/jpa-n-plus-1",
+    lessonTitle: "N+1 문제",
+    section: "q1",
+    questionKey: "dev/jpa-n-plus-1/lazy-loop-count",
+    coreQuestionKey: "dev/jpa-n-plus-1/q1",
+    targetText: "팀 10개를 조회한 뒤 각 팀의 members(LAZY)를 루프에서 읽으면 SELECT는 모두 몇 번일까?",
+    message: "배치 사이즈를 켜 둔 경우에는 11번이 아니에요. 문제에 기본 설정이라는 말이 있어야 할 것 같아요.",
+    context: { 화면: "N+1 문제, 전에 푼 것과 다른 문제", "고른 답": "2번", 정답: "11번", 판정: "틀렸어요" },
+    status: "OPEN",
+    resolvedAt: null,
+  },
+  {
+    id: 3,
+    createdAt: "2026-12-01T12:05:00Z",
+    surface: "PROBLEM",
+    category: "UNCLEAR",
+    lessonKey: "dev/jpa-n-plus-1",
+    lessonTitle: "N+1 문제",
+    section: "q1",
+    questionKey: "dev/jpa-n-plus-1/lazy-loop-count",
+    coreQuestionKey: "dev/jpa-n-plus-1/q1",
+    targetText: "팀 10개를 조회한 뒤 각 팀의 members(LAZY)를 루프에서 읽으면 SELECT는 모두 몇 번일까?",
+    message: "해설이 너무 짧아요. 왜 1번이 더해지는지 한 줄만 더 있으면 좋겠어요.",
+    context: { 화면: "N+1 문제", "고른 답": "10번", 정답: "11번", 판정: "틀렸어요" },
+    status: "OPEN",
+    resolvedAt: null,
+  },
+  {
+    id: 2,
+    createdAt: "2026-11-30T09:20:00Z",
+    surface: "BLANKS",
+    category: "GRADING",
+    lessonKey: "dev/jpa-basics",
+    lessonTitle: "영속성 컨텍스트",
+    section: "q2",
+    questionKey: null,
+    coreQuestionKey: "dev/jpa-basics/q2",
+    targetText: "변경 감지는 어떻게 동작하나요?",
+    message: "'스냅샷' 대신 '처음 상태'라고 적었는데 틀렸다고 나와요.",
+    context: { 화면: "영속성 컨텍스트, 빈칸 채우기", "적은 답": "1번 줄: 처음 상태\n2번 줄: 플러시", 판정: "빈칸 2개 가운데 1개를 맞혔어요" },
+    status: "OPEN",
+    resolvedAt: null,
+  },
+  {
+    id: 1,
+    createdAt: "2026-11-28T03:10:00Z",
+    surface: "LESSON",
+    category: "UNCLEAR",
+    lessonKey: "dev/jpa-n-plus-1",
+    lessonTitle: "N+1 문제",
+    section: "q2",
+    questionKey: null,
+    coreQuestionKey: null,
+    targetText: "N+1 문제",
+    message: "fetch join과 EntityGraph의 차이를 표로 정리해 주면 좋겠어요.",
+    context: { 구역: "질문 2: 어떻게 줄이나요?" },
+    status: "DONE",
+    resolvedAt: "2026-11-29T01:00:00Z",
+  },
+];

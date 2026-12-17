@@ -2,9 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { BottomActions, PrimaryButton } from "@/components/ui/buttons";
+import { FeedbackScope, type FeedbackTarget } from "@/components/ui/Feedback";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { api, type QuestionView, type SubmissionMode, type SubmissionResult } from "@/lib/api";
-import { choiceOrder } from "@/lib/grading";
+import { choiceOrder, describeAnswer } from "@/lib/grading";
 import { choiceIndex, digitOf, keyTarget, letterRange, oxOf, plainKey, toggleLine, useKeydown, useShortcuts } from "@/lib/shortcuts";
 import { ChooseStep } from "./ChooseStep";
 import { ResultStep } from "./ResultStep";
@@ -108,10 +109,30 @@ export function QuestionFlow({
     }
   };
 
+  // 로그인 없이 둘러보는 사람은 의견을 남기지 않는다 (로그인한 사람만 받는다)
+  const feedback: FeedbackTarget | null = guest
+    ? null
+    : {
+        surface: "PROBLEM",
+        questionVersionId: question.questionVersionId,
+        about: question.body,
+        context: {
+          화면: context,
+          ...(result
+            ? {
+                "고른 답": describeAnswer(question.type, result.selected, question.choices),
+                정답: describeAnswer(question.type, result.answer, question.choices),
+                판정: result.correct ? "맞았어요" : "틀렸어요",
+              }
+            : { 판정: "답을 내기 전" }),
+        },
+      };
+  const bar = <FeedbackScope target={feedback}>{topBar}</FeedbackScope>;
+
   if (step === "choose" || !result) {
     return (
       <main className="app-frame">
-        {topBar}
+        {bar}
         <ChooseStep
           question={question}
           context={context}
@@ -139,7 +160,7 @@ export function QuestionFlow({
 
   return (
     <main className="app-frame">
-      {topBar}
+      {bar}
       <ResultStep question={question} result={result} />
       <BottomActions>
         <PrimaryButton

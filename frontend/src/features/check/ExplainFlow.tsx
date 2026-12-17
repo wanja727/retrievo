@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
+import { FeedbackScope, type FeedbackTarget } from "@/components/ui/Feedback";
 import { CheckIcon, CloseIcon } from "@/components/ui/icons";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { RecordUp } from "@/components/ui/Record";
@@ -176,10 +177,36 @@ export function ExplainFlow({
     />
   );
 
+  /** 의견을 남기면 함께 보내는 그때의 상황. 결과가 나온 뒤에는 내 답과 포인트별 판정이 들어간다 */
+  const verdicts = result ? pointVerdicts(result) : [];
+  const feedback: FeedbackTarget = {
+    surface: "EXPLAIN",
+    coreQuestionId: item.coreQuestionId,
+    about: item.text,
+    context: {
+      화면: practice ? `${context}, 면접 대비 연습` : context,
+      ...(step === "result" && result
+        ? {
+            ...(result.method === "AI" ? { "내 답": draft.trim() } : {}),
+            "채점 방식": result.method === "AI" ? "모델이 채점" : "스스로 체크",
+            판정: verdictHeadline(result),
+            "포인트별 판정": result.points
+              .map((p, i) => {
+                const said = verdicts[i] === "said" ? "말했어요" : verdicts[i] === "accepted" ? "빠졌어요 → 내가 맞게 말했다고 표시" : "빠졌어요";
+                return `${i + 1}. [${said}] ${p.point}${p.comment ? ` (채점 코멘트: ${p.comment})` : ""}`;
+              })
+              .join("\n"),
+            "모범 답": result.modelAnswer,
+          }
+        : { 판정: step === "self" ? "스스로 체크하는 중" : "답을 내기 전" }),
+    },
+  };
+  const bar = <FeedbackScope target={feedback}>{topBar}</FeedbackScope>;
+
   if (step === "result" && result) {
     return (
       <main className="app-frame">
-        {topBar}
+        {bar}
         <ExplainResultView
           question={item.text}
           result={result}
@@ -211,7 +238,7 @@ export function ExplainFlow({
   if (step === "self" && answerKey) {
     return (
       <main className="app-frame">
-        {topBar}
+        {bar}
         <div className="fade-up pb-4">
           <div className="px-6 pt-8 text-[13px] text-muted">{context}</div>
           <h1 className="mx-6 mt-2.5 text-[17px] leading-normal font-semibold tracking-[-0.4px]">{item.text}</h1>
@@ -276,7 +303,7 @@ export function ExplainFlow({
   const tooLong = draft.length > MAX_ANSWER_LENGTH;
   return (
     <main className="app-frame">
-      {topBar}
+      {bar}
       <div className="pb-4">
         <div className="px-6 pt-8 text-[13px] text-muted">{context}</div>
         <h1 className="mx-6 mt-2.5 text-[22px] leading-[1.42] font-semibold tracking-[-0.5px]">{item.text}</h1>

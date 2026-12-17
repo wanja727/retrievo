@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
+import { FeedbackScope } from "@/components/ui/Feedback";
 import { ArrowRightIcon, BookmarkIcon, CheckIcon } from "@/components/ui/icons";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { LoadError } from "@/components/ui/LoadError";
@@ -461,7 +462,16 @@ function Flip({
 
   return (
     <main className="app-frame">
-      <TopBar title={`${again ? "다시 볼 카드 " : ""}${index + 1} / ${total}`} current={index + 1} total={total} />
+      <FeedbackScope
+        target={{
+          surface: "CARD",
+          coreQuestionId: card.coreQuestionId,
+          about: card.text,
+          context: { 화면: `카드 복습, ${card.unit}, ${card.lessonTitle}`, "보고 있던 면": flipped ? "뒷면 (답)" : "앞면 (질문)" },
+        }}
+      >
+        <TopBar title={`${again ? "다시 볼 카드 " : ""}${index + 1} / ${total}`} current={index + 1} total={total} />
+      </FeedbackScope>
       <p className="sr-only" aria-live="polite">
         {index + 1}번째 카드, {flipped ? "뒷면" : "앞면"}
         {marked ? ", 다시 볼 카드로 표시함" : ""}

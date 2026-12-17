@@ -1,0 +1,255 @@
+package app.retrievo.feedback;
+
+import app.retrievo.common.ServiceDates;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * 학습자가 레슨 본문과 문제에 남긴 의견 (feedback).
+ *
+ * <p>화면은 보고 있던 것의 번호(문제 버전, 핵심 질문)나 레슨 키만 보낸다. 고칠 곳을 가리키는 키(주제/레슨/문제)와
+ * 그때의 글은 여기서 찾아 함께 남긴다: 화면이 보낸 키를 믿지 않고, 나중에 문제를 고쳐도 무엇을 보고 쓴 의견인지 남는다.
+ * 쌓인 의견은 운영 화면(/admin/feedback)에서 작업 요청으로 꺼낸다 (docs/ops-records.md).
+ */
+@Repository
+public class Feedbacks {
+
+    /** 한 사람이 하루(서비스 날짜)에 보낼 수 있는 의견 수. 실수나 장난으로 표가 불어나지 않게 한다 */
+    static final int DAILY_LIMIT = 30;
+
+    static final int MAX_MESSAGE_LENGTH = 2000;
+
+    /** 화면이 함께 보내는 그때의 상황. 항목 수와 길이를 넘는 것은 잘라 낸다 */
+    static final int MAX_CONTEXT_ENTRIES = 12;
+    static final int MAX_CONTEXT_KEY_LENGTH = 40;
+    static final int MAX_CONTEXT_VALUE_LENGTH = 2000;
+
+    /** 운영 화면이 한 번에 받는 의견 수 */
+    static final int LIST_LIMIT = 300;
+
+    private static final Pattern KEY = Pattern.compile("[a-z0-9][a-z0-9-]{0,99}");
+    private static final TypeReference<LinkedHashMap<String, String>> CONTEXT_TYPE = new TypeReference<>() {
+    };
+
+    private final JdbcClient jdbc;
+    private final Clock clock;
+    private final ObjectMapper json;
+
+    Feedbacks(JdbcClient jdbc, Clock clock, ObjectMapper json) {
+        this.jdbc = jdbc;
+        this.clock = clock;
+        this.json = json;
+    }
+
+    /** 의견을 적은 자리 */
+    public enum Surface { LESSON, LESSON_QUIZ, PROBLEM, BLANKS, EXPLAIN, CARD }
+
+    /** 학습자가 고른 갈래 */
+    public enum Category { WRONG, UNCLEAR, GRADING, SCREEN, OTHER }
+
+    public enum Status { OPEN, DONE, DISMISSED }
+
+    /**
+     * 새 의견. 가리키는 것은 셋 가운데 하나다: 문제 버전, 핵심 질문, 레슨의 구역(lessonKey와 section).
+     * 문제 버전이나 핵심 질문을 가리키면 lessonKey는 쓰지 않는다
+     */
+    public record NewFeedback(
+            Surface surface,
+            Category category,
+            String message,
+            Long questionVersionId,
+            Long coreQuestionId,
+            String lessonKey,
+            String section,
+            Map<String, String> context) {
+    }
+
+    /** 의견이 가리키는 곳. 화면이 보낸 번호에서 찾은 값이다 */
+    private record Target(String lessonKey, String section, String questionKey, String coreQuestionKey,
+            Long questionVersionId, String text) {
+    }
+
+    /** 운영 화면에 보이는 의견 한 건. 누가 썼는지는 담지 않는다: 고치는 데 필요하지 않다 */
+    public record Row(
+            long id,
+            Instant createdAt,
+            Surface surface,
+            Category category,
+            String lessonKey,
+            String lessonTitle,
+            String section,
+            String questionKey,
+            String coreQuestionKey,
+            String targetText,
+            String message,
+            Map<String, String> context,
+            Status status,
+            Instant resolvedAt) {
+    }
+
+    @Transactional
+    public long add(long userId, NewFeedback feedback) {
+        String message = feedback.message() == null ? "" : feedback.message().strip();
+        if (message.isEmpty() || message.length() > MAX_MESSAGE_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "의견은 1자부터 %d자까지 적을 수 있어요".formatted(MAX_MESSAGE_LENGTH));
+        }
+        var today = ServiceDates.today(clock);
+        int sent = jdbc.sql("select count(*) from feedback where user_id = ? and service_date = ?")
+                .params(userId, today)
+                .query(Integer.class)
+                .single();
+        if (sent >= DAILY_LIMIT) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "오늘 보낼 수 있는 의견을 모두 보냈어요");
+        }
+        Target target = resolve(feedback);
+        return jdbc.sql("""
+                        insert into feedback (user_id, surface, category, lesson_key, section, question_key,
+                            core_question_key, question_version_id, target_text, message, context, service_date, created_at)
+                        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
+                        returning id
+                        """)
+                .params(userId, feedback.surface().name(),
+                        (feedback.category() == null ? Category.OTHER : feedback.category()).name(),
+                        target.lessonKey(), target.section(), target.questionKey(), target.coreQuestionKey(),
+                        target.questionVersionId(), target.text(), message, contextJson(feedback.context()),
+                        today, Timestamp.from(clock.instant()))
+                .query(Long.class)
+                .single();
+    }
+
+    private Target resolve(NewFeedback feedback) {
+        if (feedback.questionVersionId() != null) {
+            return jdbc.sql("""
+                            select l.external_key as lesson_key, q.external_key as question_key, v.id, v.body,
+                                   (select cq.external_key from core_question cq where cq.id = q.core_question_id) as core_key
+                            from question_version v
+                            join question q on q.id = v.question_id
+                            join lesson l on l.id = q.lesson_id
+                            where v.id = ?
+                            """)
+                    .param(feedback.questionVersionId())
+                    .query((rs, n) -> new Target(rs.getString("lesson_key"), anchor(rs.getString("core_key")),
+                            rs.getString("question_key"), rs.getString("core_key"), rs.getLong("id"),
+                            rs.getString("body")))
+                    .optional()
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 문제다"));
+        }
+        if (feedback.coreQuestionId() != null) {
+            return jdbc.sql("""
+                            select l.external_key as lesson_key, c.external_key as core_key, c.text
+                            from core_question c join lesson l on l.id = c.lesson_id
+                            where c.id = ?
+                            """)
+                    .param(feedback.coreQuestionId())
+                    .query((rs, n) -> new Target(rs.getString("lesson_key"), anchor(rs.getString("core_key")),
+                            null, rs.getString("core_key"), null, rs.getString("text")))
+                    .optional()
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 질문이다"));
+        }
+        String slug = feedback.lessonKey();
+        if (slug == null || !KEY.matcher(slug).matches()
+                || (feedback.section() != null && !KEY.matcher(feedback.section()).matches())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "의견을 남길 곳을 알 수 없다");
+        }
+        // 레슨 키는 "주제/레슨"이다 (ContentImporter). 본문은 프런트가 그려서, 앱에 아직 가져오지 않은 레슨일 수도 있다
+        Optional<Target> lesson = jdbc.sql("""
+                        select external_key, title from lesson
+                        where substring(external_key from position('/' in external_key) + 1) = ?
+                        order by id limit 1
+                        """)
+                .param(slug)
+                .query((rs, n) -> new Target(rs.getString("external_key"), feedback.section(), null, null, null,
+                        rs.getString("title")))
+                .optional();
+        return lesson.orElseGet(() -> new Target(slug, feedback.section(), null, null, null, slug));
+    }
+
+    /** 핵심 질문의 키(주제/레슨/질문)에서 레슨 페이지의 구역 id. 질문 키가 구역 id와 같다 */
+    private static String anchor(String coreQuestionKey) {
+        return coreQuestionKey == null ? null : coreQuestionKey.substring(coreQuestionKey.lastIndexOf('/') + 1);
+    }
+
+    private String contextJson(Map<String, String> context) {
+        Map<String, String> kept = new LinkedHashMap<>();
+        if (context != null) {
+            for (var entry : context.entrySet()) {
+                if (kept.size() >= MAX_CONTEXT_ENTRIES) {
+                    break;
+                }
+                String key = entry.getKey();
+                String value = entry.getValue();
+                if (key == null || key.isBlank() || value == null || value.isBlank()) {
+                    continue;
+                }
+                kept.put(cut(key.strip(), MAX_CONTEXT_KEY_LENGTH), cut(value.strip(), MAX_CONTEXT_VALUE_LENGTH));
+            }
+        }
+        try {
+            return json.writeValueAsString(kept);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String cut(String text, int length) {
+        return text.length() <= length ? text : text.substring(0, length);
+    }
+
+    /** 아직 보지 않은 의견을 먼저, 그 안에서는 새 것부터. 운영 화면이 쓴다 */
+    public List<Row> list() {
+        return jdbc.sql("""
+                        select f.*, l.title as lesson_title
+                        from feedback f left join lesson l on l.external_key = f.lesson_key
+                        order by (f.status = 'OPEN') desc, f.created_at desc, f.id desc
+                        limit ?
+                        """)
+                .param(LIST_LIMIT)
+                .query(this::row)
+                .list();
+    }
+
+    /** 의견의 상태를 바꾼다. 없는 의견이면 false */
+    @Transactional
+    public boolean mark(long id, Status status) {
+        return jdbc.sql("update feedback set status = ?, resolved_at = ? where id = ?")
+                .params(status.name(), status == Status.OPEN ? null : Timestamp.from(clock.instant()), id)
+                .update() > 0;
+    }
+
+    void deleteOf(long userId) {
+        jdbc.sql("delete from feedback where user_id = ?").param(userId).update();
+    }
+
+    private Row row(ResultSet rs, int n) throws SQLException {
+        Timestamp resolved = rs.getTimestamp("resolved_at");
+        Map<String, String> context;
+        try {
+            context = json.readValue(rs.getString("context"), CONTEXT_TYPE);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        return new Row(rs.getLong("id"), rs.getTimestamp("created_at").toInstant(),
+                Surface.valueOf(rs.getString("surface")), Category.valueOf(rs.getString("category")),
+                rs.getString("lesson_key"), rs.getString("lesson_title"), rs.getString("section"),
+                rs.getString("question_key"), rs.getString("core_question_key"), rs.getString("target_text"),
+                rs.getString("message"), context, Status.valueOf(rs.getString("status")),
+                resolved == null ? null : resolved.toInstant());
+    }
+}

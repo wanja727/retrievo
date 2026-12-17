@@ -13,6 +13,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 운영 지표 화면(/admin)의 API. 읽기만 한다. 쓰기 기능은 두지 않는다 (이용권과 환불은 SQL과 Play Console로 한다).
+ * 학습자가 남긴 의견의 상태를 바꾸는 것만 따로 있다 ({@link AdminFeedbackController}).
  * 관리자가 아니면 모두 없는 주소와 같은 404다 ({@link AdminAccess}). 응답은 어디에도 캐시하지 않는다.
  * 메서드를 GET으로 묶지 않고 관리자인지부터 본다. GET으로 묶으면 다른 메서드로 보낸 요청이 404 대신 405를 받아 주소가 있다는 것이 드러난다
  */

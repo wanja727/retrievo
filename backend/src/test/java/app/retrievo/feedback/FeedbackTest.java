@@ -1,0 +1,217 @@
+package app.retrievo.feedback;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import app.retrievo.content.ContentImporter;
+import app.retrievo.support.IntegrationTest;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * 학습자가 레슨 본문과 문제에 남기는 의견. 화면은 번호나 레슨 키만 보내고, 고칠 곳의 키와 그때의 글은 서버가 찾아 남긴다.
+ * 운영자(사용자 id 1)는 의견을 꺼내 보고 상태를 바꾼다. 문제 파일은 content/review.yaml이다
+ */
+@TestPropertySource(properties = "retrievo.admin.user-ids=1")
+class FeedbackTest extends IntegrationTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    ObjectMapper json;
+
+    @Autowired
+    ContentImporter importer;
+
+    long admin;
+    long userId;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        importer.importYaml("review.yaml",
+                new ClassPathResource("content/review.yaml").getContentAsString(StandardCharsets.UTF_8));
+        admin = createUser("admin");
+        userId = createUser("tester");
+        assertThat(admin).isEqualTo(1);
+    }
+
+    @Test
+    void 문제에_남긴_의견은_문제_키와_그때의_글을_함께_남긴다() throws Exception {
+        long versionId = jdbc.queryForObject(
+                "select current_version_id from question where external_key = 'dev/review/a1'", Long.class);
+
+        send(userId, Map.of("surface", "PROBLEM", "category", "WRONG", "message", "  정답이 2번 같아요  ",
+                "questionVersionId", versionId, "context", Map.of("내 답", "틀린 답", "빈 값", " ")))
+                .andExpect(status().isCreated());
+
+        Map<String, Object> row = jdbc.queryForMap("select * from feedback");
+        assertThat(row).containsEntry("user_id", userId).containsEntry("surface", "PROBLEM")
+                .containsEntry("category", "WRONG").containsEntry("lesson_key", "dev/review")
+                .containsEntry("section", "q1").containsEntry("question_key", "dev/review/a1")
+                .containsEntry("core_question_key", "dev/review/q1").containsEntry("question_version_id", versionId)
+                .containsEntry("target_text", "첫째 질문의 배운 날 문제").containsEntry("message", "정답이 2번 같아요")
+                .containsEntry("status", "OPEN");
+        assertThat(json.readTree(row.get("context").toString())).isEqualTo(json.readTree("{\"내 답\": \"틀린 답\"}"));
+    }
+
+    @Test
+    void 핵심_질문에_남긴_의견은_질문_키를_남기고_갈래를_고르지_않으면_OTHER다() throws Exception {
+        long coreId = jdbc.queryForObject(
+                "select id from core_question where external_key = 'dev/review/q2'", Long.class);
+
+        send(userId, Map.of("surface", "EXPLAIN", "message", "채점이 너무 까다로워요", "coreQuestionId", coreId))
+                .andExpect(status().isCreated());
+
+        assertThat(jdbc.queryForMap("select * from feedback"))
+                .containsEntry("category", "OTHER").containsEntry("lesson_key", "dev/review")
+                .containsEntry("section", "q2").containsEntry("question_key", null)
+                .containsEntry("core_question_key", "dev/review/q2")
+                .containsEntry("target_text", "둘째 질문은 무엇인가요?");
+    }
+
+    @Test
+    void 레슨_본문에_남긴_의견은_레슨_키와_구역을_남긴다() throws Exception {
+        send(userId, Map.of("surface", "LESSON", "category", "UNCLEAR", "message", "예시가 더 있으면 좋겠어요",
+                "lessonKey", "review", "section", "q2")).andExpect(status().isCreated());
+        // 앱에 아직 가져오지 않은 레슨의 본문에도 남길 수 있다. 레슨 키만 남는다
+        send(userId, Map.of("surface", "LESSON_QUIZ", "message", "보기가 헷갈려요", "lessonKey", "not-imported",
+                "section", "predict")).andExpect(status().isCreated());
+
+        assertThat(jdbc.queryForList("select lesson_key, section, target_text from feedback order by id"))
+                .containsExactly(
+                        Map.of("lesson_key", "dev/review", "section", "q2", "target_text", "복습 시험용 레슨"),
+                        Map.of("lesson_key", "not-imported", "section", "predict", "target_text", "not-imported"));
+    }
+
+    @Test
+    void 대상을_알_수_없거나_글이_없으면_받지_않는다() throws Exception {
+        send(userId, Map.of("surface", "LESSON", "message", "어디인지 몰라요")).andExpect(status().isBadRequest());
+        send(userId, Map.of("surface", "LESSON", "message", "키가 이상해요", "lessonKey", "../etc"))
+                .andExpect(status().isBadRequest());
+        send(userId, Map.of("surface", "PROBLEM", "message", "없는 문제", "questionVersionId", 999999))
+                .andExpect(status().isNotFound());
+        send(userId, Map.of("surface", "LESSON", "message", "   ", "lessonKey", "review"))
+                .andExpect(status().isBadRequest());
+        send(userId, Map.of("surface", "LESSON", "message", "가".repeat(2001), "lessonKey", "review"))
+                .andExpect(status().isBadRequest());
+        send(userId, Map.of("surface", "NOWHERE", "message", "없는 자리", "lessonKey", "review"))
+                .andExpect(status().isBadRequest());
+
+        assertThat(jdbc.queryForObject("select count(*) from feedback", Integer.class)).isZero();
+    }
+
+    @Test
+    void 로그인하지_않으면_남길_수_없다() throws Exception {
+        mvc.perform(post("/api/me/feedback").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("surface", "LESSON", "message", "의견", "lessonKey", "review"))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 하루에_보낼_수_있는_수를_넘으면_막고_다음_날에는_다시_받는다() throws Exception {
+        Map<String, Object> body = Map.of("surface", "LESSON", "message", "의견", "lessonKey", "review");
+        for (int i = 0; i < Feedbacks.DAILY_LIMIT; i++) {
+            send(userId, body).andExpect(status().isCreated());
+        }
+        send(userId, body).andExpect(status().isTooManyRequests());
+        // 다른 사람은 따로 센다
+        send(admin, body).andExpect(status().isCreated());
+
+        clock.advance(java.time.Duration.ofDays(1));
+        send(userId, body).andExpect(status().isCreated());
+    }
+
+    @Test
+    void 운영자는_아직_보지_않은_의견부터_보고_상태를_바꾼다() throws Exception {
+        send(userId, Map.of("surface", "LESSON", "message", "첫째", "lessonKey", "review", "section", "q1"));
+        send(userId, Map.of("surface", "LESSON", "message", "둘째", "lessonKey", "review", "section", "q2",
+                "context", Map.of("고른 답", "O")));
+        long first = jdbc.queryForObject("select id from feedback where message = '첫째'", Long.class);
+        long second = jdbc.queryForObject("select id from feedback where message = '둘째'", Long.class);
+
+        JsonNode list = list();
+        assertThat(list).hasSize(2);
+        assertThat(list.get(0).get("id").asLong()).isEqualTo(second);
+        assertThat(list.get(0).get("lessonKey").asText()).isEqualTo("dev/review");
+        assertThat(list.get(0).get("lessonTitle").asText()).isEqualTo("복습 시험용 레슨");
+        assertThat(list.get(0).get("context").get("고른 답").asText()).isEqualTo("O");
+        assertThat(list.get(0).get("status").asText()).isEqualTo("OPEN");
+        // 누가 썼는지는 내주지 않는다
+        assertThat(list.get(0).has("userId")).isFalse();
+
+        mark(admin, second, "{\"status\": \"DONE\"}").andExpect(status().isNoContent());
+
+        list = list();
+        assertThat(list.get(0).get("id").asLong()).isEqualTo(first);
+        assertThat(list.get(1).get("status").asText()).isEqualTo("DONE");
+        assertThat(list.get(1).get("resolvedAt").isNull()).isFalse();
+
+        // 되돌릴 수 있다
+        mark(admin, second, "{\"status\": \"OPEN\"}").andExpect(status().isNoContent());
+        assertThat(jdbc.queryForMap("select status, resolved_at from feedback where id = ?", second))
+                .containsEntry("status", "OPEN").containsEntry("resolved_at", null);
+
+        mark(admin, second, "{\"status\": \"LATER\"}").andExpect(status().isBadRequest());
+        mark(admin, second, "").andExpect(status().isBadRequest());
+        mark(admin, 999999, "{\"status\": \"DONE\"}").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 관리자가_아니면_의견_목록도_상태_바꾸기도_없는_주소다() throws Exception {
+        send(userId, Map.of("surface", "LESSON", "message", "의견", "lessonKey", "review"));
+        long id = jdbc.queryForObject("select id from feedback", Long.class);
+
+        mvc.perform(get("/api/admin/feedback").header("X-Dev-User-Id", userId)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/admin/feedback")).andExpect(status().isNotFound());
+        mark(userId, id, "{\"status\": \"DONE\"}").andExpect(status().isNotFound());
+        // 잘못된 본문을 보내도 주소가 있다는 것이 드러나지 않는다
+        mark(userId, id, "{").andExpect(status().isNotFound());
+        mvc.perform(post("/api/admin/feedback").header("X-Dev-User-Id", userId).with(csrf()))
+                .andExpect(status().isNotFound());
+
+        assertThat(jdbc.queryForObject("select status from feedback", String.class)).isEqualTo("OPEN");
+    }
+
+    @Test
+    void 계정을_지우면_남긴_의견도_지운다() throws Exception {
+        send(userId, Map.of("surface", "LESSON", "message", "의견", "lessonKey", "review"));
+        send(admin, Map.of("surface", "LESSON", "message", "운영자의 의견", "lessonKey", "review"));
+
+        mvc.perform(delete("/api/me").header("X-Dev-User-Id", userId).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForList("select message from feedback", String.class)).containsExactly("운영자의 의견");
+    }
+
+    private ResultActions send(long as, Map<String, Object> body) throws Exception {
+        return mvc.perform(post("/api/me/feedback").header("X-Dev-User-Id", as).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
+    }
+
+    private ResultActions mark(long as, long id, String body) throws Exception {
+        return mvc.perform(put("/api/admin/feedback/" + id + "/status").header("X-Dev-User-Id", as).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private JsonNode list() throws Exception {
+        return json.readTree(mvc.perform(get("/api/admin/feedback").header("X-Dev-User-Id", admin))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+}

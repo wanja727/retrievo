@@ -4,6 +4,7 @@ import { RecordChip } from "@/components/ui/Record";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
+import { FeedbackAccess } from "@/components/ui/Feedback";
 import { CloseIcon } from "@/components/ui/icons";
 import { LogoMark } from "@/components/ui/LogoMark";
 import { SessionTopBar } from "@/components/ui/SessionTopBar";
@@ -19,6 +20,7 @@ import { serviceDate } from "@/lib/schedule";
 import { useClientValue, useRemote } from "@/lib/useRemote";
 import { ReminderOfferText, useReminderOffer } from "../reminder/ReminderOffer";
 import { RetrySolve, type RetrySummary } from "../solve/RetrySolve";
+import { SelectionFeedback } from "./SelectionFeedback";
 
 type Phase = "intro" | "solve" | "done";
 
@@ -214,7 +216,10 @@ export function LessonScreen({
           </div>
         )}
         <LessonHeader member={member} />
-        {children}
+        {/* 본문의 "의견 보내기"는 로그인한 사람에게만 보인다 */}
+        <FeedbackAccess on={member}>{children}</FeedbackAccess>
+        {/* 본문의 글을 끌어서 고르면 그 글을 인용해 의견을 보낸다 */}
+        {member && <SelectionFeedback slug={slug} />}
         {member && (
           <div
             className={`bottom-bar fixed inset-x-0 bottom-0 z-10 px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] transition-transform duration-200 ease-out motion-reduce:transition-none ${

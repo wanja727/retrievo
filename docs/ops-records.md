@@ -1,9 +1,10 @@
 # 운영 기록 꺼내 보기
 
-화면에는 없고 DB에서 직접 꺼내 보는 기록 두 가지다. 쿼리는 Supabase 대시보드의 SQL Editor에서 실행한다. 앱 테이블은 `retrievo` 스키마에 있다.
+화면에는 없고 DB에서 직접 꺼내 보는 기록 두 가지와, 운영 화면에서 꺼내는 학습자의 의견이다. 쿼리는 Supabase 대시보드의 SQL Editor에서 실행한다. 앱 테이블은 `retrievo` 스키마에 있다.
 
 - [학습자가 바로잡은 판정](#학습자가-바로잡은-판정-보기) (`point_override`): 고칠 포인트 문장과 넓힐 빈칸의 답을 찾는다
 - [앱을 연 날](#앱을-연-날의-기록-보기) (`user_visit`): 안 들어와서 끊기는지, 들어왔다가 답을 내지 않아서 끊기는지를 가른다
+- [학습자가 남긴 의견](#학습자가-남긴-의견을-작업-요청으로-넘기기) (`feedback`): 틀린 내용, 어려운 설명, 이상한 채점을 찾아 고친다. 이것은 운영 화면(`/admin/feedback`)에서 본다
 
 ## 학습자가 바로잡은 판정 보기
 
@@ -104,3 +105,53 @@ order by last_visit desc;
 ```
 
 관리자 계정을 빼려면 운영 지표(`/admin`)가 쓰는 조건을 더한다 (`admin/AdminMetrics.java`).
+
+## 학습자가 남긴 의견을 작업 요청으로 넘기기
+
+로그인한 학습자는 레슨 본문과 모든 문제에서 의견을 남길 수 있다 (2026-12-17).
+
+- 레슨 본문: 구역(먼저 예측해 보기, 질문마다, 실무에서는, 보지 않고 답하기)과 확인 문제 아래의 "의견 보내기"
+- 레슨 본문의 글을 끌어서 고르면 고른 글 아래에 뜨는 "의견 보내기". 고른 글이 `context`의 "고른 글"에 남는다(300자까지, 넘으면 앞부분). 틀렸다는 문장을 콘텐츠 저장소에서 그대로 검색해 찾으면 된다. 머리말처럼 구역 밖에서 고른 글은 `section`이 비어 있다
+- 문제 화면(보기를 고르는 문제, 빈칸 채우기, 말이나 글로 답하기, 카드 복습): 위쪽 줄 오른쪽의 말풍선 아이콘
+
+의견마다 `feedback` 표에 한 행이 남는다. 화면은 보고 있던 것의 번호만 보내고, 고칠 곳의 키와 그때의 글은 서버가 찾아 함께 남긴다 (`feedback/Feedbacks.java`). 그래서 행 하나만 보고도 dev-lessons의 어느 파일의 무엇을 고칠지 알 수 있다.
+
+### 넘기는 순서
+
+1. `/admin/feedback`을 연다. 아직 보지 않은 의견이 고칠 곳마다 묶여 있다
+2. "작업 요청으로 복사"를 눌러 나온 글을 에이전트에게 그대로 넘긴다 (묶음 하나만 복사할 수도 있다). 글에는 묶음마다 고칠 곳, 그때의 문제 글, 의견 번호, 학습자의 글, 그때의 답과 판정이 들어 있다 (`frontend/src/lib/feedback.ts`의 `workRequest`)
+3. 에이전트가 의견 번호마다 반영했는지를 표로 돌려준다. 그 표를 보고 의견마다 "반영했어요"나 "반영하지 않아요"를 누른다. 잘못 눌렀으면 "처리한 의견"에서 다시 연다
+
+### 칸의 뜻
+
+| 칸 | 뜻 |
+|---|---|
+| `surface` | 의견을 적은 자리. `LESSON` 레슨 본문의 구역, `LESSON_QUIZ` 본문 안의 문제, `PROBLEM` 보기를 고르는 문제, `BLANKS` 빈칸 채우기, `EXPLAIN` 말이나 글로 답하기, `CARD` 카드 복습 |
+| `category` | 학습자가 고른 갈래. `WRONG` 내용이 틀렸어요, `UNCLEAR` 이해하기 어려워요, `GRADING` 채점이 이상해요, `SCREEN` 화면이 불편해요. 고르지 않으면 `OTHER` |
+| `lesson_key` | 주제/레슨. 예) `dev/n-plus-1`. 앱에 아직 가져오지 않은 레슨의 본문에 남긴 의견은 레슨 키만 남는다 |
+| `section` | 레슨 페이지의 구역 id. 예) `predict`, `q2`, `practice`, `recall`. 문제에 남긴 의견은 그 문제의 근거가 되는 질문의 구역 |
+| `question_key` | 주제/레슨/문제. 문제 파일의 `questions[].key`. 보기를 고르는 문제에 남긴 의견에만 있다 |
+| `core_question_key` | 주제/레슨/질문. 문제 파일의 `coreQuestions[].key` |
+| `question_version_id` | 그때 본 문제의 버전. 문제를 고친 뒤에 온 의견인지 가릴 때 쓴다 |
+| `target_text` | 그때의 문제나 질문의 글. 레슨 본문은 레슨 제목 |
+| `message` | 학습자가 적은 글 |
+| `context` | 화면이 함께 보낸 그때의 상황(JSON). 내 답, 판정, 포인트별 판정, 모범 답 같은 것 |
+| `status`, `resolved_at` | `OPEN` 아직 보지 않음, `DONE` 반영함, `DISMISSED` 반영하지 않음. 운영 화면에서 바꾼 시각 |
+
+### 알아 둘 것
+
+- 한 사람이 하루에 30건까지 보낼 수 있다. 로그인하지 않은 사람은 보낼 수 없고 버튼도 보이지 않는다
+- 운영 화면에는 누가 썼는지 보이지 않는다. 고치는 데 필요하지 않기 때문이다. 표에는 `user_id`가 있다
+- 계정을 지우면 그 사람이 남긴 의견도 함께 지운다 (`FeedbackDataDeletion`). 반영하기 전에 사라질 수 있다
+- 운영 화면은 최근 300건까지만 받는다. 더 오래된 것은 SQL로 본다
+
+자주 의견이 달리는 곳부터 본다.
+
+```sql
+select coalesce(question_key, core_question_key, lesson_key || '#' || coalesce(section, '')) as target,
+       count(*) as feedbacks, count(distinct user_id) as users, max(created_at) as last_at
+from retrievo.feedback
+where status = 'OPEN'
+group by 1
+order by feedbacks desc, last_at desc;
+```

@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { FeedbackSheet, useFeedbackAccess, type FeedbackTarget } from "@/components/ui/Feedback";
 import { lessonSiteUrl } from "@/lib/lessonProgress";
 import { inlineCode } from "@/lib/lessonText";
 import type { QuizData } from "@/lib/lessonData";
@@ -18,6 +20,27 @@ function store(key: string, value?: string): string | null {
     // 저장소를 못 쓰는 브라우저(사생활 보호 모드 등)에서는 기억하지 않는다
   }
   return null;
+}
+
+/* ---------- 의견 보내기 ---------- */
+
+/**
+ * 본문의 구역이나 문제 아래에 두는 작은 글 버튼. 누르면 의견을 적는 시트가 열린다 (components/ui/Feedback.tsx).
+ * 로그인한 사람에게만 보인다. 본문은 서버가 먼저 그리므로, 로그인을 확인하기 전과 로그인하지 않은 사람에게는
+ * 자리만 잡아 두고 보이지 않게 한다: 읽는 도중에 버튼이 생기며 글이 밀리지 않는다.
+ * 시트는 본문 밖(body)에 그린다: 본문 안에 두면 .lesson-doc의 글 모양이 시트에 번진다
+ */
+export function LessonFeedback({ target, label }: { target: FeedbackTarget; label: string }) {
+  const can = useFeedbackAccess();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="opinion" data-off={can ? undefined : ""}>
+      <button type="button" onClick={() => setOpen(true)} disabled={!can}>
+        {label}
+      </button>
+      {open && createPortal(<FeedbackSheet target={target} onClose={() => setOpen(false)} />, document.body)}
+    </div>
+  );
 }
 
 /* ---------- 먼저 예측해 보기 ---------- */
@@ -114,8 +137,8 @@ function Code({ text }: { text: string }) {
   return <span dangerouslySetInnerHTML={{ __html: inlineCode(text) }} />;
 }
 
-/** 질문 하나를 읽은 뒤 바로 확인하는 문제. 기록하지 않는 연습이다 */
-export function Quiz({ quiz }: { quiz: QuizData }) {
+/** 질문 하나를 읽은 뒤 바로 확인하는 문제. 기록하지 않는 연습이다. slug와 section은 의견을 남길 때 이 문제가 있는 곳을 가리킨다 */
+export function Quiz({ quiz, slug, section }: { quiz: QuizData; slug: string; section: string }) {
   const [picked, setPicked] = useState<number | null>(null);
   const answer = quiz.answer - 1;
   const right = picked === answer;
@@ -137,6 +160,22 @@ export function Quiz({ quiz }: { quiz: QuizData }) {
           <Code text={(right ? "맞아요. " : `정답은 "${quiz.options[answer]}"이에요. `) + quiz.explain} />
         </div>
       )}
+      <LessonFeedback
+        label="이 문제에 의견 보내기"
+        target={{
+          surface: "LESSON_QUIZ",
+          lessonKey: slug,
+          section,
+          about: quiz.q,
+          context: {
+            문제: quiz.q,
+            보기: quiz.options.map((o, i) => `${i + 1}. ${o}`).join("\n"),
+            정답: quiz.options[answer],
+            해설: quiz.explain,
+            "고른 답": picked === null ? "아직 고르지 않음" : quiz.options[picked],
+          },
+        }}
+      />
     </div>
   );
 }

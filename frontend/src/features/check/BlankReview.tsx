@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
+import { FeedbackScope, type FeedbackTarget } from "@/components/ui/Feedback";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { RecordUp } from "@/components/ui/Record";
 import { api, type ExplanationResult, type ReviewItem } from "@/lib/api";
@@ -117,6 +118,26 @@ export function BlankReview({
     <LessonPeek lessonKey={item.lessonKey} lessonTitle={item.lessonTitle} anchor={item.anchor} onClose={() => setPeeking(false)} />
   );
 
+  /** 의견을 남기면 함께 보내는 그때의 상황. 답을 낸 뒤에는 적은 말과 판정이 들어간다 */
+  const feedback = (judged?: string): FeedbackTarget => ({
+    surface: "BLANKS",
+    coreQuestionId: item.coreQuestionId,
+    about: item.text,
+    context: {
+      화면: context,
+      ...(graded && judged
+        ? {
+            "적은 답": graded.inputs.map((line, i) => `${i + 1}번 줄: ${line.join(", ") || "(비움)"}`).join("\n"),
+            "본 힌트": graded.hints.map((h, i) => `${i + 1}번 줄 ${h}단계`).join(", "),
+            판정: judged,
+            ...((result?.accepted ?? []).length > 0
+              ? { "같은 뜻으로 인정한 줄": (result?.accepted ?? []).map((line) => `${line + 1}번`).join(", ") }
+              : {}),
+          }
+        : { 판정: "답을 내기 전" }),
+    },
+  });
+
   if (graded) {
     const { right, total } = rightCount(graded.results);
     const accepted = result?.accepted ?? [];
@@ -130,7 +151,7 @@ export function BlankReview({
         : `빈칸 ${total}개 가운데 ${right}개를 맞혔어요`;
     return (
       <main className="app-frame">
-        {topBar}
+        <FeedbackScope target={feedback(headline)}>{topBar}</FeedbackScope>
         <div className="fade-up pb-4">
           <div className="px-6 pt-8 text-[13px] text-muted">{item.text}</div>
           <h1 className="mx-6 mt-2.5 text-[22px] leading-[1.42] font-semibold tracking-[-0.5px]" aria-live="polite">
@@ -228,7 +249,7 @@ export function BlankReview({
 
   return (
     <main className="app-frame">
-      {topBar}
+      <FeedbackScope target={feedback()}>{topBar}</FeedbackScope>
       <div className="fade-up px-6 pt-8 pb-4">
         <div className="text-[13px] text-muted">{context}</div>
         <h1 className="mt-2.5 text-[19px] leading-[1.45] font-semibold tracking-[-0.4px]">{item.text}</h1>

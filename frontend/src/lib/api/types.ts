@@ -461,6 +461,64 @@ export interface RetrievoApi {
   adminMetrics(): Promise<AdminMetrics>;
   /** 채점 정정 한 건의 가려 둔 닉네임과 답. 관리자가 아니면 ApiError 404 */
   adminOverride(id: number): Promise<AdminOverrideDetail>;
+  /** 레슨 본문이나 문제에 의견을 남긴다. 하루에 보낼 수 있는 수를 넘으면 ApiError 429 (feedback/FeedbackController.java) */
+  sendFeedback(request: FeedbackRequest): Promise<void>;
+  /** 학습자가 남긴 의견. 아직 보지 않은 것부터. 관리자가 아니면 ApiError 404 (admin/AdminFeedbackController.java) */
+  adminFeedback(): Promise<FeedbackRow[]>;
+  /** 의견의 상태를 바꾼다. 관리자가 아니면 ApiError 404 */
+  markFeedback(id: number, status: FeedbackStatus): Promise<void>;
+}
+
+/**
+ * 의견을 적은 자리. LESSON: 레슨 본문의 구역. LESSON_QUIZ: 본문 안의 문제(먼저 예측해 보기, 확인).
+ * PROBLEM: 보기를 고르는 문제. BLANKS: 빈칸 채우기. EXPLAIN: 말이나 글로 답하기. CARD: 카드 복습
+ */
+export type FeedbackSurface = "LESSON" | "LESSON_QUIZ" | "PROBLEM" | "BLANKS" | "EXPLAIN" | "CARD";
+
+/** 학습자가 고르는 갈래. 고르지 않으면 OTHER. 화면의 말은 lib/feedback.ts */
+export type FeedbackCategory = "WRONG" | "UNCLEAR" | "GRADING" | "SCREEN" | "OTHER";
+
+/** OPEN: 아직 보지 않았다. DONE: 반영했다. DISMISSED: 반영하지 않기로 했다 */
+export type FeedbackStatus = "OPEN" | "DONE" | "DISMISSED";
+
+/**
+ * 의견 보내기. 대상은 셋 가운데 하나로 가리킨다: questionVersionId(문제), coreQuestionId(핵심 질문),
+ * lessonKey와 section(레슨 본문의 구역). 고칠 곳의 키와 그때의 글은 서버가 찾아 남긴다
+ */
+export interface FeedbackRequest {
+  surface: FeedbackSurface;
+  category?: FeedbackCategory;
+  message: string;
+  questionVersionId?: number;
+  coreQuestionId?: number;
+  /** 레슨의 slug (예: n-plus-1) */
+  lessonKey?: string;
+  /** 레슨 페이지의 구역 id (예: q2) */
+  section?: string;
+  /** 그때의 상황: 내 답, 판정 같은 것. {이름: 글} */
+  context?: Record<string, string>;
+}
+
+/** 운영 화면에 보이는 의견 한 건. 누가 썼는지는 오지 않는다 */
+export interface FeedbackRow {
+  id: number;
+  createdAt: string;
+  surface: FeedbackSurface;
+  category: FeedbackCategory;
+  /** 주제/레슨 (예: dev/n-plus-1). 앱에 아직 없는 레슨은 레슨 키만 */
+  lessonKey: string;
+  lessonTitle: string | null;
+  section: string | null;
+  /** 주제/레슨/문제. 문제 파일의 questions[].key */
+  questionKey: string | null;
+  /** 주제/레슨/질문. 문제 파일의 coreQuestions[].key */
+  coreQuestionKey: string | null;
+  /** 그때의 문제나 질문의 글. 레슨 본문은 레슨 제목 */
+  targetText: string;
+  message: string;
+  context: Record<string, string>;
+  status: FeedbackStatus;
+  resolvedAt: string | null;
 }
 
 /**

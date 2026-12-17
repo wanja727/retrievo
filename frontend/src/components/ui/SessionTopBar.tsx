@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { FeedbackTopButton } from "./Feedback";
 import { CloseIcon } from "./icons";
 
-/** 학습 화면 위: 닫기, 가운데 제목, 칸으로 나눈 진행 막대 */
+/** 학습 화면 위: 닫기, 가운데 제목, 칸으로 나눈 진행 막대. 문제 화면에서는 오른쪽 칸에 의견 버튼이 놓인다 (FeedbackScope) */
 export function SessionTopBar({
   title,
   current,
@@ -30,6 +31,7 @@ export function SessionTopBar({
           </Link>
         )}
         <div className={`text-center text-[13px] font-medium text-muted`}>{title}</div>
+        <FeedbackTopButton />
       </div>
       <div
         role="progressbar"

@@ -101,3 +101,14 @@ export function BookmarkIcon({ on = false, ...props }: IconProps & { on?: boolea
     </svg>
   );
 }
+
+/** 의견 보내기: 글줄이 든 말풍선 */
+export function FeedbackIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-7.5L7 20.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z" />
+      <path d="M8 9.5h8" />
+      <path d="M8 12.8h5" />
+    </svg>
+  );
+}

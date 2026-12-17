@@ -1,0 +1,53 @@
+package app.retrievo.feedback;
+
+import app.retrievo.auth.CurrentUser;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 레슨 본문과 문제에 의견 남기기. 로그인한 사람만 남긴다: 로그인 없이 받으면 누구나 글을 쌓을 수 있는 주소가 된다.
+ * 보낸 의견은 본인에게 다시 보여 주지 않는다. 운영자가 운영 화면에서 본다 (AdminFeedbackController)
+ */
+@RestController
+class FeedbackController {
+
+    private final Feedbacks feedbacks;
+
+    FeedbackController(Feedbacks feedbacks) {
+        this.feedbacks = feedbacks;
+    }
+
+    /**
+     * questionVersionId(문제), coreQuestionId(핵심 질문), lessonKey와 section(레슨 본문의 구역) 가운데 하나로 대상을 가리킨다.
+     * category는 고르지 않으면 OTHER다. context는 화면이 본 그때의 상황이다 (내 답, 판정 같은 것)
+     */
+    record FeedbackRequest(
+            @NotNull Feedbacks.Surface surface,
+            Feedbacks.Category category,
+            @NotBlank @Size(max = Feedbacks.MAX_MESSAGE_LENGTH) String message,
+            Long questionVersionId,
+            Long coreQuestionId,
+            @Size(max = 100) String lessonKey,
+            @Size(max = 50) String section,
+            Map<String, String> context) {
+    }
+
+    record Created(long id) {
+    }
+
+    @PostMapping("/api/me/feedback")
+    @ResponseStatus(HttpStatus.CREATED)
+    Created add(@CurrentUser long userId, @Valid @RequestBody FeedbackRequest request) {
+        return new Created(feedbacks.add(userId, new Feedbacks.NewFeedback(request.surface(), request.category(),
+                request.message(), request.questionVersionId(), request.coreQuestionId(), request.lessonKey(),
+                request.section(), request.context())));
+    }
+}

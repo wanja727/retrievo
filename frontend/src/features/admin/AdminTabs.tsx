@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   { label: "지표", href: "/admin" },
+  { label: "의견", href: "/admin/feedback" },
   { label: "테스트", href: "/admin/test" },
 ] as const;
 
-/** 관리자 화면들 사이를 오가는 윗줄. 지표와 테스트 화면이 같이 쓴다 (app/admin/layout.tsx) */
+/** 관리자 화면들 사이를 오가는 윗줄. 지표, 의견, 테스트 화면이 같이 쓴다 (app/admin/layout.tsx) */
 export function AdminTabs() {
   const pathname = usePathname();
   return (

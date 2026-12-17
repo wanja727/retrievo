@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import type { Block, LessonPageData } from "@/lib/lessonData";
 import { countWord, highlight, inline, lessonPath, noteMark, PREDICT_SLOT } from "@/lib/lessonText";
-import { CiOutput, ModelAnswer, PredictChoices, PredictProvider, PredictResult, Quiz, RecallList } from "./interactive";
+import { CiOutput, LessonFeedback, ModelAnswer, PredictChoices, PredictProvider, PredictResult, Quiz, RecallList } from "./interactive";
 import { Figure } from "./Figure";
 import { Widget } from "./widgets/Widget";
 import "./lesson.css";
@@ -36,7 +36,8 @@ function Code({ code }: { code: string }) {
   return <pre dangerouslySetInnerHTML={{ __html: highlight(code) }} />;
 }
 
-function Blocks({ blocks, slug, page }: { blocks: Block[]; slug: string; page: LessonPageData }) {
+/** section: 이 블록들이 놓인 구역의 id. 확인 문제에 의견을 남길 때 어디의 문제인지 가리킨다 */
+function Blocks({ blocks, slug, page, section }: { blocks: Block[]; slug: string; page: LessonPageData; section: string }) {
   const { codes, links } = page;
   return (
     <>
@@ -108,7 +109,7 @@ function Blocks({ blocks, slug, page }: { blocks: Block[]; slug: string; page: L
             <details className="more">
               <summary>{b.more.summary}</summary>
               <div className="stack">
-                <Blocks blocks={b.more.body} slug={slug} page={page} />
+                <Blocks blocks={b.more.body} slug={slug} page={page} section={section} />
               </div>
             </details>
           )}
@@ -120,7 +121,7 @@ function Blocks({ blocks, slug, page }: { blocks: Block[]; slug: string; page: L
               <CiOutput lesson={slug} outputKey={b.ci.key} label={b.ci.label} source={b.ci.source} />
             </div>
           )}
-          {b.quiz && <Quiz quiz={b.quiz} />}
+          {b.quiz && <Quiz quiz={b.quiz} slug={slug} section={section} />}
           {b.next !== undefined && (
             <p className="next">
               <strong>다음 질문:</strong> <span dangerouslySetInnerHTML={{ __html: inline(b.next, links) }} />
@@ -174,12 +175,15 @@ function groups(body: Block[]): ({ widget: NonNullable<Block["widget"]> } | { bl
 
 function Section({
   id,
+  name,
   body,
   head,
   slug,
   page,
 }: {
   id: string;
+  /** 구역의 이름. 의견을 남길 때 어느 구역인지 사람이 읽는 말로 함께 보낸다 */
+  name: string;
   body: Block[];
   head: ReactNode;
   slug: string;
@@ -193,10 +197,16 @@ function Section({
         ) : (
           <div key={gi} className="read stack">
             {gi === 0 && head}
-            <Blocks blocks={g.blocks} slug={slug} page={page} />
+            <Blocks blocks={g.blocks} slug={slug} page={page} section={id} />
           </div>
         ),
       )}
+      <div className="read">
+        <LessonFeedback
+          label="이 부분에 의견 보내기"
+          target={{ surface: "LESSON", lessonKey: slug, section: id, about: name, context: { 구역: name } }}
+        />
+      </div>
     </section>
   );
 }
@@ -282,12 +292,27 @@ export function LessonBody({ slug, page, after }: { slug: string; page: LessonPa
               reveal={reveal && { id: reveal.id, label: reveal.label }}
             />
           </div>
+          <LessonFeedback
+            label="이 문제에 의견 보내기"
+            target={{
+              surface: "LESSON_QUIZ",
+              lessonKey: slug,
+              section: "predict",
+              about: predict.title,
+              context: {
+                문제: `${predict.title}\n${predict.text}`,
+                보기: predict.options.map((o) => o.label).join("\n"),
+                정답: predictConfig.labels[predict.answer] ?? predict.answer,
+              },
+            }}
+          />
         </section>
 
         {questions.map((q, i) => (
           <Section
             key={q.id}
             id={q.id}
+            name={`질문 ${i + 1}: ${q.title}`}
             body={q.body}
             slug={slug}
             page={page}
@@ -315,6 +340,7 @@ export function LessonBody({ slug, page, after }: { slug: string; page: LessonPa
         {practice && (
           <Section
             id="practice"
+            name={`실무에서는: ${practice.title ?? "스프링에서는 이렇게 써요"}`}
             body={practice.body}
             slug={slug}
             page={page}
@@ -341,6 +367,16 @@ export function LessonBody({ slug, page, after }: { slug: string; page: LessonPa
             {count} 답을 하나로 이어서, 1분 안에 말해 보세요. {order} 순서예요. 말해 본 뒤에 모범 답을 열어요.
           </p>
           <ModelAnswer model={interview.model} />
+          <LessonFeedback
+            label="이 부분에 의견 보내기"
+            target={{
+              surface: "LESSON_QUIZ",
+              lessonKey: slug,
+              section: "recall",
+              about: "보지 않고 답하기",
+              context: { 구역: "보지 않고 답하기", "면접 질문": interview.question },
+            }}
+          />
         </section>
 
         {after}
