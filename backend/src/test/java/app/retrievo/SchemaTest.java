@@ -20,8 +20,8 @@ class SchemaTest extends IntegrationTest {
 
         assertThat(tables).containsExactly(
                 "answer_submission", "card_mark", "concept", "concept_progress", "content_import_state", "core_question",
-                "core_question_progress", "delayed_check", "explanation_answer", "feedback", "grading_incident", "lesson", "lesson_rank", "plan_grant", "point_override",
-                "push_subscription", "question", "question_version", "reminder_setting", "review_check", "review_check_correction", "spring_session",
+                "core_question_progress", "delayed_check", "explanation_answer", "feedback", "grading_incident", "lesson", "lesson_rank", "plan_grant", "preview_grading",
+                "push_subscription", "question", "question_version", "reminder_setting", "review_check", "spring_session",
                 "spring_session_attributes", "study_pace", "study_time", "subject", "unit", "user_identity", "user_visit", "users");
     }
 

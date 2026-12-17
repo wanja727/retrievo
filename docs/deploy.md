@@ -306,7 +306,7 @@ gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 
     values (<사용자 id>, 'GRANT', 'MANUAL', now(), now() + interval '90 days', '비공개 테스트');
     ```
 - **운영 지표 화면 (`/admin`):** 가입자, 답을 낸 사용자(오늘, 이번 주), 1일과 7일 재방문율, 레슨과 복습, AI 채점 비용을 읽기 전용으로 보여 준다. 쓰기 기능은 없다. 관리자는 DB 칸 대신 GitHub 변수 `RETRIEVO_ADMIN_USER_IDS`로 정한다. 관리자가 아니거나 로그인하지 않았으면 화면도 API(`/api/admin/**`)도 없는 주소와 같은 404다.
-- **콘텐츠 둘러보기 (`/admin/content`):** 같은 관리자(`RETRIEVO_ADMIN_USER_IDS`)가 모든 레슨의 질문과 문제를 열어 풀어 본다. 풀어 본 답은 기록하지 않는다. 글로 낸 답은 채점 모델을 실제로 부른다 (`docs/roadmap.md` "관리자의 콘텐츠 둘러보기")
+- **콘텐츠 둘러보기 (`/admin/content`):** 같은 관리자(`RETRIEVO_ADMIN_USER_IDS`)가 모든 레슨의 질문과 문제를 열어 풀어 본다. 풀어 본 답은 학습 기록에 남기지 않는다. 글로 낸 답은 채점 모델을 실제로 부르고, 그 비용은 지표의 AI 채점에 함께 잡힌다 (`docs/roadmap.md` "관리자의 콘텐츠 둘러보기")
   1. 관리자로 쓸 카카오 계정으로 retrievo.kr에 로그인한 뒤, 같은 브라우저에서 `https://retrievo.kr/api/me`를 연다. `"id"`가 내 사용자 id다. 또는 Supabase SQL 편집기에서 찾는다. 가입한 때와 닉네임으로 내 줄을 고른다
 
      ```sql

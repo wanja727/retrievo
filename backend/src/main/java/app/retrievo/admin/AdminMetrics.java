@@ -54,7 +54,7 @@ class AdminMetrics {
 
     /**
      * 서비스 날짜 하루의 숫자. active: 답을 낸 사용자. joined: 가입한 사용자 (둘 다 관리자는 뺀다).
-     * graded: AI 채점한 답. costWon: 그 어림 비용(원). 단가를 모르는 모델은 더하지 않는다 (둘 다 모든 사용자)
+     * graded: AI 채점한 답 (관리자가 콘텐츠 미리보기에서 채점해 본 것도 센다, preview_grading). costWon: 그 어림 비용(원). 단가를 모르는 모델은 더하지 않는다 (둘 다 모든 사용자)
      */
     record Day(LocalDate date, long active, long joined, long graded, double costWon) {
     }
@@ -186,8 +186,10 @@ class AdminMetrics {
                         select service_date, model, count(*) as answers,
                                coalesce(sum(input_tokens), 0) as input_tokens,
                                coalesce(sum(output_tokens), 0) as output_tokens
-                        from explanation_answer
-                        where method = 'AI' and service_date >= :from
+                        from (select service_date, model, input_tokens, output_tokens from explanation_answer where method = 'AI'
+                              union all
+                              select service_date, model, input_tokens, output_tokens from preview_grading) g
+                        where service_date >= :from
                         group by service_date, model
                         """)
                 .param("from", from)
@@ -315,8 +317,9 @@ class AdminMetrics {
                                coalesce(sum(output_tokens), 0) as output_tokens,
                                coalesce(sum(input_tokens) filter (where service_date >= :recentFrom), 0) as input_recent,
                                coalesce(sum(output_tokens) filter (where service_date >= :recentFrom), 0) as output_recent
-                        from explanation_answer
-                        where method = 'AI'
+                        from (select service_date, model, input_tokens, output_tokens from explanation_answer where method = 'AI'
+                              union all
+                              select service_date, model, input_tokens, output_tokens from preview_grading) g
                         group by model
                         order by count(*) desc, model
                         """)

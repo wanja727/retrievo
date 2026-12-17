@@ -24,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
@@ -43,7 +44,7 @@ import org.springframework.web.server.ResponseStatusException;
  *   <li>모델을 부르는 동안에는 DB 트랜잭션을 잡지 않는다. 몇 초가 걸리는 호출이 커넥션을 붙들지 않게 한다
  *   <li>모델을 부를 수 없으면 503, 하루 한도를 넘으면 429를 준다. 화면은 스스로 체크하기로 넘어간다
  *   <li>판정은 채점한 그대로다. 학습자가 판정을 바로잡던 기능("맞게 말했어요", "같은 뜻으로 적었어요")은 뺐다 (2026-12-18).
- *       채점이 이상하면 의견으로 받아 포인트 문장과 받아 줄 답을 고친다 (feedback). 그때까지의 기록은 point_override에 남아 있다
+ *       채점이 이상하면 의견으로 받아 포인트 문장과 받아 줄 답을 고친다 (feedback). 기록을 담던 표도 지웠다 (V24)
  * </ul>
  */
 @Service
@@ -60,11 +61,13 @@ class ExplanationService {
     private final Plans plans;
     private final GradingIncidents incidents;
     private final ObjectMapper json;
+    private final JdbcClient jdbc;
 
     ExplanationService(CoreQuestionProgresses progresses, ExplanationAnswers answers,
             AnswerGrader grader, TransactionTemplate transaction, Clock clock,
             @Value("${retrievo.grading.model}") String model, Plans plans, GradingIncidents incidents,
-            ObjectMapper json) {
+            ObjectMapper json, JdbcClient jdbc) {
+        this.jdbc = jdbc;
         this.json = json;
         this.progresses = progresses;
         this.answers = answers;
@@ -235,9 +238,9 @@ class ExplanationService {
      * 관리자의 콘텐츠 미리보기 ({@link ContentPreviewController}). 학습자의 제출과 같은 판정을 하되 아무것도 남기지 않는다:
      * 답, 복습 일정, 채점 사고 기록 어디에도 쓰지 않고, 배웠는지와 요금제와 하루 한도도 보지 않는다. 꺼진 질문도 본다.
      * 빈칸의 힌트는 첫 복습의 기준으로 본다 (첫 힌트까지는 통과). 글로 낸 답은 채점 모델을 실제로 부른다.
-     * 그 비용은 explanation_answer에 남지 않아서 운영 지표의 채점 비용에 잡히지 않는다
+     * 그 비용이 운영 지표에서 빠지지 않게, 쓴 토큰만 preview_grading에 남긴다 (답의 글과 판정은 남기지 않는다)
      */
-    Result preview(ExplanationRequest request) {
+    Result preview(long adminId, ExplanationRequest request) {
         Core core = progresses.findAny(request.coreQuestionId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 질문이다"));
         Method method;
@@ -266,6 +269,16 @@ class ExplanationService {
                 log.warn("미리보기에서 채점하지 못했다 (질문 {}): {}", core.id(), e.getMessage());
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 채점할 수 없다");
             }
+            Instant now = clock.instant();
+            jdbc.sql("""
+                            insert into preview_grading
+                                (user_id, core_question_id, model, input_tokens, output_tokens, millis, service_date,
+                                 created_at)
+                            values (?, ?, ?, ?, ?, ?, ?, ?)
+                            """)
+                    .params(adminId, core.id(), model, grade.usage().inputTokens(), grade.usage().outputTokens(),
+                            grade.usage().millis(), ServiceDates.of(now), java.sql.Timestamp.from(now))
+                    .update();
             points = new ArrayList<>();
             for (int i = 0; i < core.points().size(); i++) {
                 AnswerGrader.PointResult result = grade.results().get(i);

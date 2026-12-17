@@ -121,6 +121,13 @@ class ContentPreviewTest extends IntegrationTest {
         assertThat(graded.get("anchor").asText()).isEqualTo("q1");
         assertThat(graded.get("review").isNull()).isTrue();
         assertThat(grader.calls()).isEqualTo(1);
+        // 답은 남기지 않고, 채점 모델이 쓴 토큰만 남겨 운영 지표의 채점 비용에 넣는다
+        assertThat(jdbc.queryForMap("select * from preview_grading")).containsEntry("user_id", admin)
+                .containsEntry("core_question_id", q1).containsEntry("input_tokens", 100)
+                .containsEntry("output_tokens", 20);
+        JsonNode grading = body(mvc.perform(get("/api/admin/metrics").header("X-Dev-User-Id", admin))).get("grading");
+        assertThat(grading.get("inputTokens").asLong()).isEqualTo(100);
+        assertThat(grading.get("today").asLong()).isEqualTo(1);
 
         int points = graded.get("points").size();
         JsonNode self = body(explain(admin, q1, "\"selfChecks\": " + "[" + "true,".repeat(points - 1) + "true]"));
@@ -142,6 +149,8 @@ class ContentPreviewTest extends IntegrationTest {
         explain(admin, coreId("q3"), "\"answer\": \"답\"").andExpect(status().isConflict());
         explain(admin, 999999, "\"answer\": \"답\"").andExpect(status().isNotFound());
         assertNothingRecorded();
+        // 스스로 체크, 빈칸, 채점 실패는 비용이 없다
+        assertThat(jdbc.queryForObject("select count(*) from preview_grading", Integer.class)).isEqualTo(1);
     }
 
     @Test
