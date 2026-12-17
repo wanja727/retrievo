@@ -6,7 +6,7 @@ import { FeedbackInline, type FeedbackTarget } from "@/components/ui/Feedback";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { api, type QuestionView, type SubmissionMode, type SubmissionResult } from "@/lib/api";
 import { choiceOrder, describeAnswer } from "@/lib/grading";
-import { choiceIndex, digitOf, keyTarget, letterRange, oxOf, plainKey, toggleLine, useKeydown, useShortcuts } from "@/lib/shortcuts";
+import { choiceIndex, choiceKeys, digitOf, keyTarget, oxOf, plainKey, toggleLine, useKeydown, useShortcuts } from "@/lib/shortcuts";
 import { ChooseStep } from "./ChooseStep";
 import { ResultStep } from "./ResultStep";
 
@@ -155,7 +155,7 @@ export function QuestionFlow({
               ? "O, X 키로 고르고 Enter로 제출해요."
               : lineCount > 0
                 ? "숫자 키로 줄을 고르고 Enter로 제출해요."
-                : `${letterRange(order.length)} 키로 고르고 Enter로 제출해요.`}
+                : `${choiceKeys(order.length)} 키로 고르고 Enter로 제출해요.`}
           </KeyHint>
         </BottomActions>
       </main>

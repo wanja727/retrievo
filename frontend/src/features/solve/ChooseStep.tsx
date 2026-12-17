@@ -5,8 +5,6 @@ import { CheckIcon } from "@/components/ui/icons";
 import type { QuestionView } from "@/lib/api";
 import { formatLines, parseLines } from "@/lib/grading";
 
-const LETTERS = "ABCDEFGH";
-
 export interface Reviewed {
   /** 정답 (보기 번호, O/X, 줄 번호들) */
   answer: string;
@@ -105,7 +103,7 @@ function Review({
                     key={value}
                     className={`flex min-h-[58px] items-center gap-3.5 rounded-2xl border px-4 py-3 text-[15px] font-medium ${reviewTone(isAnswer, isMine)}`}
                   >
-                    <span className="w-3.5 text-[13px] font-semibold text-faint">{LETTERS[i]}</span>
+                    <span className="w-3.5 text-[13px] font-semibold text-faint">{i + 1}</span>
                     <span className="flex-1">{choices[original]}</span>
                     <ReviewTag answer={isAnswer} mine={isMine} />
                   </li>
@@ -178,7 +176,7 @@ function Choices({
   return (
     <div role="radiogroup" aria-label="보기" className="mx-6 mt-4 flex flex-col gap-2">
       {order.map((original, i) => {
-        // 글자(A, B, ...)는 보이는 자리에 붙이고, 고른 값은 원래 번호로 보낸다
+        // 숫자(1, 2, ...)는 보이는 자리에 붙인다. 누르는 키와 같다. 고른 값은 원래 번호로 보낸다
         const choice = choices[original];
         const value = String(original + 1);
         const on = selected === value;
@@ -193,7 +191,7 @@ function Choices({
               on ? "border-accent bg-accent/15 font-semibold text-accent-ink" : "tile font-medium"
             }`}
           >
-            <span className={`w-3.5 text-[13px] font-semibold ${on ? "text-accent" : "text-faint"}`}>{LETTERS[i]}</span>
+            <span className={`w-3.5 text-[13px] font-semibold ${on ? "text-accent" : "text-faint"}`}>{i + 1}</span>
             <span className="flex-1">{choice}</span>
             {on && <CheckIcon size={18} />}
           </button>

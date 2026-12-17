@@ -18,8 +18,6 @@ export interface TryQuestion {
   explainHtml: string;
 }
 
-const LETTERS = "ABCDEFGH";
-
 /**
  * 소개 화면 첫머리의 문제 하나. 서비스의 원칙(답을 내야 해설이 열린다)을 글로 설명하는 대신 그 자리에서 겪게 한다.
  * 문제와 해설은 레슨의 예측 문제를 그대로 쓴다 (app/page.tsx가 빌드 때 레슨 자료에서 꺼내 넘긴다).
@@ -65,7 +63,7 @@ export function TryCard({ question: q }: { question: TryQuestion }) {
               className={`flex min-h-[52px] items-center gap-3 rounded-2xl border px-4 text-left text-[15px] transition-colors duration-150 ${tone}`}
             >
               <span className={`w-3.5 text-[13px] font-semibold ${on && !submitted ? "text-accent" : "text-faint"}`}>
-                {isAnswer ? <CheckIcon className="text-ok" /> : isMiss ? <CloseIcon size={16} strokeWidth={2.4} className="text-wrong" /> : LETTERS[i]}
+                {isAnswer ? <CheckIcon className="text-ok" /> : isMiss ? <CloseIcon size={16} strokeWidth={2.4} className="text-wrong" /> : i + 1}
               </span>
               <span className="min-w-0 flex-1">{o.label}</span>
               {isAnswer && <span className="sr-only">정답</span>}
