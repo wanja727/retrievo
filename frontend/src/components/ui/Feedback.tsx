@@ -1,42 +1,35 @@
 "use client";
 
-import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, type FeedbackCategory, type FeedbackRequest } from "@/lib/api";
 import { CATEGORY_LABEL, categoriesFor, MAX_FEEDBACK_LENGTH } from "@/lib/feedback";
-import { PrimaryButton, TextButton } from "./buttons";
-import { CheckIcon, FeedbackIcon } from "./icons";
-import { Sheet } from "./Sheet";
+import { CheckIcon } from "./icons";
 
 /*
  * 레슨 본문과 문제에 의견 남기기 (2026-12-17).
  * 틀린 내용, 어려운 설명, 이상한 채점은 푸는 사람이 가장 먼저 본다. 그 자리를 떠나지 않고 적게 한다.
- * 적는 것은 원하는 사람만이다: 학습 흐름을 막지 않게 작은 입구만 두고, 누르면 아래에서 시트가 올라온다.
+ * 적는 것은 원하는 사람만이다: 학습 흐름을 막지 않게 작은 글 버튼만 둔다.
  *
- * - 문제 화면: 위쪽 줄의 오른쪽 칸에 말풍선 아이콘 (FeedbackTopButton). 화면이 FeedbackScope로 지금 보는 것을 알린다
- * - 레슨 본문: 구역과 문제 아래의 작은 글 버튼 (features/lesson-body/interactive.tsx의 LessonFeedback).
- *   글을 끌어서 고르면 그 글을 인용해 보내는 버튼도 뜬다 (features/lessons/SelectionFeedback.tsx)
+ * 적는 칸은 화면을 가리지 않는다. 처음에는 가운데에 뜨는 시트였는데, 적으면서 문제와 본문을 다시 볼 수 없었다.
+ * - 문제 화면과 레슨 본문의 구역: 버튼을 누르면 그 자리에서 적는 칸이 펼쳐진다 (FeedbackInline)
+ * - 레슨 본문에서 글을 골랐을 때: 화면 아래에 붙는 낮은 패널 (features/lessons/SelectionFeedback.tsx).
+ *   문장 사이에 칸을 끼우면 본문이 밀려 읽던 자리를 잃는다
  *
  * 보낼 때 화면이 본 그때의 상황(내 답, 판정)을 함께 보낸다. 고칠 곳의 키는 서버가 찾는다 (feedback/Feedbacks.java).
  * 쌓인 의견은 운영 화면(/admin/feedback)에서 작업 요청으로 꺼낸다.
  */
 
-/** 의견이 가리키는 것. message와 category를 뺀 요청과, 시트에 보여 줄 글 */
+/** 의견이 가리키는 것. message와 category를 뺀 요청과, 무엇에 대한 의견인지를 보여 줄 글 */
 export interface FeedbackTarget extends Omit<FeedbackRequest, "message" | "category"> {
-  /** 시트 위에 보여 주는, 무엇에 대한 의견인지. 문제나 질문의 글 */
+  /** 무엇에 대한 의견인지. 문제나 질문의 글, 고른 글. 아래 패널이 보여 준다 */
   about: string;
 }
 
-const TargetContext = createContext<FeedbackTarget | null>(null);
 const AccessContext = createContext(false);
-
-/** 이 안의 위쪽 줄(SessionTopBar, 카드의 TopBar)에 의견 버튼이 생긴다. target이 null이면 생기지 않는다 */
-export function FeedbackScope({ target, children }: { target: FeedbackTarget | null; children: ReactNode }) {
-  return <TargetContext.Provider value={target}>{children}</TargetContext.Provider>;
-}
 
 /**
  * 레슨 본문의 의견 버튼을 보일지. 본문은 로그인하지 않아도 읽는데 의견은 로그인한 사람만 남긴다.
- * 레슨 화면이 로그인을 확인한 뒤에 켠다. 복습 중에 다시 읽는 본문(LessonPeek)에서는 켜지 않는다: 창 위에 창이 겹친다
+ * 레슨 화면이 로그인을 확인한 뒤에 켠다. 복습 중에 다시 읽는 본문(LessonPeek)에서는 켜지 않는다: 문제의 의견과 헷갈린다
  */
 export function FeedbackAccess({ on, children }: { on: boolean; children: ReactNode }) {
   return <AccessContext.Provider value={on}>{children}</AccessContext.Provider>;
@@ -46,38 +39,36 @@ export function useFeedbackAccess(): boolean {
   return useContext(AccessContext);
 }
 
-/** 위쪽 줄의 오른쪽 칸(44px)에 놓는 의견 버튼. FeedbackScope 밖이면 그리지 않는다 */
-export function FeedbackTopButton() {
-  const target = useContext(TargetContext);
-  const [open, setOpen] = useState(false);
-  if (!target) return null;
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="의견 보내기"
-        title="의견 보내기"
-        className="flex size-11 items-center justify-center text-soft transition-colors duration-150 hover:text-accent-ink active:text-accent-ink"
-      >
-        <FeedbackIcon />
-      </button>
-      {open && <FeedbackSheet target={target} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
 type Sending = { status: "idle" } | { status: "sending" } | { status: "sent" } | { status: "failed"; message: string };
 
-/** 의견을 적는 시트. 갈래는 골라도 되고 안 골라도 된다. 보내면 같은 시트가 고맙다는 말로 바뀐다 */
-export function FeedbackSheet({ target, onClose }: { target: FeedbackTarget; onClose: () => void }) {
+/**
+ * 의견을 적는 칸: 갈래, 글, 보내기. 갈래는 골라도 되고 안 골라도 된다. 보내면 같은 자리가 고맙다는 말로 바뀐다.
+ * 레슨 본문(.lesson-doc) 안에도 놓인다. 본문의 글 모양(p, h2)이 번지지 않게 div로만 짠다.
+ */
+export function FeedbackForm({
+  target,
+  onClose,
+  onSent,
+}: {
+  target: FeedbackTarget;
+  onClose: () => void;
+  onSent?: () => void;
+}) {
   const id = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
   const [category, setCategory] = useState<FeedbackCategory | null>(null);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState<Sending>({ status: "idle" });
+  // about은 보내지 않는다: 화면에 보여 주는 글이다
   const { about, ...request } = target;
+  void about;
   const busy = sending.status === "sending";
   const text = message.trim();
+
+  // 버튼을 눌러 연 칸이다. 바로 적을 수 있게 초점을 둔다. 화면은 움직이지 않는다 (펼친 쪽이 보이게 맞춘다)
+  useEffect(() => {
+    field.current?.focus({ preventScroll: true });
+  }, []);
 
   const send = async () => {
     if (!text || busy) return;
@@ -85,6 +76,7 @@ export function FeedbackSheet({ target, onClose }: { target: FeedbackTarget; onC
     try {
       await api.sendFeedback({ ...request, category: category ?? undefined, message: text });
       setSending({ status: "sent" });
+      onSent?.();
     } catch (e) {
       setSending({
         status: "failed",
@@ -98,31 +90,25 @@ export function FeedbackSheet({ target, onClose }: { target: FeedbackTarget; onC
 
   if (sending.status === "sent") {
     return (
-      <Sheet labelledBy={`${id}-title`} onClose={onClose}>
-        <div className="flex flex-col items-center pt-2 text-center">
-          <span className="pop flex size-11 items-center justify-center rounded-full bg-accent text-white" aria-hidden="true">
-            <CheckIcon size={20} strokeWidth={3} />
-          </span>
-          <h2 id={`${id}-title`} className="mt-4 text-[19px] font-semibold tracking-[-0.4px]" role="status">
-            의견을 보냈어요
-          </h2>
-          <p className="mt-2 text-[15px] leading-relaxed text-muted">읽어 보고 레슨과 문제를 고치는 데 쓸게요. 고마워요.</p>
-        </div>
-        <PrimaryButton onClick={onClose} className="mt-6">
-          돌아가기
-        </PrimaryButton>
-      </Sheet>
+      <div role="status" className="flex items-start gap-2.5 text-left text-[14px] leading-relaxed text-sub">
+        <span className="pop mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-white" aria-hidden="true">
+          <CheckIcon size={11} strokeWidth={3.4} />
+        </span>
+        의견을 보냈어요. 읽어 보고 레슨과 문제를 고치는 데 쓸게요. 고마워요.
+      </div>
     );
   }
 
   return (
-    <Sheet labelledBy={`${id}-title`} onClose={onClose}>
-      <h2 id={`${id}-title`} className="text-[19px] font-semibold tracking-[-0.4px]">
-        의견 보내기
-      </h2>
-      <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-muted">{about}</p>
-
-      <div role="radiogroup" aria-label="어떤 의견인가요? 고르지 않아도 돼요" className="mt-4 flex flex-wrap gap-2">
+    // 이 안에서 누른 키는 뒤의 화면으로 넘기지 않는다: Enter가 문제를 제출하거나, 화살표가 카드를 넘기면 안 된다
+    <div
+      className="text-left"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+        e.stopPropagation();
+      }}
+    >
+      <div role="radiogroup" aria-label="어떤 의견인가요? 고르지 않아도 돼요" className="flex flex-wrap gap-2">
         {categoriesFor(request.surface).map((c) => {
           const on = category === c;
           return (
@@ -148,6 +134,7 @@ export function FeedbackSheet({ target, onClose }: { target: FeedbackTarget; onC
         의견
       </label>
       <textarea
+        ref={field}
         id={`${id}-message`}
         value={message}
         onChange={(e) => setMessage(e.target.value)}
@@ -158,29 +145,116 @@ export function FeedbackSheet({ target, onClose }: { target: FeedbackTarget; onC
             void send();
           }
         }}
-        rows={4}
+        rows={3}
         maxLength={MAX_FEEDBACK_LENGTH}
         disabled={busy}
         placeholder="어디가 어떻게 이상한지, 어떻게 바뀌면 좋을지 적어 주세요"
         className="mt-3 block w-full resize-none rounded-2xl border border-line-strong bg-white px-4 py-3 text-[15px] leading-relaxed text-ink placeholder:text-faint"
       />
-      <p className="mt-2 text-[13px] leading-relaxed text-muted">
-        {request.context?.["고른 글"]
-          ? "고른 글이 함께 전달돼요."
-          : `지금 보고 있는 ${request.surface === "LESSON" ? "곳" : "문제와 내 답"}이 함께 전달돼요.`}
-      </p>
       {sending.status === "failed" && (
-        <p role="alert" className="mt-2 text-[13px] leading-relaxed font-medium text-ink">
+        <div role="alert" className="mt-2 text-[13px] leading-relaxed font-medium text-ink">
           {sending.message}
-        </p>
+        </div>
       )}
 
-      <PrimaryButton onClick={send} disabled={!text || busy} className="mt-4">
-        {busy ? "보내는 중" : "보내기"}
-      </PrimaryButton>
-      <TextButton onClick={onClose} className="-mb-3 mt-1">
-        취소
-      </TextButton>
-    </Sheet>
+      <div className="mt-2.5 flex items-center gap-2">
+        <div className="mr-auto text-[13px] leading-snug text-muted">
+          {request.context?.["고른 글"]
+            ? "고른 글이 함께 전달돼요."
+            : request.surface === "LESSON"
+              ? "지금 보고 있는 곳이 함께 전달돼요."
+              : request.surface === "CARD"
+                ? "지금 보고 있는 카드가 함께 전달돼요."
+                : "지금 보고 있는 문제와 내 답이 함께 전달돼요."}
+        </div>
+        <button type="button" onClick={onClose} className="flex h-10 shrink-0 items-center px-3 text-[14px] font-medium text-muted">
+          취소
+        </button>
+        <button
+          type="button"
+          onClick={send}
+          disabled={!text || busy}
+          className={`flex h-10 shrink-0 items-center rounded-full px-5 text-[14px] font-semibold ${
+            !text || busy ? "bg-line-strong text-soft" : "btn-primary text-white"
+          }`}
+        >
+          {busy ? "보내는 중" : "보내기"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 문제나 본문의 구역 아래에 두는 작은 글 버튼. 누르면 그 자리에서 적는 칸이 펼쳐진다.
+ * 화면을 가리지 않아서, 문제와 내 답을 보면서 적는다. 아래 버튼 영역(BottomActions)에는 두지 않는다: 풀 때마다 눈에 걸린다.
+ * off면 자리만 차지하고 보이지 않는다 (레슨 본문이 로그인을 확인하기 전).
+ */
+export function FeedbackInline({
+  target,
+  label,
+  off = false,
+  large = false,
+  className = "",
+}: {
+  target: FeedbackTarget;
+  label: string;
+  off?: boolean;
+  /** 버튼의 글을 14px로 (레슨 본문은 글이 크다). 기본은 13px */
+  large?: boolean;
+  className?: string;
+}) {
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  /** 취소로 닫았으면 초점을 버튼으로 돌려준다 */
+  const [closed, setClosed] = useState(false);
+
+  useEffect(() => {
+    if (closed && !open) trigger.current?.focus({ preventScroll: true });
+  }, [closed, open]);
+
+  // 펼친 칸이 화면 아래나 아래 버튼 뒤에 있으면 보이는 데로 올린다
+  useEffect(() => {
+    if (!open) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.current?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }, [open]);
+
+  return (
+    <div className={className}>
+      {!open && (
+        <div className={`flex justify-end ${off ? "invisible" : ""}`}>
+          <button
+            ref={trigger}
+            type="button"
+            onClick={() => {
+              setClosed(false);
+              setOpen(true);
+            }}
+            disabled={off}
+            aria-expanded={false}
+            aria-controls={id}
+            className={`min-h-9 px-0.5 py-1 ${large ? "text-[14px]" : "text-[13px]"} text-muted underline decoration-line-strong underline-offset-4 transition-colors duration-150 hover:text-accent-ink hover:decoration-accent-line active:text-accent-ink`}
+          >
+            {label}
+          </button>
+        </div>
+      )}
+      {open && (
+        <div id={id} ref={box} role="group" aria-label={label} className="fade-up rounded-2xl border border-line bg-white p-4">
+          {/* 버튼이 있던 자리의 글을 제목으로 남긴다: 펼친 뒤에도 무엇에 대한 의견인지 보인다 */}
+          <div className="mb-3 text-left text-[13px] font-semibold text-accent-ink">{label}</div>
+          <FeedbackForm
+            target={target}
+            onClose={() => {
+              setClosed(true);
+              setOpen(false);
+            }}
+          />
+        </div>
+      )}
+    </div>
   );
 }

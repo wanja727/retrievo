@@ -47,7 +47,16 @@ function Explanation({ source }: { source: string }) {
   );
 }
 
-export function ResultStep({ question: q, result }: { question: QuestionView; result: SubmissionResult }) {
+export function ResultStep({
+  question: q,
+  result,
+  onReview,
+}: {
+  question: QuestionView;
+  result: SubmissionResult;
+  /** 문제의 글과 보기를 다시 본다. 이 화면에는 정답과 해설만 있다 */
+  onReview: () => void;
+}) {
   const answer = describeAnswer(q.type, result.answer, q.choices);
   const mine = describeAnswer(q.type, result.selected, q.choices);
   const big = answer.length <= 4;
@@ -61,12 +70,21 @@ export function ResultStep({ question: q, result }: { question: QuestionView; re
   return (
     <div className="fade-up pb-4">
       <div className="px-6 pt-7">
-        <div
-          className={`inline-flex h-7 items-center rounded-full px-3 text-[13px] font-semibold ${
-            result.correct ? "bg-ok-soft text-ok-ink" : "bg-wrong-soft text-wrong-ink"
-          }`}
-        >
-          {result.correct ? "맞았어요" : "틀렸어요"}
+        <div className="flex items-center justify-between gap-3">
+          <div
+            className={`inline-flex h-7 items-center rounded-full px-3 text-[13px] font-semibold ${
+              result.correct ? "bg-ok-soft text-ok-ink" : "bg-wrong-soft text-wrong-ink"
+            }`}
+          >
+            {result.correct ? "맞았어요" : "틀렸어요"}
+          </div>
+          <button
+            type="button"
+            onClick={onReview}
+            className="-my-2 -mr-1 flex min-h-11 items-center px-1 text-[13px] font-medium text-muted underline decoration-line-strong underline-offset-4 transition-colors duration-150 hover:text-accent-ink active:text-accent-ink"
+          >
+            문제 다시 보기
+          </button>
         </div>
         <div className="mt-4 text-[13px] text-muted">정답</div>
         <div className={`mt-1.5 flex gap-4 ${big ? "items-end" : "flex-col"}`}>

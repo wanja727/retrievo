@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { BottomActions, PrimaryButton } from "@/components/ui/buttons";
-import { FeedbackScope, type FeedbackTarget } from "@/components/ui/Feedback";
+import { FeedbackInline, type FeedbackTarget } from "@/components/ui/Feedback";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { api, type QuestionView, type SubmissionMode, type SubmissionResult } from "@/lib/api";
 import { choiceOrder, describeAnswer } from "@/lib/grading";
@@ -10,13 +10,15 @@ import { choiceIndex, digitOf, keyTarget, letterRange, oxOf, plainKey, toggleLin
 import { ChooseStep } from "./ChooseStep";
 import { ResultStep } from "./ResultStep";
 
-type Step = "choose" | "result";
+/** review: 답을 낸 뒤에 문제를 다시 보는 화면. 보기는 누를 수 없고 정답과 내 답이 표시된다 */
+type Step = "choose" | "result" | "review";
 
 /**
  * 문제 하나를 푸는 흐름: 보기 → 해설.
  * 보기를 열기 전에 답을 먼저 적게 하던 단계는 뺐다. 잘 만든 객관식만으로도 인출 효과가 거의 같고
  * (Smith & Karpicke 2014, Little 외 2012), 직접 써 보니 불편이 컸다 (ADR-022).
  * 정답과 해설은 제출한 뒤에만 받는다 (답 먼저). 레슨과 복습이 같이 쓴다.
+ * 해설 화면에는 문제의 글과 보기가 없다. 해설을 읽다가 문제를 다시 보고 싶을 때는 "문제 다시 보기"로 오간다 (2026-12-17).
  * 다음 문제로 넘어갈 때는 key를 바꿔 새로 만든다 (상태를 문제마다 새로 시작).
  */
 export function QuestionFlow({
@@ -127,12 +129,13 @@ export function QuestionFlow({
             : { 판정: "답을 내기 전" }),
         },
       };
-  const bar = <FeedbackScope target={feedback}>{topBar}</FeedbackScope>;
+  /** 문제 내용의 맨 아래에 둔다. 화면이 바뀌어도 같은 자리라서 적던 글이 남는다 */
+  const opinion = feedback && <FeedbackInline target={feedback} label="이 문제에 의견 보내기" className="mx-6 mb-4" />;
 
   if (step === "choose" || !result) {
     return (
       <main className="app-frame">
-        {bar}
+        {topBar}
         <ChooseStep
           question={question}
           context={context}
@@ -140,6 +143,7 @@ export function QuestionFlow({
           selected={selected}
           onSelect={setSelected}
         />
+        {opinion}
         <BottomActions>
           {submitError && <p className="pb-2 text-center text-[13px] text-wrong">{submitError}</p>}
           <PrimaryButton onClick={submit} disabled={!selected || submitting}>
@@ -158,10 +162,32 @@ export function QuestionFlow({
     );
   }
 
+  if (step === "review") {
+    return (
+      <main className="app-frame">
+        {topBar}
+        <ChooseStep
+          question={question}
+          context={context}
+          order={order}
+          selected={result.selected}
+          onSelect={() => {}}
+          reviewed={{ answer: result.answer, correct: result.correct }}
+        />
+        {opinion}
+        <BottomActions>
+          <PrimaryButton onClick={() => setStep("result")}>해설로 돌아가기</PrimaryButton>
+          <KeyHint>Enter로 해설로 돌아가요.</KeyHint>
+        </BottomActions>
+      </main>
+    );
+  }
+
   return (
     <main className="app-frame">
-      {bar}
-      <ResultStep question={question} result={result} />
+      {topBar}
+      <ResultStep question={question} result={result} onReview={() => setStep("review")} />
+      {opinion}
       <BottomActions>
         <PrimaryButton
           onClick={() => {

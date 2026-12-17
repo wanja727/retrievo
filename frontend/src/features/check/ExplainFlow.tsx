@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
-import { FeedbackScope, type FeedbackTarget } from "@/components/ui/Feedback";
+import { FeedbackInline, type FeedbackTarget } from "@/components/ui/Feedback";
 import { CheckIcon, CloseIcon } from "@/components/ui/icons";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { RecordUp } from "@/components/ui/Record";
@@ -201,12 +201,13 @@ export function ExplainFlow({
         : { 판정: step === "self" ? "스스로 체크하는 중" : "답을 내기 전" }),
     },
   };
-  const bar = <FeedbackScope target={feedback}>{topBar}</FeedbackScope>;
+  /** 문제 내용의 맨 아래에 둔다. 누르면 그 자리에서 적는 칸이 펼쳐진다 */
+  const opinion = <FeedbackInline target={feedback} label="이 문제에 의견 보내기" className="mx-6 mb-4" />;
 
   if (step === "result" && result) {
     return (
       <main className="app-frame">
-        {bar}
+        {topBar}
         <ExplainResultView
           question={item.text}
           result={result}
@@ -215,6 +216,7 @@ export function ExplainFlow({
           overrideError={overrideError}
           onOverride={overridePoint}
         />
+        {opinion}
         {/* 레슨을 다시 읽는 동안에는 Enter로 넘어가지 않는다 */}
         <BottomActions enter={!peeking}>
           {result.passed ? (
@@ -238,7 +240,7 @@ export function ExplainFlow({
   if (step === "self" && answerKey) {
     return (
       <main className="app-frame">
-        {bar}
+        {topBar}
         <div className="fade-up pb-4">
           <div className="px-6 pt-8 text-[13px] text-muted">{context}</div>
           <h1 className="mx-6 mt-2.5 text-[17px] leading-normal font-semibold tracking-[-0.4px]">{item.text}</h1>
@@ -287,6 +289,7 @@ export function ExplainFlow({
             <p className="mt-2 text-[15px] leading-[1.7] text-ink-2">{answerKey.modelAnswer}</p>
           </section>
         </div>
+        {opinion}
         <BottomActions>
           {error && <p className="pb-2 text-center text-[13px] text-wrong-ink">{error}</p>}
           <PrimaryButton onClick={submitSelfCheck} disabled={busy}>
@@ -303,7 +306,7 @@ export function ExplainFlow({
   const tooLong = draft.length > MAX_ANSWER_LENGTH;
   return (
     <main className="app-frame">
-      {bar}
+      {topBar}
       <div className="pb-4">
         <div className="px-6 pt-8 text-[13px] text-muted">{context}</div>
         <h1 className="mx-6 mt-2.5 text-[22px] leading-[1.42] font-semibold tracking-[-0.5px]">{item.text}</h1>
@@ -322,6 +325,7 @@ export function ExplainFlow({
             : "레슨을 보지 않고 아는 만큼 답해 보세요. 문장이 매끄럽지 않아도 돼요."}
         </p>
       </div>
+      {opinion}
       <BottomActions>
         {error && <p className="pb-2 text-center text-[13px] text-wrong-ink">{error}</p>}
         <MicButton spoken={spoken} disabled={busy} />

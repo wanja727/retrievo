@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/buttons";
-import { FeedbackScope, type FeedbackTarget } from "@/components/ui/Feedback";
+import { FeedbackInline, type FeedbackTarget } from "@/components/ui/Feedback";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { RecordUp } from "@/components/ui/Record";
 import { api, type ExplanationResult, type ReviewItem } from "@/lib/api";
@@ -151,7 +151,7 @@ export function BlankReview({
         : `빈칸 ${total}개 가운데 ${right}개를 맞혔어요`;
     return (
       <main className="app-frame">
-        <FeedbackScope target={feedback(headline)}>{topBar}</FeedbackScope>
+        {topBar}
         <div className="fade-up pb-4">
           <div className="px-6 pt-8 text-[13px] text-muted">{item.text}</div>
           <h1 className="mx-6 mt-2.5 text-[22px] leading-[1.42] font-semibold tracking-[-0.5px]" aria-live="polite">
@@ -218,6 +218,7 @@ export function BlankReview({
             </section>
           )}
         </div>
+        <FeedbackInline target={feedback(headline)} label="이 문제에 의견 보내기" className="mx-6 mb-4" />
         {/* 레슨을 다시 읽는 동안에는 Enter로 넘어가지 않는다 */}
         <BottomActions enter={enterReady && result !== null && !peeking}>
           {error && (
@@ -249,12 +250,13 @@ export function BlankReview({
 
   return (
     <main className="app-frame">
-      <FeedbackScope target={feedback()}>{topBar}</FeedbackScope>
+      {topBar}
       <div className="fade-up px-6 pt-8 pb-4">
         <div className="text-[13px] text-muted">{context}</div>
         <h1 className="mt-2.5 text-[19px] leading-[1.45] font-semibold tracking-[-0.4px]">{item.text}</h1>
         <div className="mt-5 border-t border-line pt-1">{form}</div>
       </div>
+      <FeedbackInline target={feedback()} label="이 문제에 의견 보내기" className="mx-6 mb-4" />
       {/* 주 버튼이 없다: 맞히면 저절로 넘어간다. 아래에는 힌트 버튼 하나만 있다 */}
       {bar(<KeyHint>Tab이나 Enter로 칸을 옮기고, ↑, ↓나 ; 키로 힌트를 봐요.</KeyHint>)}
     </main>

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { FeedbackTopButton } from "@/components/ui/Feedback";
 import { CloseIcon } from "@/components/ui/icons";
 
 /** 위쪽 줄: 닫기와 제목. 넘기는 동안에는 진행 막대를 함께 보인다. 장수가 많아도 되게 칸으로 나누지 않고 이어진 막대로 그린다 */
@@ -12,8 +11,6 @@ export function TopBar({ title, current, total }: { title: string; current?: num
           <CloseIcon />
         </Link>
         <div className="text-center text-[13px] font-medium text-muted">{title}</div>
-        {/* 카드나 질문을 보는 동안에만 놓인다 (FeedbackScope) */}
-        <FeedbackTopButton />
       </div>
       {current !== undefined && total !== undefined && (
         <div
