@@ -12,13 +12,16 @@ import { useClientValue } from "@/lib/useRemote";
  * 새 브라우저에서는 주소창에 /admin을 한 번 쳐서 열면 그 뒤로 보인다.
  * 이것은 길 안내일 뿐이다. 화면과 데이터는 proxy.ts와 백엔드가 따로 막는다. 목 API로 개발할 때는 늘 보인다
  */
-export function AdminNavLink() {
+export function AdminNavLink({ current = false }: { current?: boolean }) {
   const show = useClientValue(() => apiMode === "mock" || browserExcluded(), false);
   if (!show) return null;
   return (
     <Link
       href="/admin"
-      className="mt-auto hidden h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-soft transition-colors hover:bg-surface lg:flex"
+      aria-current={current ? "page" : undefined}
+      className={`mt-auto hidden h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors lg:flex ${
+        current ? "bg-accent-soft font-semibold text-accent-ink" : "font-medium text-soft hover:bg-surface"
+      }`}
     >
       <svg
         width="21"
@@ -26,7 +29,7 @@ export function AdminNavLink() {
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth={1.7}
+        strokeWidth={current ? 2 : 1.7}
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"

@@ -78,6 +78,11 @@ class ContentPreviewTest extends IntegrationTest {
         JsonNode a1 = find(lesson.get("problems"), "dev/review/a1");
         assertThat(a1.get("coreQuestionKey").asText()).isEqualTo("dev/review/q1");
         assertThat(a1.get("answer").asText()).isNotBlank();
+        assertThat(a1.get("concept").asText()).isEqualTo("복습 시험용 개념");
+        assertThat(a1.get("difficulty").asInt()).isEqualTo(1);
+        assertThat(a1.get("versionNo").asInt()).isEqualTo(1);
+        assertThat(lesson.get("concepts")).hasSize(1);
+        assertThat(lesson.get("hasBody").asBoolean()).isFalse();
         assertThat(a1.get("explanation").asText()).isNotBlank();
         assertThat(a1.get("questionVersionId").asLong()).isEqualTo(versionId("a1"));
         assertThat(find(lesson.get("problems"), "dev/review/a2").get("status").asText()).isEqualTo("HIDDEN");

@@ -452,6 +452,10 @@ export interface AdminLesson {
   slug: string;
   unit: string;
   title: string;
+  /** 레슨 본문(steps)을 가져왔는지 */
+  hasBody: boolean;
+  /** 문제 파일의 concepts에 적은 개념의 이름 */
+  concepts: string[];
   coreQuestions: AdminCoreQuestion[];
   problems: AdminProblem[];
 }
@@ -475,6 +479,12 @@ export interface AdminProblem extends QuestionView {
   purpose: "JUDGMENT" | "PRACTICE";
   status: "DRAFT" | "REVIEWED" | "HIDDEN";
   lessonDay: boolean;
+  /** 개념의 이름 */
+  concept: string;
+  /** 1~3 */
+  difficulty: number;
+  /** 내용을 고친 횟수 + 1 */
+  versionNo: number;
   answer: string | null;
   explanation: string | null;
   sourceUrl: string | null;

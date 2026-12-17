@@ -181,9 +181,16 @@ function LessonCard({
       </summary>
       {open && (
         <div className="border-t border-line px-5 pt-3 pb-4">
-          <a href={`/lessons/${lesson.slug}`} target="_blank" rel="noreferrer" className={PILL}>
-            레슨 본문 열기
-          </a>
+          <p className="flex flex-wrap items-center gap-2 text-[12px] text-soft">
+            {lesson.hasBody ? (
+              <a href={`/lessons/${lesson.slug}`} target="_blank" rel="noreferrer" className={PILL}>
+                레슨 본문 열기
+              </a>
+            ) : (
+              <span className={TAG}>본문 없음</span>
+            )}
+            {lesson.concepts.length > 0 && <span>개념: {lesson.concepts.join(", ")}</span>}
+          </p>
           <ul className="mt-1">
             {lesson.coreQuestions.map((core) => (
               <CoreRow
@@ -197,7 +204,7 @@ function LessonCard({
           </ul>
           {loose.length > 0 && (
             <div className="mt-3 border-t border-line pt-3">
-              <h3 className="text-[13px] font-semibold text-sub">핵심 질문에 묶이지 않은 문제</h3>
+              <h3 className="text-[13px] font-semibold text-sub">핵심 질문 하나에 묶이지 않은 문제 (coreQuestion이 all이거나 없음)</h3>
               <ul className="mt-1">
                 {loose.map((problem) => (
                   <ProblemRow key={problem.questionVersionId} problem={problem} focus={focus} />
@@ -290,6 +297,9 @@ function ProblemRow({ problem, focus }: { problem: AdminProblem; focus: string |
           <span className={TAG}>{TYPE_LABEL[problem.type]}</span>
           <span className={TAG}>{problem.lessonDay ? "배운 날 문제" : "복습 문제"}</span>
           {problem.status !== "REVIEWED" && <span className={TAG}>{problem.status === "HIDDEN" ? "숨긴 문제" : "검수 전"}</span>}
+          <span className={TAG}>난이도 {problem.difficulty}</span>
+          <span className={TAG}>{problem.concept}</span>
+          {problem.versionNo > 1 && <span className={TAG}>{problem.versionNo}번째 버전</span>}
         </p>
         <details className="mt-1">
           <summary className="cursor-pointer text-[12px] font-medium text-accent-ink">보기, 정답, 해설 보기</summary>
@@ -307,6 +317,15 @@ function ProblemRow({ problem, focus }: { problem: AdminProblem; focus: string |
             <Field name="정답">{problem.answer ? describeAnswer(problem.type, problem.answer, problem.choices) : "없어요"}</Field>
             <Field name="해설">
               <span className="whitespace-pre-wrap">{problem.explanation ?? "없어요"}</span>
+            </Field>
+            <Field name="근거">
+              {problem.sourceUrl ? (
+                <a href={problem.sourceUrl} target="_blank" rel="noreferrer" className="break-all text-accent-ink underline">
+                  {problem.sourceUrl}
+                </a>
+              ) : (
+                "없어요"
+              )}
             </Field>
             {problem.checklist && (
               <Field name="체크 항목">

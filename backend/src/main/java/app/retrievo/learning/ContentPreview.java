@@ -32,9 +32,12 @@ class ContentPreview {
         this.json = json;
     }
 
-    /** key는 "주제/레슨", slug는 레슨 부분만 (레슨 화면의 주소) */
-    record LessonContent(long id, String key, String slug, String unit, String title,
-            List<CoreContent> coreQuestions, List<ProblemContent> problems) {
+    /**
+     * key는 "주제/레슨", slug는 레슨 부분만 (레슨 화면의 주소). hasBody: 레슨 본문(steps)을 가져왔는지.
+     * concepts: 문제 파일의 concepts에 적은 개념의 이름
+     */
+    record LessonContent(long id, String key, String slug, String unit, String title, boolean hasBody,
+            List<String> concepts, List<CoreContent> coreQuestions, List<ProblemContent> problems) {
     }
 
     /** key는 "주제/레슨/q1", anchor는 q1 (레슨 본문의 구역 id). answer, points, blanks는 적지 않았으면 null */
@@ -44,10 +47,12 @@ class ContentPreview {
 
     /**
      * 문제의 지금 버전. coreQuestionKey: 이 문제가 나온 핵심 질문(없으면 null).
-     * lessonDay: 배운 날에 푸는 문제인지 (아니면 복습에만 낸다). status: DRAFT, REVIEWED, HIDDEN
+     * lessonDay: 배운 날에 푸는 문제인지 (아니면 복습에만 낸다). status: DRAFT, REVIEWED, HIDDEN.
+     * concept: 개념의 이름. difficulty: 1~3. versionNo: 내용을 고친 횟수 + 1
      */
     record ProblemContent(long questionVersionId, long conceptId, String key, String coreQuestionKey, String type,
-            String purpose, String status, boolean lessonDay, String body, String code, List<String> choices,
+            String purpose, String status, boolean lessonDay, String concept, int difficulty, int versionNo,
+            String body, String code, List<String> choices,
             String answer, String explanation, String sourceUrl, List<String> checklist) {
     }
 
@@ -69,10 +74,12 @@ class ContentPreview {
         Map<Long, List<ProblemContent>> problems = new LinkedHashMap<>();
         jdbc.sql("""
                         select q.lesson_id, qv.id, q.concept_id, q.external_key, c.external_key as core_key, qv.type,
-                               q.purpose, q.status, q.lesson_day, qv.body, qv.code, qv.choices, qv.answer,
+                               q.purpose, q.status, q.lesson_day, k.name as concept, qv.difficulty, qv.version_no,
+                               qv.body, qv.code, qv.choices, qv.answer,
                                qv.explanation, qv.source_url, qv.checklist
                         from question q
                         join question_version qv on qv.id = q.current_version_id
+                        join concept k on k.id = q.concept_id
                         left join core_question c on c.id = q.core_question_id
                         order by q.lesson_id, q.sort_order, q.id
                         """)
@@ -80,14 +87,20 @@ class ContentPreview {
                     problems.computeIfAbsent(rs.getLong("lesson_id"), id -> new ArrayList<>()).add(new ProblemContent(
                             rs.getLong("id"), rs.getLong("concept_id"), rs.getString("external_key"),
                             rs.getString("core_key"), rs.getString("type"), rs.getString("purpose"),
-                            rs.getString("status"), rs.getBoolean("lesson_day"), rs.getString("body"),
+                            rs.getString("status"), rs.getBoolean("lesson_day"), rs.getString("concept"),
+                            rs.getInt("difficulty"), rs.getInt("version_no"), rs.getString("body"),
                             rs.getString("code"), list(rs.getString("choices")), rs.getString("answer"),
                             rs.getString("explanation"), rs.getString("source_url"), list(rs.getString("checklist"))));
                     return null;
                 })
                 .list();
+        Map<Long, List<String>> concepts = new LinkedHashMap<>();
+        jdbc.sql("select lesson_id, name from concept order by lesson_id, id")
+                .query((rs, n) -> concepts.computeIfAbsent(rs.getLong("lesson_id"), id -> new ArrayList<>())
+                        .add(rs.getString("name")))
+                .list();
         return jdbc.sql("""
-                        select l.id, l.external_key, u.title as unit, l.title
+                        select l.id, l.external_key, u.title as unit, l.title, l.body is not null as has_body
                         from lesson l join unit u on u.id = l.unit_id
                         order by u.sort_order, l.sort_order, l.id
                         """)
@@ -95,7 +108,8 @@ class ContentPreview {
                     long id = rs.getLong("id");
                     String key = rs.getString("external_key");
                     return new LessonContent(id, key, key.substring(key.indexOf('/') + 1), rs.getString("unit"),
-                            rs.getString("title"), cores.getOrDefault(id, List.of()),
+                            rs.getString("title"), rs.getBoolean("has_body"), concepts.getOrDefault(id, List.of()),
+                            cores.getOrDefault(id, List.of()),
                             problems.getOrDefault(id, List.of()));
                 })
                 .list();

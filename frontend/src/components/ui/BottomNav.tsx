@@ -56,8 +56,9 @@ type Label = (typeof items)[number]["label"];
  * 넓은 화면(1024px부터)에서는 같은 메뉴가 왼쪽에 세로로 붙는다. 화면을 감싸는 main에 app-wide를 함께 준다 (globals.css).
  * 화면의 맨 앞에 두고 좁은 화면에서는 order로 맨 아래에 보낸다. 넓은 화면에서 Tab이 메뉴부터 가게 하려는 것이다.
  * wideOnly: 좁은 화면에서는 메뉴 없이 뒤로 가기만 있는 화면(찾아보기, 요금제)이 넓은 화면에서만 메뉴를 보인다
+ * active가 "관리자"면 네 메뉴는 모두 꺼지고 맨 아래의 관리자 링크가 켜진다 (app/admin/layout.tsx)
  */
-export function BottomNav({ active, wideOnly = false }: { active: Label; wideOnly?: boolean }) {
+export function BottomNav({ active, wideOnly = false }: { active: Label | "관리자"; wideOnly?: boolean }) {
   return (
     <nav
       aria-label="주요 메뉴"
@@ -103,7 +104,7 @@ export function BottomNav({ active, wideOnly = false }: { active: Label; wideOnl
           </Link>
         );
       })}
-      <AdminNavLink />
+      <AdminNavLink current={active === "관리자"} />
     </nav>
   );
 }

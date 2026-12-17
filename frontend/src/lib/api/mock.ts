@@ -920,6 +920,8 @@ function mockContent(): AdminLesson[] {
       slug: lesson.key,
       unit: lesson.unit,
       title: lesson.title,
+      hasBody: true,
+      concepts: [...new Set(questions.filter((q) => q.lessonId === lesson.id).map((q) => conceptNames[q.conceptId] ?? "개념"))],
       coreQuestions: cores.map((r) => ({
         id: r.item.coreQuestionId,
         key: `${key}/${r.item.anchor}`,
@@ -941,6 +943,9 @@ function mockContent(): AdminLesson[] {
             purpose: "JUDGMENT" as const,
             status: "REVIEWED" as const,
             lessonDay: !cores.some((r) => r.problemId === q.questionVersionId),
+            concept: conceptNames[q.conceptId] ?? "개념",
+            difficulty: 1,
+            versionNo: 1,
             answer: q.answer,
             explanation: q.explanation,
             sourceUrl: q.sourceUrl,
