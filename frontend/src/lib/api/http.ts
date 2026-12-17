@@ -1,7 +1,6 @@
 import {
   ApiError,
   type AdminMetrics,
-  type AdminOverrideDetail,
   type ConceptStatus,
   type Home,
   type LessonDetail,
@@ -138,8 +137,6 @@ export const httpApi: RetrievoApi = {
     request<SubmissionResult>("/api/try/answers", { method: "POST", body: JSON.stringify(body) }),
   // 관리자가 아니면 404다. 로그인 화면으로 보내지 않는다 (화면이 있다는 것을 드러내지 않는다)
   adminMetrics: () => request<AdminMetrics>("/api/admin/metrics", undefined, { loginOn401: false }),
-  adminOverride: (id: number) =>
-    request<AdminOverrideDetail>(`/api/admin/point-overrides/${id}`, undefined, { loginOn401: false }),
   sendFeedback: async (body: FeedbackRequest) => {
     await request<{ id: number }>("/api/me/feedback", { method: "POST", body: JSON.stringify(body) });
   },

@@ -6,10 +6,8 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 운영 지표 화면(/admin)의 API. 읽기만 한다. 쓰기 기능은 두지 않는다 (이용권과 환불은 SQL과 Play Console로 한다).
@@ -39,16 +37,6 @@ class AdminController {
     ResponseEntity<AdminMetrics.Metrics> metrics(HttpServletRequest request) throws Exception {
         readOnly(request);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(metrics.metrics(access.adminIds()));
-    }
-
-    /** 채점 정정 한 건의 가려 둔 닉네임과 답. 화면에서 그 건을 열 때만 부른다 */
-    @RequestMapping("/api/admin/point-overrides/{id}")
-    ResponseEntity<AdminMetrics.OverrideDetail> overrideDetail(@PathVariable long id, HttpServletRequest request)
-            throws Exception {
-        readOnly(request);
-        AdminMetrics.OverrideDetail detail = metrics.overrideDetail(id)
-                .orElseThrow(() -> new NoResourceFoundException(HttpMethod.GET, request.getRequestURI().substring(1)));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(detail);
     }
 
     /** 관리자가 아니면 404. 관리자라도 GET이 아니면 405 */

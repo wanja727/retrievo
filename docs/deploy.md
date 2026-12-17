@@ -305,7 +305,7 @@ gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 
     insert into retrievo.plan_grant (user_id, plan, source, starts_at, expires_at, note)
     values (<사용자 id>, 'GRANT', 'MANUAL', now(), now() + interval '90 days', '비공개 테스트');
     ```
-- **운영 지표 화면 (`/admin`):** 가입자, 답을 낸 사용자(오늘, 이번 주), 1일과 7일 재방문율, 레슨과 복습, AI 채점 비용, 최근 채점 정정을 읽기 전용으로 보여 준다. 쓰기 기능은 없다. 관리자는 DB 칸 대신 GitHub 변수 `RETRIEVO_ADMIN_USER_IDS`로 정한다. 관리자가 아니거나 로그인하지 않았으면 화면도 API(`/api/admin/**`)도 없는 주소와 같은 404다.
+- **운영 지표 화면 (`/admin`):** 가입자, 답을 낸 사용자(오늘, 이번 주), 1일과 7일 재방문율, 레슨과 복습, AI 채점 비용을 읽기 전용으로 보여 준다. 쓰기 기능은 없다. 관리자는 DB 칸 대신 GitHub 변수 `RETRIEVO_ADMIN_USER_IDS`로 정한다. 관리자가 아니거나 로그인하지 않았으면 화면도 API(`/api/admin/**`)도 없는 주소와 같은 404다.
   1. 관리자로 쓸 카카오 계정으로 retrievo.kr에 로그인한 뒤, 같은 브라우저에서 `https://retrievo.kr/api/me`를 연다. `"id"`가 내 사용자 id다. 또는 Supabase SQL 편집기에서 찾는다. 가입한 때와 닉네임으로 내 줄을 고른다
 
      ```sql
@@ -318,7 +318,7 @@ gcloud scheduler jobs create http retrievo-keep-warm --location=asia-northeast3 
   4. `https://retrievo.kr/admin`을 연다. 로그아웃한 브라우저(시크릿 창)에서는 404여야 한다
   - 숫자가 아닌 값을 넣으면 서버가 뜨지 않는다. 배포가 실패하고 전 버전이 그대로 돈다. 조용히 무시하면 왜 404인지 찾기 어려워서다
   - 화면을 열 때 Vercel의 proxy(`frontend/src/proxy.ts`)가 백엔드 `/api/admin/access`에 관리자인지 묻는다. 아니면 화면을 그리지 않고 404를 준다. 데이터는 백엔드가 따로 막는다. Vercel에 더 넣을 변수는 없다 (`RETRIEVO_API_ORIGIN`을 쓴다)
-  - 사용자와 학습 지표에서는 관리자 계정을 뺀다. AI 채점 비용과 채점 정정은 모두 센다. 비용은 `GradingPrices`의 단가와 1달러 1,400원으로 어림한 값이다
+  - 사용자와 학습 지표에서는 관리자 계정을 뺀다. AI 채점 비용은 모두 센다. 비용은 `GradingPrices`의 단가와 1달러 1,400원으로 어림한 값이다
   - 채점 실패(모델을 부를 수 없음)와 한도 초과(하루 한도를 넘어 막음)는 `grading_incident` 표에 남겨 센다 (V14, 2026-12-02부터). 그 전의 실패는 Cloud Run 로그에서 "채점하지 못했다"로 찾는다. 실패 이유는 `detail` 칸에 있다
 
     ```sql

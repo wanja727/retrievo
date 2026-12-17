@@ -43,7 +43,7 @@ class AdminMetricsTest extends IntegrationTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 2);
     private static final List<String> ENDPOINTS =
-            List.of("/api/admin/access", "/api/admin/metrics", "/api/admin/point-overrides/1");
+            List.of("/api/admin/access", "/api/admin/metrics");
 
     @Autowired
     MockMvc mvc;
@@ -284,32 +284,6 @@ class AdminMetricsTest extends IntegrationTest {
                         "coreQuestionId", coreQuestion("q1"), "answer", answer))));
     }
 
-    @Test
-    void 채점_정정은_질문과_포인트만_보이고_닉네임과_답은_열어_볼_때만_준다() throws Exception {
-        givenHistory();
-        MvcResult result = mvc.perform(get("/api/admin/metrics").header("X-Dev-User-Id", admin))
-                .andExpect(status().isOk()).andReturn();
-        String raw = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        JsonNode o = json.readTree(raw).get("overrides");
-
-        assertThat(count(o.get("count"))).containsExactly(2L, 1L);
-        JsonNode latest = o.get("recent").get(0);
-        assertThat(latest.get("questionKey").asText()).isEqualTo("dev/review/q1");
-        assertThat(latest.get("questionText").asText()).isEqualTo("첫째 질문은 무엇인가요?");
-        assertThat(latest.get("pointIndex").asInt()).isEqualTo(1);
-        assertThat(latest.get("pointText").asText()).isEqualTo("첫째 질문의 둘째 포인트예요");
-        assertThat(latest.get("graderComment").asText()).isEqualTo("빠졌어요");
-        assertThat(latest.has("nickname")).isFalse();
-        assertThat(latest.has("answerText")).isFalse();
-        assertThat(raw).doesNotContain("마바의 답", "마바").doesNotContain("가나의 답");
-
-        JsonNode detail = json.readTree(mvc.perform(get("/api/admin/point-overrides/" + latest.get("id").asLong())
-                        .header("X-Dev-User-Id", admin))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
-        assertThat(detail.get("nickname").asText()).isEqualTo("마바");
-        assertThat(detail.get("answerText").asText()).isEqualTo("마바의 답");
-    }
-
     // ---- 기록 만들기 ----
 
     /**
@@ -367,8 +341,6 @@ class AdminMetricsTest extends IntegrationTest {
         aiAnswers(d, LocalDate.of(2026, 12, 1), 59);
         aiAnswer(d, TODAY, "claude-haiku-5-5", 2000, 400);
 
-        pointOverride(a, aLate, "가나의 답", kst(LocalDate.of(2026, 11, 19), 11, 0));
-        pointOverride(c, cToday, "마바의 답", kst(TODAY, 9, 0));
     }
 
     private static Timestamp kst(LocalDate date, int hour, int minute) {
@@ -471,15 +443,6 @@ class AdminMetricsTest extends IntegrationTest {
                 select user_id, core_question_id, 'EXPLAIN', ?, 1, ?, service_date, id, service_date, created_at
                 from explanation_answer where id = ? and user_id = ?
                 """, passed, passed ? 2 : 1, explanationAnswerId, userId);
-    }
-
-    private void pointOverride(long userId, long answerId, String answerText, Timestamp at) {
-        jdbc.update("""
-                insert into point_override
-                    (user_id, explanation_answer_id, core_question_id, question_key, point_index, point_text,
-                     answer_text, grader_comment, created_at)
-                values (?, ?, ?, 'dev/review/q1', 1, '첫째 질문의 둘째 포인트예요', ?, '빠졌어요', ?)
-                """, userId, answerId, coreQuestion("q1"), answerText, at);
     }
 
     // ---- 응답 읽기 ----

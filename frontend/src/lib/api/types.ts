@@ -10,7 +10,7 @@
  * - Home: learning/HomeController.Home. 오늘 화면의 값이다. 계산은 lib/home.ts, 성장 값의 뜻은 lib/memory.ts (ADR-025)
  * - Me: auth/MeController.Me
  * - SubmitRequest / SubmissionResult: learning/SubmitRequest.java, learning/SubmissionResult.java
- * - AdminMetrics, AdminOverrideDetail: admin/AdminMetrics.java. 운영 지표 화면(/admin)만 쓴다
+ * - AdminMetrics: admin/AdminMetrics.java. 운영 지표 화면(/admin)만 쓴다
  */
 
 export type QuestionType = "MULTIPLE_CHOICE" | "OX" | "CODE_PREDICT" | "LINE_PICK" | "DESCRIPTIVE";
@@ -347,17 +347,6 @@ export interface AdminDay {
   costWon: number;
 }
 
-/** 채점 정정 한 건. 학습자의 닉네임과 답은 담지 않는다 (adminOverride로 따로 연다) */
-export interface AdminOverrideRow {
-  id: number;
-  createdAt: string;
-  questionKey: string;
-  questionText: string;
-  pointIndex: number;
-  pointText: string;
-  graderComment: string;
-}
-
 /** 운영 지표 (admin/AdminMetrics.Metrics). 날짜는 서비스 날짜(KST 04시 경계) */
 export interface AdminMetrics {
   generatedAt: string;
@@ -386,14 +375,6 @@ export interface AdminMetrics {
     /** 하루 채점 한도를 넘어 막은 답 */
     limited: AdminCount;
   };
-  overrides: { count: AdminCount; recent: AdminOverrideRow[] };
-}
-
-/** 가려 둔 학습자의 닉네임과 답 */
-export interface AdminOverrideDetail {
-  id: number;
-  nickname: string;
-  answerText: string;
 }
 
 export interface RetrievoApi {
@@ -459,8 +440,6 @@ export interface RetrievoApi {
   tryAnswer(request: TryRequest): Promise<SubmissionResult>;
   /** 운영 지표. 관리자가 아니면 ApiError 404 (admin/AdminController.java) */
   adminMetrics(): Promise<AdminMetrics>;
-  /** 채점 정정 한 건의 가려 둔 닉네임과 답. 관리자가 아니면 ApiError 404 */
-  adminOverride(id: number): Promise<AdminOverrideDetail>;
   /** 레슨 본문이나 문제에 의견을 남긴다. 하루에 보낼 수 있는 수를 넘으면 ApiError 429 (feedback/FeedbackController.java) */
   sendFeedback(request: FeedbackRequest): Promise<void>;
   /** 학습자가 남긴 의견. 아직 보지 않은 것부터. 관리자가 아니면 ApiError 404 (admin/AdminFeedbackController.java) */

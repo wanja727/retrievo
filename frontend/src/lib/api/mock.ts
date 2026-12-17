@@ -2,7 +2,7 @@ import { isCorrect } from "../grading";
 import { weekDates } from "../memory";
 import { blankPoints, freeHints, gradePoint } from "../blanks";
 import { serviceDate } from "../schedule";
-import { mockAdminMetrics, mockAdminOverrides, mockFeedback } from "./mockAdmin";
+import { mockAdminMetrics, mockFeedback } from "./mockAdmin";
 import { mockCards } from "./mockCards";
 import {
   ApiError,
@@ -874,10 +874,6 @@ export const mockApi: RetrievoApi = {
     return delay(result);
   },
   adminMetrics: () => delay(mockAdminMetrics),
-  adminOverride: (id: number) => {
-    const detail = mockAdminOverrides[id];
-    return detail ? delay(detail) : Promise.reject(new ApiError(404, "Not Found"));
-  },
   // 보낸 의견은 새로 고칠 때까지 운영 화면의 목록 맨 위에 남는다
   sendFeedback: async (request) => {
     mockFeedback.unshift({

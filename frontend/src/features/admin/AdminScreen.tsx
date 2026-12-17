@@ -1,15 +1,13 @@
 "use client";
 
 import { notFound } from "next/navigation";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { LoadError } from "@/components/ui/LoadError";
 import {
   api,
   ApiError,
   type AdminCount,
   type AdminMetrics,
-  type AdminOverrideDetail,
-  type AdminOverrideRow,
   type AdminRate,
 } from "@/lib/api";
 import { compactNumber, formatWon, kstDateTime, monthDay, ratePercent } from "@/lib/admin";
@@ -34,10 +32,11 @@ const fetchMetrics = async (): Promise<AdminMetrics | null> => {
 /**
  * 운영 지표 (/admin). 운영자 한 명이 데스크톱에서 보는 읽기 전용 화면이다. 쓰기 기능은 없다.
  * 사용자 앱과 달리 폰 폭에 맞추지 않고, 지표를 한 화면에 모은다 (2026-12-02, 후보 세 가지 가운데 A안).
- * 맨 위에 핵심 숫자 6개, 그 아래에 최근 30일의 날짜별 막대, 재방문과 학습과 AI 채점 세 칸, 채점 정정 표 순이다.
+ * 맨 위에 핵심 숫자 6개, 그 아래에 최근 30일의 날짜별 막대, 재방문과 학습과 AI 채점 세 칸 순이다.
+ * 맨 아래에 두던 채점 정정 표는 뺐다 (2026-12-18): 채점이 이상하다는 말은 학습자의 의견(/admin/feedback)으로 받는다.
  * 숫자만 늘어놓지 않고 그림으로 보여 준다: 비율은 고리, 흐름은 막대, 주별 재방문은 진해지는 칸 (2026-12-02).
  * 색은 라벤더 한 가지의 단계만 쓴다. 민트와 산호는 판정 색이라 쓰지 않는다.
- * 지표의 정의는 ⓘ에 마우스를 올리거나 초점을 주면 보인다. 학습자의 닉네임과 답은 가려 두고 한 건씩 열어 본다
+ * 지표의 정의는 ⓘ에 마우스를 올리거나 초점을 주면 보인다.
  */
 export function AdminScreen() {
   const [state, retry] = useRemote(fetchMetrics);
@@ -82,11 +81,10 @@ export function AdminScreen() {
               <LearningCard m={m} />
               <GradingCard m={m} />
             </div>
-            <OverridesCard m={m} />
             <p className="mt-4 text-[12px] text-soft">
               날짜는 한국 시간 새벽 4시에 바뀌어요.
               {m.excludedAdmins > 0 &&
-                ` 관리자 계정 ${m.excludedAdmins}개는 사용자와 학습 지표에서 뺐어요. AI 채점과 채점 정정은 모두 셌어요.`}
+                ` 관리자 계정 ${m.excludedAdmins}개는 사용자와 학습 지표에서 뺐어요. AI 채점은 모두 셌어요.`}
             </p>
           </div>
         )}
@@ -554,115 +552,5 @@ function GradingCard({ m }: { m: AdminMetrics }) {
         {unpriced.length > 0 && ` 단가를 모르는 모델(${unpriced.join(", ")})은 비용에서 뺐어요.`}
       </p>
     </Card>
-  );
-}
-
-function OverridesCard({ m }: { m: AdminMetrics }) {
-  const { count, recent } = m.overrides;
-  return (
-    <section className="card mt-3 px-5 py-4" aria-label="채점 정정">
-      <h2 className="flex items-center gap-1 text-[15px] font-semibold tracking-[-0.2px]">
-        채점 정정
-        <span className="ml-1 text-[13px] font-normal text-soft">
-          전체 {count.total}건, 최근 7일 {count.recent}건
-        </span>
-        <Info>
-          학습자가 &ldquo;빠졌어요&rdquo; 판정을 &ldquo;맞게 말했어요&rdquo;로 바로잡은 것이에요. 자주 뒤집히는 포인트는 문장을
-          고칠 후보예요. 닉네임과 답은 가려 두었어요.
-        </Info>
-      </h2>
-      {recent.length === 0 ? (
-        <p className="mt-3 text-[13px] text-muted">아직 정정한 판정이 없어요.</p>
-      ) : (
-        <table className="mt-3 w-full table-fixed text-[13px]">
-          <colgroup>
-            <col className="w-[110px]" />
-            <col className="w-[30%]" />
-            <col />
-            <col className="w-[96px]" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col" className={`${TH} text-left`}>때</th>
-              <th scope="col" className={`${TH} text-left`}>질문</th>
-              <th scope="col" className={`${TH} text-left`}>정정한 포인트와 채점 코멘트</th>
-              <th scope="col" className={`${TH} text-right`}>학습자의 답</th>
-            </tr>
-          </thead>
-          <tbody>
-            {recent.map((row) => (
-              <OverrideRow key={row.id} row={row} />
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
-  );
-}
-
-type Reveal = { status: "hidden" } | { status: "loading" } | { status: "shown"; detail: AdminOverrideDetail } | { status: "error" };
-
-function OverrideRow({ row }: { row: AdminOverrideRow }) {
-  const [reveal, setReveal] = useState<Reveal>({ status: "hidden" });
-
-  const toggle = async () => {
-    if (reveal.status === "shown") {
-      setReveal({ status: "hidden" });
-      return;
-    }
-    setReveal({ status: "loading" });
-    try {
-      setReveal({ status: "shown", detail: await api.adminOverride(row.id) });
-    } catch {
-      setReveal({ status: "error" });
-    }
-  };
-
-  return (
-    <Fragment>
-      <tr className={`${ROW} align-top`}>
-        <td className="py-2.5 pr-3 text-muted tabular-nums">{kstDateTime(row.createdAt)}</td>
-        <td className="py-2.5 pr-4">
-          <p className="leading-snug font-semibold">{row.questionText}</p>
-          <p className="mt-0.5 font-mono text-[11px] break-all text-soft">{row.questionKey}</p>
-        </td>
-        <td className="py-2.5 pr-4 leading-relaxed">
-          <p>
-            <span className="text-soft">포인트 {row.pointIndex + 1}</span> {row.pointText}
-          </p>
-          <p className="mt-0.5 text-[12px] text-muted">{row.graderComment}</p>
-        </td>
-        <td className="py-2.5 text-right">
-          <button
-            type="button"
-            onClick={toggle}
-            disabled={reveal.status === "loading"}
-            aria-expanded={reveal.status === "shown"}
-            className="rounded-full border border-accent-line px-3 py-1 text-[12px] font-medium whitespace-nowrap text-accent-ink hover:bg-accent-soft active:bg-accent-soft disabled:text-faint"
-          >
-            {reveal.status === "shown" ? "다시 가리기" : reveal.status === "loading" ? "불러오는 중" : "답 보기"}
-          </button>
-        </td>
-      </tr>
-      {reveal.status === "shown" && (
-        <tr>
-          <td />
-          <td colSpan={3} className="pb-3">
-            <div className="rounded-2xl bg-surface px-4 py-3 leading-relaxed">
-              <p className="text-[12px] text-soft">{reveal.detail.nickname}의 답</p>
-              <p className="mt-0.5 whitespace-pre-wrap">{reveal.detail.answerText}</p>
-            </div>
-          </td>
-        </tr>
-      )}
-      {reveal.status === "error" && (
-        <tr>
-          <td />
-          <td colSpan={3} className="pb-3 text-[12px] text-muted">
-            답을 불러오지 못했어요.
-          </td>
-        </tr>
-      )}
-    </Fragment>
   );
 }
