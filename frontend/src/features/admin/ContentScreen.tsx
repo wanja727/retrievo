@@ -42,7 +42,7 @@ const TYPE_LABEL: Record<QuestionType, string> = {
  *   답은 채점만 하고 기록하지 않는다 (lib/solveApi.tsx의 PreviewSolve). 운영자의 복습 일정과 지표가 바뀌지 않는다
  * - 학습자 의견(/admin/feedback)의 "열어 보기"가 이 화면으로 온다: 주소의 open이 문제나 질문의 키, as가 여는 방식이다.
  *   as가 없으면 목록에서 그 자리를 펼쳐 보인다
- * 말로 답하기는 학습자에게는 입구를 닫아 두었지만(면접 대비) 여기서는 열린다. 글로 낸 답은 채점 모델을 실제로 부른다.
+ * 말로 답하기는 학습자에게는 입구를 닫아 두었지만(면접 대비) 여기서는 열린다. 글로 낸 답은 채점 모델을 실제로 부르고, 그 비용은 운영 지표의 채점 비용에 잡힌다.
  */
 export function ContentScreen() {
   const [state, retry] = useRemote(fetchContent);

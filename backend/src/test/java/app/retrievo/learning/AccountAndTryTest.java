@@ -35,7 +35,7 @@ class AccountAndTryTest extends IntegrationTest {
     /** 사용자를 가리키는 학습 기록 표. 계정을 지우면 모두 비어야 한다 */
     private static final List<String> USER_TABLES = List.of(
             "answer_submission", "concept_progress", "delayed_check", "core_question_progress",
-            "explanation_answer", "review_check", "point_override", "grading_incident", "user_identity", "user_visit", "study_time",
+            "explanation_answer", "review_check", "preview_grading", "grading_incident", "user_identity", "user_visit", "study_time",
             "card_mark");
 
     @Autowired
@@ -63,25 +63,17 @@ class AccountAndTryTest extends IntegrationTest {
         }
         clock.advance(Duration.ofDays(1));
         JsonNode missed = body(explain(me, "q1", "포인트1만 말했어요"));
-        // 판정을 바로잡던 기능은 없앴지만 그때의 기록은 표에 남아 있다. 계정을 지우면 함께 지운다
         jdbc.update("""
-                insert into point_override
-                    (user_id, explanation_answer_id, core_question_id, question_key, point_index, point_text,
-                     answer_text, grader_comment, created_at)
-                select user_id, id, core_question_id, 'dev/review/q1', 1, '포인트', '답', '빠졌어요', now()
+                insert into preview_grading
+                    (user_id, core_question_id, model, input_tokens, output_tokens, millis, service_date, created_at)
+                select user_id, core_question_id, 'test', 1, 1, 1, service_date, now()
                 from explanation_answer where id = ?
                 """, missed.get("id").asLong());
-        jdbc.update("""
-                insert into review_check_correction
-                    (review_check_id, stage, best_stage, misses, due_date, lesson_before, created_at)
-                select id, 1, 1, 1, due_date, '[]'::jsonb, now() from review_check where explanation_answer_id = ?
-                """, missed.get("id").asLong());
-        assertThat(rows("point_override", me)).isEqualTo(1);
+        assertThat(rows("preview_grading", me)).isEqualTo(1);
         grader.fail();
         explain(me, "q1", "포인트1");
         grader.reset();
         assertThat(rows("grading_incident", me)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from review_check_correction", Integer.class)).isEqualTo(1);
         mvc.perform(get("/api/me/home").header("X-Dev-User-Id", me)).andExpect(status().isOk());
         assertThat(rows("user_visit", me)).isEqualTo(1);
         mvc.perform(post("/api/me/study-time").header("X-Dev-User-Id", me).with(csrf())
@@ -99,7 +91,6 @@ class AccountAndTryTest extends IntegrationTest {
         for (String table : USER_TABLES) {
             assertThat(rows(table, me)).as(table).isZero();
         }
-        assertThat(jdbc.queryForObject("select count(*) from review_check_correction", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from users where id = ?", Integer.class, me)).isZero();
         assertThat(rows("answer_submission", other)).isEqualTo(1);
         assertThat(rows("core_question_progress", other)).isEqualTo(1);

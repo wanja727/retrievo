@@ -1,55 +1,9 @@
 # 운영 기록 꺼내 보기
 
-화면에는 없고 DB에서 직접 꺼내 보는 기록 두 가지와, 운영 화면에서 꺼내는 학습자의 의견이다. 쿼리는 Supabase 대시보드의 SQL Editor에서 실행한다. 앱 테이블은 `retrievo` 스키마에 있다.
+화면에는 없고 DB에서 직접 꺼내 보는 기록과, 운영 화면에서 꺼내는 학습자의 의견이다. 쿼리는 Supabase 대시보드의 SQL Editor에서 실행한다. 앱 테이블은 `retrievo` 스키마에 있다.
 
-- [학습자가 바로잡은 판정](#학습자가-바로잡은-판정-보기) (`point_override`): 2026-12-18에 없앤 기능의 남은 기록. 새로 쌓이지 않는다
 - [앱을 연 날](#앱을-연-날의-기록-보기) (`user_visit`): 안 들어와서 끊기는지, 들어왔다가 답을 내지 않아서 끊기는지를 가른다
 - [학습자가 남긴 의견](#학습자가-남긴-의견을-작업-요청으로-넘기기) (`feedback`): 틀린 내용, 어려운 설명, 이상한 채점을 찾아 고친다. 이것은 운영 화면(`/admin/feedback`)에서 본다
-
-## 학습자가 바로잡은 판정 보기
-
-**이 기능은 2026-12-18에 없앴다.** 학습자가 결과 화면에서 빠졌다는 포인트를 "맞게 말했어요"로, 빈칸에서 틀렸다는 줄을 "같은 뜻으로 적었어요"로 뒤집던 버튼과 API를 뺐다. 판정이 뒤집힌다는 것은 결국 포인트 문장이나 빈칸의 답이 잘못됐다는 뜻이고, 그 말은 의견 보내기(`/admin/feedback`)로 받아 콘텐츠를 고치면 된다. 같은 일을 하는 길을 둘 두지 않는다.
-
-`point_override`와 `review_check_correction` 표는 지우지 않았다. 그때까지 쌓인 기록이 남아 있고 새로 쌓이지 않는다. 그 기록으로 통과가 된 복습과 일정은 그대로다. 다만 지난 답을 다시 불러올 때의 판정은 채점한 그대로 보인다. 계정을 지우면 이 기록도 함께 지운다. 표를 지우는 것은 DB를 바꾸는 일이라 따로 정한다.
-
-남은 기록에서 같은 포인트가 여러 번 나오면 그 포인트 문장을 고칠 때다. 포인트 문장은 콘텐츠 저장소 dev-lessons의 문제 파일에 있다 (`docs/content-format.md`). 빈칸 답의 기록은 그 답의 `explanation_answer.method`가 `BLANK`다.
-
-### 꺼내 보기
-
-최근에 인정한 것부터 본다.
-
-```sql
-select created_at, user_id, question_key, point_index + 1 as point_no, point_text, answer_text, grader_comment
-from retrievo.point_override
-order by created_at desc;
-```
-
-어느 포인트가 자주 뒤집히는지 센다.
-
-```sql
-select question_key, point_index + 1 as point_no, point_text, count(*) as overrides, count(distinct user_id) as users
-from retrievo.point_override
-group by question_key, point_index, point_text
-order by overrides desc;
-```
-
-### 칸의 뜻
-
-| 칸 | 뜻 |
-|---|---|
-| `question_key` | 인정할 때의 주제/레슨/질문 키. 예) `dev/jpa-basics/q2`. dev-lessons의 문제 파일과 질문을 가리킨다 |
-| `point_index` | 포인트의 자리. 0부터 센다. 위 SQL은 1을 더해 사람이 세는 번호로 보여 준다 |
-| `point_text` | 답할 때의 포인트 문장. 포인트를 나중에 고쳐도 그때의 글이 남는다 |
-| `answer_text` | 학습자의 답 |
-| `grader_comment` | 채점 모델이 그 포인트에 단 코멘트 |
-| `created_at` | 인정한 시각 |
-| `explanation_answer_id` | 그 답의 기록(`explanation_answer`). 채점 모델, 다른 포인트의 판정을 함께 보려면 이 값으로 찾는다 |
-
-### 알아 둘 것
-
-- 되돌린 인정은 그때 행을 지웠다. 표에 있는 행은 모두 없앨 때까지 인정된 상태였던 것이다.
-- 채점 모델의 판정은 고치지 않았다. `explanation_answer`의 `point_results`와 `passed`는 채점한 그대로다.
-- 인정으로 모든 포인트가 통과가 된 복습은 `review_check`가 통과로 바뀌어 있고, 바꾸기 전의 값이 `review_check_correction`에 있다.
 
 ## 앱을 연 날의 기록 보기
 
