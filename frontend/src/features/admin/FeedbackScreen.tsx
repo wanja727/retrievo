@@ -5,6 +5,7 @@ import { useState } from "react";
 import { LoadError } from "@/components/ui/LoadError";
 import { api, ApiError, type FeedbackRow, type FeedbackStatus } from "@/lib/api";
 import { kstDateTime } from "@/lib/admin";
+import { feedbackHref } from "@/lib/adminContent";
 import { CATEGORY_LABEL, fixPlace, groupFeedback, groupTitle, SURFACE_LABEL, workRequest, type FeedbackGroup } from "@/lib/feedback";
 import { useRemote } from "@/lib/useRemote";
 
@@ -25,6 +26,8 @@ type Tab = "open" | "closed";
  * 이 화면의 일은 두 가지다.
  * - 아직 보지 않은 의견을 작업 요청 글로 복사한다. 그 글을 에이전트에게 그대로 넘긴다 (lib/feedback.ts의 workRequest).
  *   고칠 곳(콘텐츠 저장소의 레슨과 문제 키), 그때의 글, 학습자의 답과 판정이 함께 들어간다
+ * - 묶음마다 "열어 보기"로 의견이 가리키는 문제를 학습자가 보는 화면으로 연다 (/admin/content, 2026-12-18).
+ *   의견을 남긴 화면과 같은 방식으로 열린다: 문제 풀이, 빈칸 채우기, 말로 답하기, 카드. 레슨 본문은 레슨의 그 구역
  * - 작업이 끝난 의견의 상태를 바꾼다: 반영했어요, 반영하지 않아요. 잘못 눌렀으면 다시 연다
  * 지표 화면처럼 운영자 한 명이 데스크톱에서 본다. 누가 쓴 의견인지는 보이지 않는다.
  * 색은 라벤더만 쓴다. 민트와 산호는 판정 색이라 상태를 나타내는 데 쓰지 않는다
@@ -176,6 +179,7 @@ function GroupCard({
   onMark: (id: number, status: FeedbackStatus) => void;
 }) {
   const first = group.rows[0];
+  const href = feedbackHref(first);
   return (
     <section className="card px-5 py-4" aria-label={groupTitle(group)}>
       <div className="flex items-start justify-between gap-4">
@@ -188,7 +192,20 @@ function GroupCard({
           {group.kind !== "lesson" && <p className="mt-2 text-[13px] leading-relaxed text-sub">{first.targetText}</p>}
           <p className="mt-1 text-[12px] leading-relaxed text-muted">고칠 곳: {fixPlace(group).replaceAll("`", "")}</p>
         </div>
-        <CopyButton rows={group.rows} label="이 묶음만 복사" />
+        <div className="flex shrink-0 items-start gap-1.5">
+          {/* 지금의 문제를 학습자가 보는 화면으로 연다. 고친 뒤라면 위의 글(그때의 글)과 다를 수 있다 */}
+          {href && (
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-full border border-accent-line px-3 py-1 text-[12px] font-medium whitespace-nowrap text-accent-ink hover:bg-accent-soft active:bg-accent-soft"
+            >
+              {group.kind === "lesson" ? "레슨에서 열어 보기" : "지금의 문제 열어 보기"}
+            </a>
+          )}
+          <CopyButton rows={group.rows} label="이 묶음만 복사" />
+        </div>
       </div>
       <ul className="mt-3">
         {group.rows.map((row) => (

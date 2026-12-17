@@ -45,8 +45,8 @@ public class AdminAccess {
         return adminIds;
     }
 
-    /** 관리자면 그 사용자 id, 아니면 없는 주소와 같은 404 */
-    long require(HttpServletRequest request) throws NoResourceFoundException {
+    /** 관리자면 그 사용자 id, 아니면 없는 주소와 같은 404. 다른 모듈의 관리자 API도 쓴다 (learning의 콘텐츠 미리보기) */
+    public long require(HttpServletRequest request) throws NoResourceFoundException {
         return users.find(request)
                 .filter(adminIds::contains)
                 .orElseThrow(() -> new NoResourceFoundException(HttpMethod.valueOf(request.getMethod()),

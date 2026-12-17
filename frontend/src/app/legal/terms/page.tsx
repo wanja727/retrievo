@@ -22,7 +22,7 @@ export default function TermsOfServicePage() {
   return (
     <LegalPage
       title="이용약관"
-      effective="2026년 12월 15일"
+      effective="2026년 12월 18일"
       intro={
         <>
           Retrievo를 쓰기 전에 읽어 주세요. {LOGINS}로 로그인하면 이 약관과{" "}
@@ -86,7 +86,7 @@ export default function TermsOfServicePage() {
         <Bullets
           items={[
             "AI 채점은 학습을 돕는 참고 결과예요. 틀리게 판정할 수 있어요",
-            "빠졌다고 판정된 포인트를 실제로 말했다면 '맞게 말했어요'로 바로잡을 수 있고, 그 기록은 채점 기준을 고치는 데 써요",
+            "판정이 이상하면 문제 화면의 '의견 보내기'로 알려 주세요. 보낸 의견은 채점 기준을 고치는 데 써요",
             "채점 결과는 면접 합격이나 실력을 보증하지 않아요",
             "채점에는 하루 횟수 한도가 있고, 채점할 수 없을 때는 스스로 체크로 넘어가요",
           ]}

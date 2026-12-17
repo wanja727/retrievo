@@ -7,6 +7,7 @@ import { mockCards } from "./mockCards";
 import {
   ApiError,
   DEFAULT_PACE,
+  type AdminLesson,
   type ConceptStatus,
   type DayActivity,
   type ExplanationRequest,
@@ -360,50 +361,6 @@ function reviewNext(target: MockReview, passed: boolean): ReviewNext {
 const explained = new Map<string, ExplanationResult>();
 let nextExplanationId = 1;
 
-/** 인정으로 놓친 복습을 통과로 바로잡기 전의 개념 진행 상태. 인정을 되돌리면 이 값으로 돌아간다 (백엔드의 review_check_correction) */
-const beforeCorrection = new Map<number, (typeof progress)[number] | undefined>();
-
-/**
- * 빠졌다고 판정된 포인트를 인정하거나 그 인정을 되돌린다 (백엔드 ExplanationService.accept, withdraw와 같은 방향).
- * 통과 여부가 바뀌고 그 답이 일정에 반영된 복습이었으면 일정도 바꾼다
- */
-async function overridePoint(answerId: number, pointIndex: number, accept: boolean): Promise<ExplanationResult> {
-  const entry = [...explained.entries()].find(([, r]) => r.id === answerId);
-  if (!entry) throw new ApiError(404, "없는 답이다");
-  const [clientSubmissionId, before] = entry;
-  // 빈칸 답은 서버가 힌트를 봤거나 비워 둔 줄을 거절한다. 여기서는 화면이 그런 줄에 버튼을 내지 않는 것에 기댄다
-  if (before.method === "SELF" || before.points[pointIndex]?.included !== false) {
-    throw new ApiError(409, "바로잡을 판정이 없다");
-  }
-  const accepted = before.accepted.filter((i) => i !== pointIndex);
-  if (accept) accepted.push(pointIndex);
-  accepted.sort((a, b) => a - b);
-  const passed = before.points.every((p, i) => p.included || accepted.includes(i));
-
-  let { review } = before;
-  let record: ExplanationResult["record"] = null;
-  const target = reviews.find((r) => r.item.lessonKey === before.lessonKey && r.item.anchor === before.anchor);
-  if (review && target && passed !== before.passed) {
-    checksCorrectToday += passed ? 1 : -1;
-    const conceptId = target.conceptId;
-    if (passed) {
-      if (conceptId !== undefined) beforeCorrection.set(answerId, progress[conceptId]);
-      const best = conceptId === undefined ? 0 : (progress[conceptId]?.best ?? 0);
-      review = reviewNext(target, true);
-      const after = conceptId === undefined ? 0 : (progress[conceptId]?.best ?? 0);
-      record = after > best ? { before: best, after } : null;
-    } else {
-      const saved = beforeCorrection.get(answerId);
-      if (conceptId !== undefined && saved) progress[conceptId] = saved;
-      beforeCorrection.delete(answerId);
-      review = reviewNext(target, false);
-    }
-  }
-  const result: ExplanationResult = { ...before, accepted, passed, review, record };
-  explained.set(clientSubmissionId, result);
-  return delay(result);
-}
-
 /** 빈칸 채우기로 낸 답. 줄마다 모든 빈칸을 맞혔는지, 힌트를 봐도 되는 만큼만 봤는지 다시 판정한다 (백엔드 ExplanationService.blanked와 같은 방향) */
 function blanked(target: MockReview, request: ExplanationRequest): Promise<ExplanationResult> {
   const lines = target.item.blanks ?? [];
@@ -426,7 +383,6 @@ function blanked(target: MockReview, request: ExplanationRequest): Promise<Expla
     passed,
     method: "BLANK",
     points,
-    accepted: [],
     modelAnswer: target.modelAnswer,
     lessonKey: target.item.lessonKey,
     lessonTitle: target.item.lessonTitle,
@@ -457,7 +413,6 @@ function practiced(request: ExplanationRequest): Promise<ExplanationResult> {
     passed: points.every((p) => p.included),
     method: request.selfChecks ? "SELF" : "AI",
     points,
-    accepted: [],
     modelAnswer: card.modelAnswer,
     lessonKey: card.lessonKey,
     lessonTitle: card.lessonTitle,
@@ -594,7 +549,6 @@ export const mockApi: RetrievoApi = {
       passed,
       method: request.selfChecks ? "SELF" : "AI",
       points,
-      accepted: [],
       modelAnswer: target.modelAnswer,
       lessonKey: target.item.lessonKey,
       lessonTitle: target.item.lessonTitle,
@@ -606,10 +560,6 @@ export const mockApi: RetrievoApi = {
     // 모델이 채점하는 데 걸리는 시간을 흉내 낸다
     return new Promise((resolve) => setTimeout(() => resolve(result), request.selfChecks ? 150 : 1200));
   },
-
-  acceptPoint: (answerId, pointIndex) => overridePoint(answerId, pointIndex, true),
-
-  withdrawPoint: (answerId, pointIndex) => overridePoint(answerId, pointIndex, false),
 
   // 주소에 ?empty를 붙이면 아직 배운 질문이 없는 화면을 본다
   cards: () => delay(new URLSearchParams(window.location.search).has("empty") ? [] : mockCards.map((c) => ({ ...c }))),
@@ -902,4 +852,101 @@ export const mockApi: RetrievoApi = {
     row.resolvedAt = status === "OPEN" ? null : new Date().toISOString();
     await delay(undefined);
   },
+
+  adminContent: () => delay(mockContent()),
+
+  // 채점만 한다. 기록은 건드리지 않는다
+  adminAnswer: async (request) => {
+    const q = questions.find((it) => it.questionVersionId === request.questionVersionId);
+    if (!q) throw new ApiError(404, "자동 채점하는 문제가 아니다");
+    return delay<SubmissionResult>({
+      submissionId: 0,
+      correct: isCorrect(q.type, request.selected, q.answer),
+      selected: request.selected,
+      answer: q.answer,
+      explanation: q.explanation,
+      sourceUrl: q.sourceUrl,
+      delayedCheck: false,
+      record: null,
+      retrievals: 0,
+      review: null,
+    });
+  },
+
+  adminExplain: async (request) => {
+    const target = reviews.find((r) => r.item.coreQuestionId === request.coreQuestionId);
+    if (!target) throw new ApiError(404, "없는 질문이다");
+    const answer = request.answer ?? "";
+    if (answer.includes("채점 실패")) {
+      await delay(null);
+      throw new ApiError(503, "지금은 채점할 수 없다");
+    }
+    const lines = target.item.blanks ?? [];
+    const points = request.blankInputs
+      ? (blankPoints({ blanks: lines }) ?? []).map((point, i) => ({
+          point: lines[i],
+          included: (request.blankHints?.[i] ?? 0) <= freeHints(false) && gradePoint(point, request.blankInputs?.[i] ?? [], 0).right.every(Boolean),
+          comment: "",
+        }))
+      : target.points.map((point, i) => {
+          const included = request.selfChecks ? request.selfChecks[i] === true : target.keywords[i].some((k) => answer.includes(k));
+          const comment = request.selfChecks ? "" : included ? "답에 이 내용이 들어 있어요." : "이 내용은 답에서 찾지 못했어요.";
+          return { point, included, comment };
+        });
+    const result: ExplanationResult = {
+      id: 0,
+      passed: points.every((p) => p.included),
+      method: request.blankInputs ? "BLANK" : request.selfChecks ? "SELF" : "AI",
+      points,
+      modelAnswer: target.modelAnswer,
+      lessonKey: target.item.lessonKey,
+      lessonTitle: target.item.lessonTitle,
+      anchor: target.item.anchor,
+      review: null,
+      record: null,
+    };
+    return new Promise((resolve) => setTimeout(() => resolve(result), request.answer ? 1200 : 150));
+  },
 };
+
+/** 관리자의 콘텐츠 둘러보기에 주는 예시: 레슨마다 복습 예시의 질문과 문제 예시를 묶는다. 키는 예시 의견(mockAdmin.ts)과 맞춘다 */
+function mockContent(): AdminLesson[] {
+  return lessons.map((lesson) => {
+    const key = `dev/${lesson.key}`;
+    const cores = reviews.filter((r) => r.item.lessonKey === lesson.key);
+    return {
+      id: lesson.id,
+      key,
+      slug: lesson.key,
+      unit: lesson.unit,
+      title: lesson.title,
+      coreQuestions: cores.map((r) => ({
+        id: r.item.coreQuestionId,
+        key: `${key}/${r.item.anchor}`,
+        anchor: r.item.anchor,
+        text: r.item.text,
+        answer: r.modelAnswer || null,
+        points: r.points.length > 0 ? r.points : null,
+        blanks: r.item.blanks ?? null,
+        active: true,
+      })),
+      problems: questions
+        .filter((q) => q.lessonId === lesson.id)
+        .map((q, i) => {
+          const core = cores.find((r) => r.problemId === q.questionVersionId) ?? (i === 0 ? cores[0] : undefined);
+          return {
+            ...view(q),
+            key: q.questionVersionId === 101 ? `${key}/lazy-loop-count` : `${key}/p${q.questionVersionId}`,
+            coreQuestionKey: core ? `${key}/${core.item.anchor}` : null,
+            purpose: "JUDGMENT" as const,
+            status: "REVIEWED" as const,
+            lessonDay: !cores.some((r) => r.problemId === q.questionVersionId),
+            answer: q.answer,
+            explanation: q.explanation,
+            sourceUrl: q.sourceUrl,
+            checklist: null,
+          };
+        }),
+    };
+  });
+}

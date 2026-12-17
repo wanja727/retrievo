@@ -367,7 +367,7 @@ class ReviewLoopTest extends IntegrationTest {
     }
 
     @Test
-    void 빈칸을_틀리거나_힌트를_더_보면_놓친_것이고_힌트_없이_적은_줄만_같은_뜻으로_인정할_수_있다() throws Exception {
+    void 빈칸을_틀리거나_힌트를_더_보면_놓친_것이다() throws Exception {
         answerProblem("a1", "1", "LESSON");
         nextDays(1);
 
@@ -377,33 +377,6 @@ class ReviewLoopTest extends IntegrationTest {
         assertThat(result.get("points").get(0).get("included").asBoolean()).isFalse();
         assertThat(result.get("points").get(1).get("included").asBoolean()).isFalse();
         assertThat(progress("q1")).containsEntry("stage", 1).containsEntry("misses", 1);
-        long answerId = result.get("id").asLong();
-
-        // 힌트를 본 줄은 혼자 꺼낸 것이 아니라 인정할 수 없다
-        acceptLine(answerId, 0).andExpect(status().isConflict());
-        // 힌트 없이 적은 줄은 인정할 수 있다. 다른 줄이 남아 있어 아직 놓친 것이다
-        JsonNode accepted = body(acceptLine(answerId, 1));
-        assertThat(accepted.get("accepted")).hasSize(1);
-        assertThat(accepted.get("passed").asBoolean()).isFalse();
-        assertThat(count("point_override")).isEqualTo(1);
-    }
-
-    @Test
-    void 틀렸다고_나온_줄을_같은_뜻으로_인정해_모두_맞으면_놓친_복습이_통과로_바뀐다() throws Exception {
-        answerProblem("a1", "1", "LESSON");
-        nextDays(1);
-
-        JsonNode result = body(blanks("q1", "[[\"첫\"], [\"2번째\"]]", "[0, 0]"));
-        assertThat(result.get("passed").asBoolean()).isFalse();
-        JsonNode accepted = body(acceptLine(result.get("id").asLong(), 1));
-        assertThat(accepted.get("passed").asBoolean()).isTrue();
-        assertThat(accepted.get("review").get("stage").asInt()).isEqualTo(2);
-        assertThat(progress("q1")).containsEntry("stage", 2).containsEntry("misses", 0);
-
-        // 비워 둔 칸이 있는 줄은 같은 뜻으로 적은 것이 아니다
-        nextDays(2);
-        JsonNode empty = body(blanks("q1", "[[\"첫\"], [\"\"]]", "[0, 0]"));
-        acceptLine(empty.get("id").asLong(), 1).andExpect(status().isConflict());
     }
 
     @Test
@@ -906,11 +879,6 @@ class ReviewLoopTest extends IntegrationTest {
                 {"clientSubmissionId": "%s", "coreQuestionId": %d, "blankInputs": %s, "blankHints": %s}
                 """.formatted(UUID.randomUUID(), coreQuestionId(coreKey), inputs, hints);
         return postExplanation(body);
-    }
-
-    private ResultActions acceptLine(long answerId, int line) throws Exception {
-        return mvc.perform(put("/api/me/reviews/explanations/" + answerId + "/points/" + line + "/override")
-                .header("X-Dev-User-Id", userId).with(csrf()));
     }
 
     private ResultActions selfCheck(String coreKey, String checks) throws Exception {

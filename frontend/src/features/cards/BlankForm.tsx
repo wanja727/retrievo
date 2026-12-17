@@ -455,25 +455,19 @@ export function useBlankForm(
  * 채점한 줄들. 줄마다 맞혔는지를 표로 알리고, 빈칸 자리에 정답을 채워 보이며, 틀린 칸에는 무엇을 적었는지를 단다.
  * 문장 끝 괄호의 풀이는 여기서 처음 보인다.
  * 받아 주는 다른 답(같은 뜻의 말, 다른 표기)도 줄 밑에 함께 보인다.
- * accepted: 틀렸다고 나왔지만 같은 뜻으로 적었다고 인정한 줄. 맞힌 줄로 보인다. extra: 줄 아래에 붙이는 것 (인정하는 버튼)
  */
 export function BlankLines({
   points,
   graded,
-  accepted = [],
-  extra,
 }: {
   points: BlankPoint[];
   graded: BlankGraded;
-  accepted?: readonly number[];
-  extra?: (line: number) => ReactNode;
 }) {
   return (
     <ol className="flex flex-col gap-4">
       {points.map((point, p) => {
         const result = graded.results[p];
-        const took = accepted.includes(p);
-        const ok = took || result.right.every(Boolean);
+        const ok = result.right.every(Boolean);
         let b = -1;
         const missed = blanksOf(point).flatMap((blank, j) =>
           result.right[j] ? [] : [{ answer: shownAnswer(blank), typed: graded.inputs[p][j].trim() }],
@@ -501,7 +495,7 @@ export function BlankLines({
                   <span
                     key={i}
                     className={`mx-0.5 rounded-md px-1.5 py-0.5 ${
-                      took || result.right[b] ? "bg-ok-soft text-ok-ink" : "bg-wrong-soft text-wrong-ink"
+                      result.right[b] ? "bg-ok-soft text-ok-ink" : "bg-wrong-soft text-wrong-ink"
                     }`}
                   >
                     {shownAnswer(part)}
@@ -531,7 +525,6 @@ export function BlankLines({
                 <Inline text={point.aside} />
               </p>
             )}
-            {extra?.(p)}
           </li>
         );
       })}

@@ -4,7 +4,6 @@ import app.retrievo.common.ServiceDates;
 import app.retrievo.grading.AnswerGrader;
 import app.retrievo.grading.AnswerGrader.Grade;
 import app.retrievo.grading.AnswerGrader.GradingFailedException;
-import app.retrievo.learning.CoreQuestionProgresses.Check;
 import app.retrievo.learning.CoreQuestionProgresses.Core;
 import app.retrievo.learning.ExplanationAnswers.Method;
 import app.retrievo.learning.ExplanationAnswers.NewAnswer;
@@ -43,10 +42,8 @@ import org.springframework.web.server.ResponseStatusException;
  *       같은 날 다시 답한 것은 연습이다 (첫 답으로 일정이 이미 내일 이후로 옮겨졌다)
  *   <li>모델을 부르는 동안에는 DB 트랜잭션을 잡지 않는다. 몇 초가 걸리는 호출이 커넥션을 붙들지 않게 한다
  *   <li>모델을 부를 수 없으면 503, 하루 한도를 넘으면 429를 준다. 화면은 스스로 체크하기로 넘어간다
- *   <li>모델이 빠졌다고 판정한 포인트를 학습자가 "맞게 말했어요"라고 인정할 수 있다 ({@link #accept}).
- *       인정한 포인트는 통과로 센다. 포인트 문장이 사실을 여럿 묶어 요구할 때 맞게 말한 답이 떨어지는 것을 막는 안전망이다
- *   <li>빈칸에서 틀렸다고 나온 줄도 "같은 뜻으로 적었어요"라고 인정할 수 있다. 받아 줄 말을 다 적어 둘 수 없어서다.
- *       힌트를 봤거나 비워 둔 칸이 있는 줄은 인정할 수 없다. 인정한 기록(point_override)은 받아 줄 답을 넓히는 자료다
+ *   <li>판정은 채점한 그대로다. 학습자가 판정을 바로잡던 기능("맞게 말했어요", "같은 뜻으로 적었어요")은 뺐다 (2026-12-18).
+ *       채점이 이상하면 의견으로 받아 포인트 문장과 받아 줄 답을 고친다 (feedback). 그때까지의 기록은 point_override에 남아 있다
  * </ul>
  */
 @Service
@@ -56,7 +53,6 @@ class ExplanationService {
 
     private final CoreQuestionProgresses progresses;
     private final ExplanationAnswers answers;
-    private final PointOverrides overrides;
     private final AnswerGrader grader;
     private final TransactionTemplate transaction;
     private final Clock clock;
@@ -65,14 +61,13 @@ class ExplanationService {
     private final GradingIncidents incidents;
     private final ObjectMapper json;
 
-    ExplanationService(CoreQuestionProgresses progresses, ExplanationAnswers answers, PointOverrides overrides,
+    ExplanationService(CoreQuestionProgresses progresses, ExplanationAnswers answers,
             AnswerGrader grader, TransactionTemplate transaction, Clock clock,
             @Value("${retrievo.grading.model}") String model, Plans plans, GradingIncidents incidents,
             ObjectMapper json) {
         this.json = json;
         this.progresses = progresses;
         this.answers = answers;
-        this.overrides = overrides;
         this.grader = grader;
         this.transaction = transaction;
         this.clock = clock;
@@ -83,13 +78,12 @@ class ExplanationService {
 
     /**
      * 설명 답의 결과. 포인트와 모범 답은 답을 낸 뒤에야 받는다.
-     * points: 채점한 그대로의 판정. accepted: 빠졌다고 판정됐지만 학습자가 "맞게 말했어요"라고 인정한 포인트의 자리(0부터).
-     * passed: 모든 포인트가 들어 있거나 인정되었는지.
+     * points: 채점한 그대로의 판정. passed: 모든 포인트가 들어 있는지.
      * lessonKey, anchor: 빠진 포인트가 있을 때 다시 읽을 레슨과 그 질문의 구간 id.
      * review: 이 답이 복습으로 일정에 반영되었으면 그 뒤의 일정, 연습이면 null.
      * record: 이 답으로 레슨의 기억 기록(가장 높이 도달한 단계)이 늘었으면 전과 후, 아니면 null (ADR-025)
      */
-    public record Result(long id, boolean passed, String method, List<PointView> points, List<Integer> accepted,
+    public record Result(long id, boolean passed, String method, List<PointView> points,
             String modelAnswer, String lessonKey, String lessonTitle, String anchor, ReviewNext review,
             SubmissionResult.RecordUp record) {
     }
@@ -106,7 +100,7 @@ class ExplanationService {
     Result submit(long userId, ExplanationRequest request) {
         Optional<Saved> existing = answers.find(userId, request.clientSubmissionId());
         if (existing.isPresent()) {
-            return toResult(existing.get(), overrides.indexes(existing.get().id()), null, null);
+            return toResult(existing.get(), null, null);
         }
         Core core = explainable(userId, request.coreQuestionId());
         Instant now = clock.instant();
@@ -132,96 +126,13 @@ class ExplanationService {
                         .orElse(null);
                 int bestAfter = progresses.lessonBestStage(userId, core.lessonId());
                 return toResult(new Saved(id, core.id(), answer.method(), answer.answerText(), answer.points(),
-                        answer.passed()), List.of(), review, recordUp(bestBefore, bestAfter));
+                        answer.passed()), review, recordUp(bestBefore, bestAfter));
             });
         } catch (DataIntegrityViolationException e) {
             return answers.find(userId, request.clientSubmissionId())
-                    .map(saved -> toResult(saved, overrides.indexes(saved.id()), null, null))
+                    .map(saved -> toResult(saved, null, null))
                     .orElseThrow(() -> e);
         }
-    }
-
-    /**
-     * 모델이 빠졌다고 판정한 포인트를 학습자가 "맞게 말했어요"라고 인정한다. 그 기록을 남기고 그 포인트를 통과로 센다.
-     * 그래서 모든 포인트가 통과가 되었고 이 답이 놓친 것으로 일정에 반영된 복습이면, 그 복습을 통과로 바로잡는다
-     * ({@link CoreQuestionProgresses#correctCheck}). 같은 인정을 다시 보내도 한 번만 반영한다.
-     * 그 뒤에 같은 질문을 또 복습했으면 기록만 남긴다 (일정은 이미 다음으로 넘어갔다)
-     */
-    Result accept(long userId, long answerId, int pointIndex) {
-        return override(userId, answerId, pointIndex, true);
-    }
-
-    /**
-     * 인정을 되돌린다. 기록을 지우고, 인정으로 통과가 되었던 복습은 다시 놓친 것으로 돌려놓는다
-     * ({@link CoreQuestionProgresses#revertCheck}). 그 뒤에 같은 질문을 또 복습했으면 되돌릴 수 없다 (409)
-     */
-    Result withdraw(long userId, long answerId, int pointIndex) {
-        return override(userId, answerId, pointIndex, false);
-    }
-
-    /**
-     * review에는 이 답이 반영된 복습이 그 질문의 가장 최근 복습일 때 지금의 일정을 담는다.
-     * record는 이번 요청으로 레슨의 기억 기록이 늘었을 때만 담는다 (같은 인정을 다시 보낸 응답에는 없다)
-     */
-    private Result override(long userId, long answerId, int pointIndex, boolean accept) {
-        Instant now = clock.instant();
-        LocalDate today = ServiceDates.of(now);
-        return transaction.execute(status -> {
-            Saved saved = answers.lock(userId, answerId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 답이다"));
-            if (saved.method() == Method.SELF) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "스스로 체크한 답에는 바로잡을 판정이 없다");
-            }
-            if (pointIndex < 0 || pointIndex >= saved.points().size()) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 포인트다");
-            }
-            PointView point = saved.points().get(pointIndex);
-            if (point.included()) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 말했다고 판정된 포인트다");
-            }
-            if (accept && saved.method() == Method.BLANK && !typedAlone(saved.answerText(), pointIndex)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "힌트를 봤거나 비워 둔 칸이 있는 줄은 인정할 수 없다");
-            }
-            long coreQuestionId = saved.coreQuestionId();
-            if (accept) {
-                overrides.insert(userId, answerId, coreQuestionId, pointIndex, point, saved.answerText(), now);
-            } else {
-                overrides.delete(answerId, pointIndex);
-            }
-            List<Integer> accepted = overrides.indexes(answerId);
-            boolean passed = passed(saved.points(), accepted);
-
-            // 일정에 반영된 복습이고 그 뒤에 또 복습하지 않았을 때만 일정을 바꾼다
-            Check check = progresses.lockCheck(userId, coreQuestionId, answerId).orElse(null);
-            if (check == null || !check.latest()) {
-                if (check != null && check.passed() && !passed) {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT, "이 질문은 그 뒤에 다시 복습해서 되돌릴 수 없다");
-                }
-                return toResult(saved, accepted, null, null);
-            }
-            SubmissionResult.RecordUp record = null;
-            if (check.passed() != passed) {
-                long lessonId = progresses.lessonId(coreQuestionId);
-                int bestBefore = progresses.lessonBestStage(userId, lessonId);
-                if (passed) {
-                    progresses.correctCheck(userId, coreQuestionId, check, today, now);
-                } else {
-                    progresses.revertCheck(userId, coreQuestionId, check, today, now);
-                }
-                record = recordUp(bestBefore, progresses.lessonBestStage(userId, lessonId));
-            }
-            return toResult(saved, accepted, ReviewNext.of(progresses.current(userId, coreQuestionId)), record);
-        });
-    }
-
-    /** 모든 포인트가 들어 있거나, 빠졌어도 학습자가 인정했으면 통과다 */
-    private static boolean passed(List<PointView> points, List<Integer> accepted) {
-        for (int i = 0; i < points.size(); i++) {
-            if (!points.get(i).included() && !accepted.contains(i)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static SubmissionResult.RecordUp recordUp(int bestBefore, int bestAfter) {
@@ -253,6 +164,23 @@ class ExplanationService {
      * 단계는 지금의 일정에서 읽는다: 졸업 확인을 앞둔 질문만 힌트 없이 맞혀야 한다. 적은 말과 힌트는 그대로 남긴다
      */
     private NewAnswer blanked(long userId, Core core, ExplanationRequest request, LocalDate today, Instant now) {
+        int freeHints = CoreQuestionSchedule.freeHints(progresses.current(userId, core.id()).next().stage());
+        BlankJudged judged = judgeBlanks(core, request, freeHints);
+        String text;
+        try {
+            text = json.writeValueAsString(new BlankAnswer(judged.typed(), request.blankHints()));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        return new NewAnswer(userId, core.id(), request.clientSubmissionId(), Method.BLANK, text, judged.points(),
+                passed(judged.points()), null, null, null, null, today, now);
+    }
+
+    /** 빈칸에 적은 말(다듬은 것)과 줄마다의 판정 */
+    private record BlankJudged(List<List<String>> typed, List<PointView> points) {
+    }
+
+    private static BlankJudged judgeBlanks(Core core, ExplanationRequest request, int freeHints) {
         if (!core.hasBlanks()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "빈칸 문장이 없는 질문이다");
         }
@@ -263,28 +191,21 @@ class ExplanationService {
                 || hints.contains(null)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "줄마다 적은 답과 힌트를 하나씩 보낸다");
         }
-        int freeHints = CoreQuestionSchedule.freeHints(progresses.current(userId, core.id()).next().stage());
         List<List<String>> typed = new ArrayList<>();
         List<PointView> points = new ArrayList<>();
-        boolean passed = true;
         for (int i = 0; i < lines.size(); i++) {
             List<String> row = inputs.get(i).stream().map(v -> clip(v == null ? "" : v.strip())).toList();
             if (row.size() != Blanks.answers(lines.get(i)).size()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "빈칸마다 답을 하나씩 보낸다");
             }
-            boolean included = hints.get(i) <= freeHints && Blanks.lineRight(lines.get(i), row);
             typed.add(row);
-            points.add(new PointView(lines.get(i), included, ""));
-            passed &= included;
+            points.add(new PointView(lines.get(i), hints.get(i) <= freeHints && Blanks.lineRight(lines.get(i), row), ""));
         }
-        String text;
-        try {
-            text = json.writeValueAsString(new BlankAnswer(typed, hints));
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException(e);
-        }
-        return new NewAnswer(userId, core.id(), request.clientSubmissionId(), Method.BLANK, text, points, passed,
-                null, null, null, null, today, now);
+        return new BlankJudged(typed, points);
+    }
+
+    private static boolean passed(List<PointView> points) {
+        return points.stream().allMatch(PointView::included);
     }
 
     /** 빈칸 하나에 적는 말은 낱말 하나다. 길게 온 것은 잘라 남긴다 */
@@ -292,17 +213,13 @@ class ExplanationService {
         return input.length() > 100 ? input.substring(0, 100) : input;
     }
 
-    /** 그 줄을 힌트 없이, 비운 칸 없이 적었는가. 그래야 "같은 뜻으로 적었어요"가 성립한다 */
-    private boolean typedAlone(String answerText, int line) {
-        try {
-            BlankAnswer answer = json.readValue(answerText, BlankAnswer.class);
-            return answer.hints().get(line) == 0 && answer.inputs().get(line).stream().noneMatch(String::isBlank);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("빈칸 답을 읽을 수 없다: " + answerText, e);
-        }
+    private NewAnswer selfChecked(long userId, Core core, ExplanationRequest request, LocalDate today, Instant now) {
+        List<PointView> points = selfPoints(core, request);
+        return new NewAnswer(userId, core.id(), request.clientSubmissionId(), Method.SELF, null, points,
+                passed(points), null, null, null, null, today, now);
     }
 
-    private NewAnswer selfChecked(long userId, Core core, ExplanationRequest request, LocalDate today, Instant now) {
+    private static List<PointView> selfPoints(Core core, ExplanationRequest request) {
         List<Boolean> checks = request.selfChecks();
         if (checks.size() != core.points().size() || checks.contains(null)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "포인트마다 하나씩 체크한다");
@@ -311,8 +228,52 @@ class ExplanationService {
         for (int i = 0; i < checks.size(); i++) {
             points.add(new PointView(core.points().get(i), checks.get(i), ""));
         }
-        return new NewAnswer(userId, core.id(), request.clientSubmissionId(), Method.SELF, null, points,
-                !checks.contains(false), null, null, null, null, today, now);
+        return points;
+    }
+
+    /**
+     * 관리자의 콘텐츠 미리보기 ({@link ContentPreviewController}). 학습자의 제출과 같은 판정을 하되 아무것도 남기지 않는다:
+     * 답, 복습 일정, 채점 사고 기록 어디에도 쓰지 않고, 배웠는지와 요금제와 하루 한도도 보지 않는다. 꺼진 질문도 본다.
+     * 빈칸의 힌트는 첫 복습의 기준으로 본다 (첫 힌트까지는 통과). 글로 낸 답은 채점 모델을 실제로 부른다.
+     * 그 비용은 explanation_answer에 남지 않아서 운영 지표의 채점 비용에 잡히지 않는다
+     */
+    Result preview(ExplanationRequest request) {
+        Core core = progresses.findAny(request.coreQuestionId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 질문이다"));
+        Method method;
+        List<PointView> points;
+        if (request.blankInputs() != null) {
+            method = Method.BLANK;
+            points = judgeBlanks(core, request, CoreQuestionSchedule.freeHints(1)).points();
+        } else if (!core.hasPoints()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "포인트를 적지 않은 질문이다");
+        } else if (request.selfChecks() != null) {
+            method = Method.SELF;
+            points = selfPoints(core, request);
+        } else {
+            method = Method.AI;
+            String text = request.answer() == null ? "" : request.answer().strip();
+            if (text.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "답을 적거나 포인트를 스스로 체크한다");
+            }
+            if (text.length() > AnswerGrader.MAX_ANSWER_LENGTH) {
+                text = text.substring(0, AnswerGrader.MAX_ANSWER_LENGTH);
+            }
+            Grade grade;
+            try {
+                grade = grader.grade(core.text(), core.points(), text);
+            } catch (GradingFailedException e) {
+                log.warn("미리보기에서 채점하지 못했다 (질문 {}): {}", core.id(), e.getMessage());
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 채점할 수 없다");
+            }
+            points = new ArrayList<>();
+            for (int i = 0; i < core.points().size(); i++) {
+                AnswerGrader.PointResult result = grade.results().get(i);
+                points.add(new PointView(core.points().get(i), result.included(), result.comment()));
+            }
+        }
+        return new Result(0, passed(points), method.name(), points, core.answer(), core.lessonKey(),
+                core.lessonTitle(), core.key(), null, null);
     }
 
     private NewAnswer graded(long userId, Core core, ExplanationRequest request, LocalDate today, Instant now) {
@@ -355,11 +316,10 @@ class ExplanationService {
     }
 
     /** 이미 기록된 답을 다시 돌려줄 때는 review가 null이다 (일정이 바뀐 것은 처음 한 번뿐이다) */
-    private Result toResult(Saved saved, List<Integer> accepted, ReviewNext review,
-            SubmissionResult.RecordUp record) {
+    private Result toResult(Saved saved, ReviewNext review, SubmissionResult.RecordUp record) {
         Core core = progresses.find(saved.coreQuestionId()).orElse(null);
-        return new Result(saved.id(), passed(saved.points(), accepted), saved.method().name(), saved.points(),
-                accepted, core == null ? null : core.answer(), core == null ? null : core.lessonKey(),
+        return new Result(saved.id(), saved.passed(), saved.method().name(), saved.points(),
+                core == null ? null : core.answer(), core == null ? null : core.lessonKey(),
                 core == null ? null : core.lessonTitle(), core == null ? null : core.key(), review, record);
     }
 

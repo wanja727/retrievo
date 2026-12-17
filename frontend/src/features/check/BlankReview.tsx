@@ -5,8 +5,9 @@ import { BottomActions, PrimaryButton, TextButton } from "@/components/ui/button
 import { FeedbackInline, type FeedbackTarget } from "@/components/ui/Feedback";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { RecordUp } from "@/components/ui/Record";
-import { api, type ExplanationResult, type ReviewItem } from "@/lib/api";
+import type { ExplanationResult, ReviewItem } from "@/lib/api";
 import { rightCount, type BlankPoint, type HintLevel } from "@/lib/blanks";
+import { useSolveApi } from "@/lib/solveApi";
 import { nextReviewLine, serviceDate } from "@/lib/schedule";
 import { BlankLines, useBlankForm, type BlankGraded } from "../cards/BlankForm";
 import { Inline } from "../cards/parts";
@@ -22,8 +23,8 @@ const ENTER_GUARD_MS = 700;
  *
  * - 모든 줄을 맞혀야 통과다. 첫 힌트(초성)까지는 보고 맞혀도 통과이고, 더 본 줄은 맞혔어도 놓친 것이다: 혼자서는 꺼내지 못했다.
  *   마지막 복습(졸업 확인)은 힌트 없이 맞혀야 한다. 봐도 되는 단계는 free로 받는다 (lib/blanks.ts의 freeHints, 2026-12-14)
- * - 틀렸다고 나온 줄은 "같은 뜻으로 적었어요"로 인정할 수 있다. 받아 줄 말을 다 적어 둘 수 없어서다.
- *   힌트를 봤거나 비워 둔 칸이 있는 줄에는 그 버튼이 없다. 인정하면 서버가 일정을 바로잡고, 같은 자리의 버튼으로 되돌린다
+ * - 틀렸다고 나온 줄을 "같은 뜻으로 적었어요"로 인정하던 버튼은 뺐다 (2026-12-18). 받아 줘야 할 말이 빠져 있으면
+ *   아래의 의견 보내기로 받아 빈칸의 답을 넓힌다
  * - 보내지 못했으면 결과를 그대로 두고 다시 보낼 수 있다. 같은 제출 번호라 두 번 반영되지 않는다
  *
  * 다음 질문으로 넘어갈 때는 key를 바꿔 새로 만든다.
@@ -49,7 +50,7 @@ export function BlankReview({
   nextLabel: string;
   /** 결과 화면에서 버튼 아래에 붙이는 안내 */
   nextHint?: string;
-  /** 답이 기록됐을 때 부른다. 결과 화면에서 줄을 인정해 결과가 바뀌면 바뀐 결과로 다시 부른다 */
+  /** 답이 기록됐을 때 부른다 */
   onAnswered: (result: ExplanationResult) => void;
   onNext: () => void;
 }) {
@@ -57,19 +58,18 @@ export function BlankReview({
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [peeking, setPeeking] = useState(false);
-  /** 인정하거나 되돌리는 요청을 보내고 있는 줄 */
-  const [overriding, setOverriding] = useState<number | null>(null);
-  const [overrideError, setOverrideError] = useState<string | null>(null);
   const [enterReady, setEnterReady] = useState(false);
   /** 한 번 만들고 다시 쓴다. 응답을 못 받아 다시 보내도 서버가 처음 결과를 돌려준다 */
   const submissionId = useRef<string | undefined>(undefined);
+
+  const solve = useSolveApi();
 
   const send = async (graded: BlankGraded) => {
     submissionId.current ??= crypto.randomUUID();
     setSending(true);
     setError(null);
     try {
-      const answered = await api.explain({
+      const answered = await solve.explain({
         clientSubmissionId: submissionId.current,
         coreQuestionId: item.coreQuestionId,
         blankInputs: graded.inputs,
@@ -99,21 +99,6 @@ export function BlankReview({
     return () => window.clearTimeout(timer);
   }, [graded]);
 
-  const overrideLine = async (line: number, accept: boolean) => {
-    if (!result || overriding !== null) return;
-    setOverriding(line);
-    setOverrideError(null);
-    try {
-      const changed = accept ? await api.acceptPoint(result.id, line) : await api.withdrawPoint(result.id, line);
-      setResult(changed);
-      onAnswered(changed);
-    } catch (e) {
-      setOverrideError(e instanceof Error ? e.message : "바꾸지 못했어요");
-    } finally {
-      setOverriding(null);
-    }
-  };
-
   const peek = peeking && (
     <LessonPeek lessonKey={item.lessonKey} lessonTitle={item.lessonTitle} anchor={item.anchor} onClose={() => setPeeking(false)} />
   );
@@ -130,9 +115,6 @@ export function BlankReview({
             "적은 답": graded.inputs.map((line, i) => `${i + 1}번 줄: ${line.join(", ") || "(비움)"}`).join("\n"),
             "본 힌트": graded.hints.map((h, i) => `${i + 1}번 줄 ${h}단계`).join(", "),
             판정: judged,
-            ...((result?.accepted ?? []).length > 0
-              ? { "같은 뜻으로 인정한 줄": (result?.accepted ?? []).map((line) => `${line + 1}번`).join(", ") }
-              : {}),
           }
         : { 판정: "답을 내기 전" }),
     },
@@ -140,12 +122,9 @@ export function BlankReview({
 
   if (graded) {
     const { right, total } = rightCount(graded.results);
-    const accepted = result?.accepted ?? [];
     const hinted = graded.results.some((r) => r.hinted);
     const headline = result?.passed
-      ? accepted.length > 0
-        ? "같은 뜻으로 적은 것까지 모두 맞혔어요"
-        : "빈칸을 모두 맞혔어요"
+      ? "빈칸을 모두 맞혔어요"
       : right === total
         ? "힌트를 보고 맞혔어요"
         : `빈칸 ${total}개 가운데 ${right}개를 맞혔어요`;
@@ -159,7 +138,7 @@ export function BlankReview({
           </h1>
           <p className="mx-6 mt-2 text-[15px] leading-relaxed text-muted">
             {result
-              ? `${!result.passed && right === total && hinted ? (free === 0 ? "마지막 복습은 힌트 없이 맞혀야 통과예요. " : "첫 힌트보다 더 본 줄은 놓친 것으로 쳐요. ") : ""}${nextReviewLine(result.review, serviceDate())}`
+              ? `${!result.passed && right === total && hinted ? (free === 0 ? "마지막 복습은 힌트 없이 맞혀야 통과예요. " : "첫 힌트보다 더 본 줄은 놓친 것으로 쳐요. ") : ""}${solve.preview ? "미리보기라 기록하지 않았어요." : nextReviewLine(result.review, serviceDate())}`
               : sending
                 ? "기록하는 중이에요."
                 : "아직 기록하지 못했어요."}
@@ -172,41 +151,8 @@ export function BlankReview({
           )}
 
           <div className="mx-6 mt-6 rounded-2xl border border-line px-4 py-4">
-            <BlankLines
-              points={points}
-              graded={graded}
-              accepted={accepted}
-              extra={(line) => {
-                const took = accepted.includes(line);
-                const lineResult = graded.results[line];
-                // 힌트를 봤거나 비워 둔 칸이 있으면 같은 뜻으로 적은 것이 아니다
-                const can = graded.hints[line] === 0 && !lineResult.right.every(Boolean) && graded.inputs[line].every((v) => v.trim() !== "");
-                if (!result || !can) return null;
-                return (
-                  <>
-                    {took && <p className="mt-1 text-[13px] leading-relaxed text-muted">같은 뜻으로 적었다고 표시했어요.</p>}
-                    <button
-                      type="button"
-                      onClick={() => overrideLine(line, !took)}
-                      // disabled로 막으면 요청하는 동안 초점을 잃는다. 누른 버튼에 초점이 남아야 바로 되돌릴 수 있다
-                      aria-disabled={overriding !== null}
-                      className={`relative mt-2.5 inline-flex h-9 items-center rounded-full border px-3.5 text-[13px] font-semibold transition-[background-color,opacity] duration-150 before:absolute before:inset-x-0 before:-inset-y-1 active:bg-accent-soft aria-disabled:opacity-60 ${
-                        took ? "border-line-strong text-muted" : "border-accent-line text-accent-ink"
-                      }`}
-                    >
-                      {took ? "되돌리기" : "같은 뜻으로 적었어요"}
-                    </button>
-                  </>
-                );
-              }}
-            />
+            <BlankLines points={points} graded={graded} />
           </div>
-          {overrideError && (
-            <p className="mx-6 mt-2 text-[13px] leading-relaxed text-wrong-ink" role="alert">
-              {overrideError}
-            </p>
-          )}
-
           {result && (
             <section className="mx-6 mt-3 rounded-2xl bg-accent-soft px-4 py-3.5" aria-labelledby="blank-review-model-title">
               <h2 id="blank-review-model-title" className="text-[13px] font-medium text-accent-ink">

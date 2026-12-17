@@ -1,5 +1,6 @@
 import {
   ApiError,
+  type AdminLesson,
   type AdminMetrics,
   type ConceptStatus,
   type Home,
@@ -80,14 +81,6 @@ export const httpApi: RetrievoApi = {
   todayReviews: (extra = 0) => request<TodayReviews>(`/api/me/reviews/today${extra > 0 ? `?extra=${extra}` : ""}`),
   explain: (body: ExplanationRequest) =>
     request<ExplanationResult>("/api/me/reviews/explanations", { method: "POST", body: JSON.stringify(body) }),
-  acceptPoint: (answerId: number, pointIndex: number) =>
-    request<ExplanationResult>(`/api/me/reviews/explanations/${answerId}/points/${pointIndex}/override`, {
-      method: "PUT",
-    }),
-  withdrawPoint: (answerId: number, pointIndex: number) =>
-    request<ExplanationResult>(`/api/me/reviews/explanations/${answerId}/points/${pointIndex}/override`, {
-      method: "DELETE",
-    }),
   answerKey: (coreQuestionId: number) => request<AnswerKey>(`/api/me/core-questions/${coreQuestionId}/answer-key`),
   cards: () => request<QuestionCard[]>("/api/me/cards"),
   markCard: (coreQuestionId, on) => request<void>(`/api/me/cards/${coreQuestionId}/mark`, { method: on ? "PUT" : "DELETE" }),
@@ -145,6 +138,19 @@ export const httpApi: RetrievoApi = {
     request<void>(
       `/api/admin/feedback/${id}/status`,
       { method: "PUT", body: JSON.stringify({ status }) },
+      { loginOn401: false },
+    ),
+  adminContent: () => request<AdminLesson[]>("/api/admin/content", undefined, { loginOn401: false }),
+  adminAnswer: (body: TryRequest) =>
+    request<SubmissionResult>(
+      "/api/admin/content/answers",
+      { method: "POST", body: JSON.stringify(body) },
+      { loginOn401: false },
+    ),
+  adminExplain: (body: ExplanationRequest) =>
+    request<ExplanationResult>(
+      "/api/admin/content/explanations",
+      { method: "POST", body: JSON.stringify(body) },
       { loginOn401: false },
     ),
 };

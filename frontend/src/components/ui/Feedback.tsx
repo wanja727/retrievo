@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, type FeedbackCategory, type FeedbackRequest } from "@/lib/api";
 import { CATEGORY_LABEL, categoriesFor, MAX_FEEDBACK_LENGTH } from "@/lib/feedback";
+import { useSolveApi } from "@/lib/solveApi";
 import { CheckIcon } from "./icons";
 
 /*
@@ -207,6 +208,7 @@ export function FeedbackInline({
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const { preview } = useSolveApi();
   const [open, setOpen] = useState(false);
   /** 취소로 닫았으면 초점을 버튼으로 돌려준다 */
   const [closed, setClosed] = useState(false);
@@ -222,6 +224,8 @@ export function FeedbackInline({
     box.current?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
   }, [open]);
 
+  // 관리자의 콘텐츠 미리보기에서는 의견을 받지 않는다
+  if (preview) return null;
   return (
     <div className={className}>
       {!open && (

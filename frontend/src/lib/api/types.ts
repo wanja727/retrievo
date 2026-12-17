@@ -94,7 +94,7 @@ export interface ExplanationRequest {
   practice?: boolean;
 }
 
-/** 설명 답의 결과. 모든 포인트가 들어 있거나, 빠졌어도 내가 맞게 말했다고 인정했어야 통과다 */
+/** 설명 답의 결과. 모든 포인트가 들어 있어야 통과다 */
 export interface ExplanationResult {
   id: number;
   passed: boolean;
@@ -102,8 +102,6 @@ export interface ExplanationResult {
   method: "AI" | "SELF" | "BLANK";
   /** 채점한 그대로의 판정 */
   points: PointView[];
-  /** 빠졌다고 판정됐지만 내가 "맞게 말했어요"라고 인정한 포인트의 자리(0부터). 화면에 보일 값은 lib/verdict.ts */
-  accepted: number[];
   modelAnswer: string;
   lessonKey: string;
   lessonTitle: string;
@@ -385,13 +383,6 @@ export interface RetrievoApi {
   todayReviews(extra?: number): Promise<TodayReviews>;
   /** 핵심 질문에 직접 답한 것을 채점한다. 채점할 수 없으면 ApiError 503, 하루 한도를 넘으면 429 */
   explain(request: ExplanationRequest): Promise<ExplanationResult>;
-  /**
-   * 모델이 빠졌다고 판정한 포인트를 "맞게 말했어요"라고 인정한다. 그래서 모든 포인트가 통과가 되면 놓친 복습도 통과로 바뀐다.
-   * 바뀐 결과를 돌려준다. answerId는 결과의 id, pointIndex는 points에서의 자리
-   */
-  acceptPoint(answerId: number, pointIndex: number): Promise<ExplanationResult>;
-  /** 인정을 되돌린다. 그 뒤에 같은 질문을 다시 복습했으면 ApiError 409 */
-  withdrawPoint(answerId: number, pointIndex: number): Promise<ExplanationResult>;
   /** 스스로 체크할 때 보는 포인트와 모범 답 */
   answerKey(coreQuestionId: number): Promise<AnswerKey>;
   /** 카드 복습에 낼 카드 전부: 배운 질문 가운데 포인트와 모범 답이 있는 것 */
@@ -446,6 +437,48 @@ export interface RetrievoApi {
   adminFeedback(): Promise<FeedbackRow[]>;
   /** 의견의 상태를 바꾼다. 관리자가 아니면 ApiError 404 */
   markFeedback(id: number, status: FeedbackStatus): Promise<void>;
+  /** 모든 레슨의 핵심 질문과 문제. 관리자가 아니면 ApiError 404 (learning/ContentPreviewController.java) */
+  adminContent(): Promise<AdminLesson[]>;
+  /** 관리자가 문제를 풀어 본다. 채점만 하고 기록하지 않는다. 숨긴 문제도 채점한다 */
+  adminAnswer(request: TryRequest): Promise<SubmissionResult>;
+  /** 관리자가 핵심 질문에 답해 본다 (빈칸, 스스로 체크, 글). 채점만 하고 기록하지 않는다. 결과의 id는 0이다 */
+  adminExplain(request: ExplanationRequest): Promise<ExplanationResult>;
+}
+
+/** 관리자의 콘텐츠 둘러보기가 받는 레슨 하나 (learning/ContentPreview.java). key는 "주제/레슨", slug는 레슨 화면의 주소 */
+export interface AdminLesson {
+  id: number;
+  key: string;
+  slug: string;
+  unit: string;
+  title: string;
+  coreQuestions: AdminCoreQuestion[];
+  problems: AdminProblem[];
+}
+
+/** key는 "주제/레슨/q1", anchor는 q1. answer, points, blanks는 적지 않았으면 null. active가 false면 꺼진 질문이다 */
+export interface AdminCoreQuestion {
+  id: number;
+  key: string;
+  anchor: string;
+  text: string;
+  answer: string | null;
+  points: string[] | null;
+  blanks: string[] | null;
+  active: boolean;
+}
+
+/** 문제의 지금 버전과 정답. coreQuestionKey: 이 문제가 나온 핵심 질문. lessonDay: 배운 날에 푸는 문제 (아니면 복습에만 낸다) */
+export interface AdminProblem extends QuestionView {
+  key: string;
+  coreQuestionKey: string | null;
+  purpose: "JUDGMENT" | "PRACTICE";
+  status: "DRAFT" | "REVIEWED" | "HIDDEN";
+  lessonDay: boolean;
+  answer: string | null;
+  explanation: string | null;
+  sourceUrl: string | null;
+  checklist: string[] | null;
 }
 
 /**

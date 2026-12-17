@@ -6,6 +6,7 @@ import { FeedbackInline, type FeedbackTarget } from "@/components/ui/Feedback";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { api, type QuestionView, type SubmissionMode, type SubmissionResult } from "@/lib/api";
 import { choiceOrder, describeAnswer } from "@/lib/grading";
+import { useSolveApi } from "@/lib/solveApi";
 import { choiceIndex, choiceKeys, digitOf, keyTarget, oxOf, plainKey, toggleLine, useKeydown, useShortcuts } from "@/lib/shortcuts";
 import { ChooseStep } from "./ChooseStep";
 import { ResultStep } from "./ResultStep";
@@ -61,6 +62,7 @@ export function QuestionFlow({
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const shortcuts = useShortcuts();
+  const solve = useSolveApi();
 
   const setStep = (s: Step) => {
     setStepState(s);
@@ -95,7 +97,7 @@ export function QuestionFlow({
     try {
       const answered = guest
         ? await api.tryAnswer({ questionVersionId: question.questionVersionId, selected })
-        : await api.submit({
+        : await solve.submit({
             clientSubmissionId: id,
             questionVersionId: question.questionVersionId,
             selected,

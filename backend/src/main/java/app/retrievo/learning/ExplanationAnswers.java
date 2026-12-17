@@ -44,7 +44,7 @@ class ExplanationAnswers {
             LocalDate serviceDate, Instant createdAt) {
     }
 
-    /** 저장된 답. points와 passed는 채점한 그대로다. 학습자가 인정한 포인트({@link PointOverrides})는 들어 있지 않다 */
+    /** 저장된 답. points와 passed는 채점한 그대로다 */
     record Saved(long id, long coreQuestionId, Method method, String answerText, List<PointView> points,
             boolean passed) {
     }
@@ -69,14 +69,6 @@ class ExplanationAnswers {
     Optional<Saved> find(long userId, UUID clientSubmissionId) {
         return jdbc.sql(SAVED_SELECT + "where user_id = ? and client_submission_id = ?")
                 .params(userId, clientSubmissionId)
-                .query(this::toSaved)
-                .optional();
-    }
-
-    /** 판정을 바로잡는 동안 답을 잠근다. 같은 답의 인정이 동시에 와도 일정을 두 번 바꾸지 않는다 */
-    Optional<Saved> lock(long userId, long id) {
-        return jdbc.sql(SAVED_SELECT + "where user_id = ? and id = ? for update")
-                .params(userId, id)
                 .query(this::toSaved)
                 .optional();
     }

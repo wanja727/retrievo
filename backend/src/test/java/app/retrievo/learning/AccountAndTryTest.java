@@ -63,8 +63,19 @@ class AccountAndTryTest extends IntegrationTest {
         }
         clock.advance(Duration.ofDays(1));
         JsonNode missed = body(explain(me, "q1", "포인트1만 말했어요"));
-        body(mvc.perform(put("/api/me/reviews/explanations/" + missed.get("id").asLong() + "/points/1/override")
-                .header("X-Dev-User-Id", me).with(csrf())));
+        // 판정을 바로잡던 기능은 없앴지만 그때의 기록은 표에 남아 있다. 계정을 지우면 함께 지운다
+        jdbc.update("""
+                insert into point_override
+                    (user_id, explanation_answer_id, core_question_id, question_key, point_index, point_text,
+                     answer_text, grader_comment, created_at)
+                select user_id, id, core_question_id, 'dev/review/q1', 1, '포인트', '답', '빠졌어요', now()
+                from explanation_answer where id = ?
+                """, missed.get("id").asLong());
+        jdbc.update("""
+                insert into review_check_correction
+                    (review_check_id, stage, best_stage, misses, due_date, lesson_before, created_at)
+                select id, 1, 1, 1, due_date, '[]'::jsonb, now() from review_check where explanation_answer_id = ?
+                """, missed.get("id").asLong());
         assertThat(rows("point_override", me)).isEqualTo(1);
         grader.fail();
         explain(me, "q1", "포인트1");
