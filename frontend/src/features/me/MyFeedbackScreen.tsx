@@ -98,7 +98,7 @@ function About({ row, lessonKey }: { row: MyFeedback; lessonKey: string }) {
 }
 
 /**
- * 의견 하나. 접힌 채로 어디에 대한 의견인지, 답변이 왔는지, 글의 첫 줄만 보이고 누르면 펼쳐진다.
+ * 의견 하나. 접힌 채로 어디에 대한 의견인지, 답변이 왔는지, 레슨 이름과 고른 갈래, 글의 첫 줄만 보이고 누르면 펼쳐진다.
  * 새로 처리한 의견은 펼친 채로 시작한다: 답을 보러 온 사람이 한 번 더 누르지 않게 한다.
  * 펼치면 무엇에 대한 의견인지, 고른 갈래, 내가 적은 글, 운영자가 정한 것(처리 결과와 답변)을 차례로 둔다.
  * 갈래를 고르지 않은 의견(OTHER)에는 갈래를 적지 않는다: 고르지 않았다는 것은 보낸 사람에게 쓸모가 없다
@@ -106,6 +106,7 @@ function About({ row, lessonKey }: { row: MyFeedback; lessonKey: string }) {
 function Item({ row, fresh }: { row: MyFeedback; fresh: boolean }) {
   const onApp = row.surface === "APP";
   const answered = row.status !== "OPEN";
+  const chosen = !onApp && row.category !== "OTHER" ? CATEGORY_LABEL[row.category] : null;
   return (
     <li>
       <details open={fresh} className="card group overflow-hidden">
@@ -119,7 +120,12 @@ function Item({ row, fresh }: { row: MyFeedback; fresh: boolean }) {
             <ChevronDownIcon size={16} className="shrink-0 text-soft transition-transform duration-150 group-open:rotate-180" />
           </div>
           <div className="mt-2.5 group-open:hidden">
-            {row.lessonTitle && <p className="truncate text-[13px] text-muted">{row.lessonTitle}</p>}
+            {(row.lessonTitle || chosen) && (
+              <p className="flex gap-2 text-[13px]">
+                {row.lessonTitle && <span className="truncate text-muted">{row.lessonTitle}</span>}
+                {chosen && <span className="shrink-0 font-semibold text-sub">{chosen}</span>}
+              </p>
+            )}
             <p className="mt-0.5 truncate text-[15px] leading-relaxed">{row.message}</p>
           </div>
         </summary>
@@ -129,9 +135,7 @@ function Item({ row, fresh }: { row: MyFeedback; fresh: boolean }) {
               <About row={row} lessonKey={row.lessonKey} />
             </p>
           )}
-          {!onApp && row.category !== "OTHER" && (
-            <p className="mb-0.5 text-[13px] font-semibold text-sub">{CATEGORY_LABEL[row.category]}</p>
-          )}
+          {chosen && <p className="mb-0.5 text-[13px] font-semibold text-sub">{chosen}</p>}
           <p className="text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">{row.message}</p>
           <p className="mt-1.5 text-[13px] text-soft tabular-nums">{kstDateTime(row.createdAt)}</p>
           {answered && (
