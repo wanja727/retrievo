@@ -14,7 +14,7 @@ export const CATEGORY_LABEL: Record<FeedbackCategory, string> = {
   WRONG: "내용이 틀렸어요",
   UNCLEAR: "이해하기 어려워요",
   GRADING: "채점이 이상해요",
-  SCREEN: "화면이 불편해요",
+  SCREEN: "화면에 문제가 있어요",
   OTHER: "그 밖의 의견",
   SERVICE: "서비스 의견",
   LESSON_REQUEST: "레슨 추가 요청",

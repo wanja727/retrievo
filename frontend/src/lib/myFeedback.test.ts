@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MyFeedback } from "./api/types";
-import { isFresh, latestResolved, myFeedbackNote, myStatusLabel } from "./myFeedback";
+import { answerLabel, isFresh, latestResolved, myFeedbackNote, resultLabel } from "./myFeedback";
 
 const row = (id: number, resolvedAt: string | null): MyFeedback => ({
   id,
@@ -17,12 +17,20 @@ const row = (id: number, resolvedAt: string | null): MyFeedback => ({
   reply: null,
 });
 
-describe("myStatusLabel", () => {
+describe("resultLabel", () => {
   it("넣지 않은 레슨 요청과 면접 질문은 그대로 둔다고 하지 않는다", () => {
-    expect(myStatusLabel({ status: "DISMISSED", category: "WRONG" })).toBe("그대로 두기로 했어요");
-    expect(myStatusLabel({ status: "DISMISSED", category: "SERVICE" })).toBe("그대로 두기로 했어요");
-    expect(myStatusLabel({ status: "DISMISSED", category: "LESSON_REQUEST" })).toBe("이번에는 넣지 않기로 했어요");
-    expect(myStatusLabel({ status: "DONE", category: "INTERVIEW" })).toBe("반영했어요");
+    expect(resultLabel({ status: "DISMISSED", category: "WRONG" })).toBe("그대로 두기로 했어요");
+    expect(resultLabel({ status: "DISMISSED", category: "SERVICE" })).toBe("그대로 두기로 했어요");
+    expect(resultLabel({ status: "DISMISSED", category: "LESSON_REQUEST" })).toBe("이번에는 넣지 않기로 했어요");
+    expect(resultLabel({ status: "DONE", category: "INTERVIEW" })).toBe("반영했어요");
+  });
+});
+
+describe("answerLabel", () => {
+  it("처리하기 전이면 대기 중이고, 한 줄 답이 없어도 처리했으면 완료다", () => {
+    expect(answerLabel({ status: "OPEN" })).toBe("답변 대기 중");
+    expect(answerLabel({ status: "DONE" })).toBe("답변 완료");
+    expect(answerLabel({ status: "DISMISSED" })).toBe("답변 완료");
   });
 });
 

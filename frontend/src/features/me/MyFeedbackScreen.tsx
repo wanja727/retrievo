@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { BottomNav } from "@/components/ui/BottomNav";
-import { ArrowRightIcon } from "@/components/ui/icons";
+import { ArrowRightIcon, ChevronDownIcon } from "@/components/ui/icons";
 import { LoadError } from "@/components/ui/LoadError";
 import { LoginLink } from "@/components/ui/LoginGate";
 import { kstDateTime } from "@/lib/admin";
 import { api, type MyFeedback } from "@/lib/api";
 import { CATEGORY_LABEL, SURFACE_LABEL } from "@/lib/feedback";
 import { appLessonHref, asLessonSection } from "@/lib/lessonProgress";
-import { feedbackSeen, isFresh, latestResolved, myStatusLabel } from "@/lib/myFeedback";
+import { answerLabel, feedbackSeen, isFresh, latestResolved, resultLabel } from "@/lib/myFeedback";
 import { currentSession } from "@/lib/session";
 import { useRemote } from "@/lib/useRemote";
 
@@ -54,8 +54,8 @@ export function MyFeedbackScreen() {
 
       {state.status === "loading" ? (
         <div aria-busy="true" aria-label="불러오는 중" className="mx-4 mt-1 grid gap-2">
-          <div className="card h-36" />
-          <div className="card h-36" />
+          <div className="card h-28" />
+          <div className="card h-28" />
         </div>
       ) : !data ? (
         <section className="card mx-4 mt-1 px-5 py-6">
@@ -69,7 +69,7 @@ export function MyFeedbackScreen() {
           위의 &quot;의견 보내기&quot;나 레슨과 문제 아래의 버튼으로 알려 주세요.
         </p>
       ) : (
-        <ul className="fade-up mx-4 mt-1 mb-10 grid gap-2">
+        <ul className="fade-up mx-4 mt-1 mb-10 grid grid-cols-1 gap-2">
           {data.rows.map((row) => (
             <Item key={row.id} row={row} fresh={isFresh(row, data.seen)} />
           ))}
@@ -98,41 +98,53 @@ function About({ row, lessonKey }: { row: MyFeedback; lessonKey: string }) {
 }
 
 /**
- * 위에는 내가 보낸 것(어디에 대한 의견인지, 고른 갈래, 보낸 때, 글, 레슨), 아래 칸에는 운영자가 정한 것(처리 결과와 답변)을 둔다.
- * 어디에 대한 의견인지를 맨 앞에 둔다. 레슨과 상관없는 의견은 갈래가 곧 그것이라 하나만 보인다.
- * 아직 처리하지 않은 의견에는 칸을 만들지 않고 글로만 알린다
+ * 의견 하나. 접힌 채로 어디에 대한 의견인지, 답변이 왔는지, 글의 첫 줄만 보이고 누르면 펼쳐진다.
+ * 새로 처리한 의견은 펼친 채로 시작한다: 답을 보러 온 사람이 한 번 더 누르지 않게 한다.
+ * 펼치면 무엇에 대한 의견인지, 내가 적은 글, 운영자가 정한 것(처리 결과와 답변)을 차례로 둔다.
+ * 갈래를 고르지 않은 의견(OTHER)에는 갈래를 적지 않는다: 고르지 않았다는 것은 보낸 사람에게 쓸모가 없다
  */
 function Item({ row, fresh }: { row: MyFeedback; fresh: boolean }) {
   const onApp = row.surface === "APP";
+  const answered = row.status !== "OPEN";
   return (
-    <li className="card px-5 py-4">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="rounded-full bg-surface px-2.5 py-0.5 text-[13px] font-semibold text-sub">
-          {onApp ? CATEGORY_LABEL[row.category] : SURFACE_LABEL[row.surface]}
-        </span>
-        {!onApp && <span className="text-[13px] text-muted">{CATEGORY_LABEL[row.category]}</span>}
-        <span className="ml-auto text-[13px] text-soft tabular-nums">{kstDateTime(row.createdAt)}</span>
-      </div>
-      <p className="mt-3 text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">{row.message}</p>
-      {row.lessonKey && (
-        <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-          <About row={row} lessonKey={row.lessonKey} />
-        </p>
-      )}
-      {row.status === "OPEN" ? (
-        <p className="mt-3 text-[13px] font-medium text-muted">{myStatusLabel(row)}</p>
-      ) : (
-        <div className={`mt-3 rounded-2xl px-4 py-3 ${row.status === "DONE" ? "bg-accent-soft" : "bg-surface"}`}>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
-            <span className="font-medium text-muted">운영자 답변</span>
-            {fresh && <span className="font-semibold text-accent-ink">새 소식</span>}
+    <li>
+      <details open={fresh} className="card group overflow-hidden">
+        <summary className="cursor-pointer list-none px-5 py-4 [&::-webkit-details-marker]:hidden">
+          <div className="flex items-center gap-2 text-[13px]">
+            <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 font-semibold text-sub">
+              {onApp ? CATEGORY_LABEL[row.category] : SURFACE_LABEL[row.surface]}
+            </span>
+            {fresh && <span className="shrink-0 font-semibold text-accent-ink">새 소식</span>}
+            <span className={`ml-auto shrink-0 font-semibold ${answered ? "text-accent-ink" : "text-muted"}`}>{answerLabel(row)}</span>
+            <ChevronDownIcon size={16} className="shrink-0 text-soft transition-transform duration-150 group-open:rotate-180" />
           </div>
-          <p className={`mt-1 text-[15px] font-semibold ${row.status === "DONE" ? "text-accent-ink" : "text-sub"}`}>{myStatusLabel(row)}</p>
-          {row.reply && (
-            <p className="mt-1 text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-ink-2">{row.reply}</p>
+          <div className="mt-2.5 group-open:hidden">
+            {row.lessonTitle && <p className="truncate text-[13px] text-muted">{row.lessonTitle}</p>}
+            <p className="mt-0.5 truncate text-[15px] leading-relaxed">{row.message}</p>
+          </div>
+        </summary>
+        <div className="px-5 pb-4">
+          {row.lessonKey && (
+            <p className="mb-3 text-[13px] leading-relaxed text-muted">
+              <About row={row} lessonKey={row.lessonKey} />
+            </p>
+          )}
+          <p className="text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">{row.message}</p>
+          <p className="mt-1.5 text-[13px] text-soft tabular-nums">
+            {!onApp && row.category !== "OTHER" && `${CATEGORY_LABEL[row.category]}, `}
+            {kstDateTime(row.createdAt)}
+          </p>
+          {answered && (
+            <div className={`mt-3 rounded-2xl px-4 py-3 ${row.status === "DONE" ? "bg-accent-soft" : "bg-surface"}`}>
+              <p className="text-[13px] font-medium text-muted">운영자 답변</p>
+              <p className={`mt-1 text-[15px] font-semibold ${row.status === "DONE" ? "text-accent-ink" : "text-sub"}`}>{resultLabel(row)}</p>
+              {row.reply && (
+                <p className="mt-1 text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-ink-2">{row.reply}</p>
+              )}
+            </div>
           )}
         </div>
-      )}
+      </details>
     </li>
   );
 }

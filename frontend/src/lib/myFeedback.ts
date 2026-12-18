@@ -7,16 +7,21 @@ import type { FeedbackStatus, MyFeedback } from "./api/types";
  */
 const SEEN_KEY = "retrievo.feedbackSeen";
 
-const MY_STATUS_LABEL: Record<FeedbackStatus, string> = {
+const RESULT_LABEL: Record<FeedbackStatus, string> = {
   OPEN: "확인하기 전이에요",
   DONE: "반영했어요",
   DISMISSED: "그대로 두기로 했어요",
 };
 
-/** 의견의 상태를 나타내는 말. 레슨 요청과 면접 질문은 고칠 것이 있는 의견이 아니라서 "그대로 둔다"고 하지 않는다 */
-export function myStatusLabel(row: Pick<MyFeedback, "status" | "category">): string {
+/** 답변이 왔는지. 한 줄 답이 없어도 처리 결과가 답변이다 */
+export function answerLabel(row: Pick<MyFeedback, "status">): string {
+  return row.status === "OPEN" ? "답변 대기 중" : "답변 완료";
+}
+
+/** 처리 결과를 나타내는 말. 레슨 요청과 면접 질문은 고칠 것이 있는 의견이 아니라서 "그대로 둔다"고 하지 않는다 */
+export function resultLabel(row: Pick<MyFeedback, "status" | "category">): string {
   const asked = row.category === "LESSON_REQUEST" || row.category === "INTERVIEW";
-  return asked && row.status === "DISMISSED" ? "이번에는 넣지 않기로 했어요" : MY_STATUS_LABEL[row.status];
+  return asked && row.status === "DISMISSED" ? "이번에는 넣지 않기로 했어요" : RESULT_LABEL[row.status];
 }
 
 /** 마지막으로 본 뒤에 처리한 의견인가. seen은 그때까지 본 처리 시각(ms)이고, 본 적이 없으면 0이다 */

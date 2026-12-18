@@ -85,7 +85,7 @@ order by last_visit desc;
 | 칸 | 뜻 |
 |---|---|
 | `surface` | 의견을 적은 자리. `LESSON` 레슨 본문의 구역, `LESSON_QUIZ` 본문 안의 문제, `PROBLEM` 보기를 고르는 문제, `BLANKS` 빈칸 채우기, `EXPLAIN` 말이나 글로 답하기, `CARD` 카드 복습, `APP` 레슨과 상관없이 "나 > 의견 보내기" |
-| `category` | 학습자가 고른 갈래. `WRONG` 내용이 틀렸어요, `UNCLEAR` 이해하기 어려워요, `GRADING` 채점이 이상해요, `SCREEN` 화면이 불편해요. 고르지 않으면 `OTHER`. `APP`에서는 `SERVICE` 서비스 의견, `LESSON_REQUEST` 레슨 요청, `INTERVIEW` 면접에서 받은 질문 가운데 꼭 하나다 |
+| `category` | 학습자가 고른 갈래. `WRONG` 내용이 틀렸어요, `UNCLEAR` 이해하기 어려워요, `GRADING` 채점이 이상해요, `SCREEN` 화면에 문제가 있어요. 고르지 않으면 `OTHER`. `APP`에서는 `SERVICE` 서비스 의견, `LESSON_REQUEST` 레슨 요청, `INTERVIEW` 면접에서 받은 질문 가운데 꼭 하나다 |
 | `lesson_key` | 주제/레슨. 예) `dev/n-plus-1`. 앱에 아직 가져오지 않은 레슨의 본문에 남긴 의견은 레슨 키만 남는다. `APP`은 비어 있다 |
 | `section` | 레슨 페이지의 구역 id. 예) `predict`, `q2`, `practice`, `recall`. 문제에 남긴 의견은 그 문제의 근거가 되는 질문의 구역 |
 | `question_key` | 주제/레슨/문제. 문제 파일의 `questions[].key`. 보기를 고르는 문제에 남긴 의견에만 있다 |
