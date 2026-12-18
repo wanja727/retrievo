@@ -19,7 +19,7 @@ export function AdminNavLink({ current = false }: { current?: boolean }) {
     <Link
       href="/admin"
       aria-current={current ? "page" : undefined}
-      className={`mt-auto hidden h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors lg:flex ${
+      className={`hidden h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors lg:flex ${
         current ? "bg-accent-soft font-semibold text-accent-ink" : "font-medium text-soft hover:bg-surface"
       }`}
     >

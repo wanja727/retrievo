@@ -10,7 +10,10 @@ import { LoginLink } from "@/components/ui/LoginGate";
 import { api, type AppFeedbackCategory } from "@/lib/api";
 import { APP_CATEGORIES, APP_CATEGORY_GUIDE, CATEGORY_LABEL, MAX_FEEDBACK_LENGTH } from "@/lib/feedback";
 import { currentSession } from "@/lib/session";
-import { useRemote } from "@/lib/useRemote";
+import { useClientValue, useRemote } from "@/lib/useRemote";
+
+/** 오늘 화면에서 왔으면 뒤로 가기도 오늘 화면으로 간다 */
+const readBack = () => (new URLSearchParams(window.location.search).get("from") === "today" ? "/" : "/me");
 
 /**
  * 의견 보내기 (/me/feedback/new, 2026-12-19). 레슨이나 문제와 상관없는 의견을 갈래를 골라 보낸다.
@@ -19,6 +22,7 @@ import { useRemote } from "@/lib/useRemote";
  * 레슨과 문제의 잘못은 그 자리의 "의견 보내기"로 받는다. 어느 문제였는지가 저절로 함께 온다 (components/ui/Feedback.tsx)
  */
 export function NewFeedbackScreen() {
+  const back = useClientValue(readBack, "/me");
   const [state, retry] = useRemote(currentSession);
 
   if (state.status === "error") {
@@ -27,9 +31,9 @@ export function NewFeedbackScreen() {
 
   return (
     <main className="app-frame app-wide narrow">
-      <BottomNav active="나" wideOnly />
+      <BottomNav active="의견 보내기" wideOnly />
       <header className="flex h-14 shrink-0 items-center px-3">
-        <Link href="/me" aria-label="뒤로" className="flex size-11 items-center justify-center rounded-full text-sub">
+        <Link href={back} aria-label="뒤로" className="flex size-11 items-center justify-center rounded-full text-sub">
           <ArrowRightIcon size={18} className="rotate-180" />
         </Link>
         <h1 className="ml-1 text-[17px] font-semibold tracking-[-0.3px]">의견 보내기</h1>

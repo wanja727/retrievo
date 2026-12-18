@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdminNavLink } from "./AdminNavLink";
+import { FeedbackIcon } from "./icons";
 import { LogoMark } from "./LogoMark";
 
 const items = [
@@ -57,8 +58,11 @@ type Label = (typeof items)[number]["label"];
  * 화면의 맨 앞에 두고 좁은 화면에서는 order로 맨 아래에 보낸다. 넓은 화면에서 Tab이 메뉴부터 가게 하려는 것이다.
  * wideOnly: 좁은 화면에서는 메뉴 없이 뒤로 가기만 있는 화면(찾아보기, 요금제)이 넓은 화면에서만 메뉴를 보인다
  * active가 "관리자"면 네 메뉴는 모두 꺼지고 맨 아래의 관리자 링크가 켜진다 (app/admin/layout.tsx)
+ *
+ * 넓은 화면에서는 맨 아래에 "의견 보내기"를 둔다 (2026-12-19): 어느 화면에서든 한 번에 간다.
+ * 좁은 화면의 메뉴는 네 칸 그대로다. 거기서는 오늘 화면의 오른쪽 위에 둔다 (TodayScreen)
  */
-export function BottomNav({ active, wideOnly = false }: { active: Label | "관리자"; wideOnly?: boolean }) {
+export function BottomNav({ active, wideOnly = false }: { active: Label | "의견 보내기" | "관리자"; wideOnly?: boolean }) {
   return (
     <nav
       aria-label="주요 메뉴"
@@ -104,6 +108,16 @@ export function BottomNav({ active, wideOnly = false }: { active: Label | "관�
           </Link>
         );
       })}
+      <Link
+        href="/me/feedback/new"
+        aria-current={active === "의견 보내기" ? "page" : undefined}
+        className={`mt-auto hidden h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors lg:flex ${
+          active === "의견 보내기" ? "bg-accent-soft font-semibold text-accent-ink" : "font-medium text-soft hover:bg-surface"
+        }`}
+      >
+        <FeedbackIcon size={21} strokeWidth={active === "의견 보내기" ? 2 : 1.7} />
+        의견 보내기
+      </Link>
       <AdminNavLink current={active === "관리자"} />
     </nav>
   );

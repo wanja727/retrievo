@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { PrimaryButton, TextButton } from "@/components/ui/buttons";
-import { ArrowRightIcon } from "@/components/ui/icons";
+import { ArrowRightIcon, FeedbackIcon } from "@/components/ui/icons";
 import { LoginGate } from "@/components/ui/LoginGate";
 import { DayDot, StudyBar, studyBarLabel } from "@/components/ui/StudyBar";
 import { maxSize, studyDays, type StudyDay } from "@/lib/activity";
@@ -130,7 +130,17 @@ export function TodayScreen() {
   return (
     <main className="app-frame app-wide">
       <BottomNav active="오늘" />
-      <header className="px-6 pt-5 pb-1">
+      <header className="relative px-6 pt-5 pb-1">
+        {/* 넓은 화면에서는 왼쪽 메뉴의 맨 아래에 있다 (BottomNav) */}
+        {data?.me && (
+          <Link
+            href="/me/feedback/new?from=today"
+            className="absolute top-2 right-3 flex h-11 items-center gap-1 px-3 text-[13px] font-medium text-muted lg:hidden"
+          >
+            <FeedbackIcon size={15} />
+            의견 보내기
+          </Link>
+        )}
         <p className="h-[18px] text-[13px] text-muted">{dateLabel}</p>
         <h1 className="mt-1 min-h-[30px] text-[22px] leading-[30px] font-semibold tracking-[-0.5px]">{hello}</h1>
       </header>
