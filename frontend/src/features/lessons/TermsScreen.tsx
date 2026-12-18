@@ -60,6 +60,12 @@ export function TermsScreen({ units, cards, lessons }: { units: string; cards: T
     }
   }, []);
 
+  /** 왼쪽 메뉴의 "찾아보기"를 다시 눌렀을 때 */
+  function backToInput() {
+    input.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }
+
   function change(value: string) {
     setQuery(value);
     const url = new URL(window.location.href);
@@ -70,15 +76,15 @@ export function TermsScreen({ units, cards, lessons }: { units: string; cards: T
 
   return (
     <main className="app-frame app-wide">
-      <BottomNav active="찾아보기" wideOnly />
-      <header className="flex h-14 items-center px-3">
-        <Link href={back} aria-label="뒤로" className="flex size-11 items-center justify-center">
+      <BottomNav active="찾아보기" wideOnly onCurrent={backToInput} />
+      <header className="flex h-14 items-center px-3 lg:px-5">
+        <Link href={back} aria-label="뒤로" className="flex size-11 items-center justify-center lg:hidden">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5" />
             <path d="M11 6l-6 6 6 6" />
           </svg>
         </Link>
-        <h1 className="text-[17px] font-semibold tracking-[-0.3px]">찾아보기</h1>
+        <h1 className="text-[17px] font-semibold tracking-[-0.3px] lg:text-[22px]">찾아보기</h1>
       </header>
 
       <div className="px-5 pb-10">
@@ -96,7 +102,6 @@ export function TermsScreen({ units, cards, lessons }: { units: string; cards: T
             </svg>
             <input
               ref={input}
-              id="terms-search"
               type="search"
               value={query}
               onChange={(e) => change(e.target.value)}

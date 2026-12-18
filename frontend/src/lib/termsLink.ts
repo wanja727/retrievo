@@ -1,9 +1,9 @@
 /*
  * 찾아보기(/terms)로 가는 검색 칸의 주소와, 찾아보기에서 뒤로 갈 곳.
- * 검색 칸은 여러 화면에 있다: 넓은 화면은 왼쪽 메뉴, 좁은 화면은 오늘과 레슨 화면 (2026-12-19).
+ * 좁은 화면의 검색 칸은 오늘과 레슨 화면에 있다 (2026-12-19). 넓은 화면은 왼쪽 메뉴로 가고 뒤로 가기가 없다.
  * 어디서 왔는지를 주소의 from에 남겨서, 결과를 보고 레슨에 다녀와도 처음 화면으로 돌아간다.
  */
-const BACK = { today: "/", lessons: "/lessons", report: "/report", me: "/me", admin: "/admin" } as const;
+const BACK = { today: "/", lessons: "/lessons" } as const;
 
 export type TermsFrom = keyof typeof BACK;
 

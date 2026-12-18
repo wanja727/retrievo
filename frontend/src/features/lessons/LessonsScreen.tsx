@@ -105,7 +105,7 @@ export function LessonsScreen() {
       <div className="contents lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
         <div className="contents lg:sticky lg:top-5 lg:block">
           {/* 찾아보기: 용어를 찾아 짧게 보고 레슨으로 간다. 레슨 제목으로도 찾는다 */}
-          <SearchEntry from="lessons" className="mt-1 mb-3" />
+          <SearchEntry from="lessons" className="mt-1 mb-4" />
 
           {state.status === "loading" ? (
             <div className="hero mx-4 mt-1 px-6 py-6" aria-busy="true" aria-label="불러오는 중">

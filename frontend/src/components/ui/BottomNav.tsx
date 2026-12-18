@@ -1,8 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdminNavLink } from "./AdminNavLink";
-import { termsHref, type TermsFrom } from "@/lib/termsLink";
-import { FeedbackIcon, SearchIcon } from "./icons";
+import { FeedbackIcon } from "./icons";
 import { LogoMark } from "./LogoMark";
 
 const items = [
@@ -27,6 +26,17 @@ const items = [
     ),
   },
   {
+    label: "찾아보기",
+    href: "/terms?focus=1",
+    wideOnly: true,
+    icon: (
+      <>
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="M20 20l-4.3-4.3" />
+      </>
+    ),
+  },
+  {
     label: "기록",
     href: "/report",
     icon: (
@@ -47,23 +57,10 @@ const items = [
       </>
     ),
   },
-] as const satisfies readonly { label: string; href: string; icon: ReactNode }[];
+] as const satisfies readonly { label: string; href: string; icon: ReactNode; wideOnly?: boolean }[];
 
 type Label = (typeof items)[number]["label"];
-type Active = Label | "찾아보기" | "의견 보내기" | "관리자";
-
-/** 검색 칸에서 찾아보기로 갔다가 뒤로 갈 곳 */
-const FROM: Record<Exclude<Active, "찾아보기">, TermsFrom> = {
-  오늘: "today",
-  레슨: "lessons",
-  기록: "report",
-  나: "me",
-  "의견 보내기": "me",
-  관리자: "admin",
-};
-
-const searchBox =
-  "tile mb-3 hidden h-11 shrink-0 items-center gap-2.5 rounded-full px-3.5 text-[14px] text-muted hover:bg-surface lg:flex";
+type Active = Label | "의견 보내기" | "관리자";
 
 /**
  * 화면 아래에 붙는 메뉴. 내용이 목록이라 메뉴를 띄울 이유가 없다: 붙여야 내용이 메뉴 둘레로 비치지 않고 세로 공간도 덜 쓴다.
@@ -72,15 +69,16 @@ const searchBox =
  * 넓은 화면(1024px부터)에서는 같은 메뉴가 왼쪽에 세로로 붙는다. 화면을 감싸는 main에 app-wide를 함께 준다 (globals.css).
  * 화면의 맨 앞에 두고 좁은 화면에서는 order로 맨 아래에 보낸다. 넓은 화면에서 Tab이 메뉴부터 가게 하려는 것이다.
  * wideOnly: 좁은 화면에서는 메뉴 없이 뒤로 가기만 있는 화면(찾아보기, 요금제)이 넓은 화면에서만 메뉴를 보인다
- * active가 "관리자"면 네 메뉴는 모두 꺼지고 맨 아래의 관리자 링크가 켜진다 (app/admin/layout.tsx)
+ * active가 "관리자"면 메뉴는 모두 꺼지고 맨 아래의 관리자 링크가 켜진다 (app/admin/layout.tsx)
  *
- * 넓은 화면에서는 로고 아래에 검색 칸을 둔다 (2026-12-19). 궁금한 말은 레슨을 고를 때만 생기지 않는다.
- * 이미 찾아보기 화면이면 그 화면의 입력 칸(#terms-search)으로 커서를 옮긴다
+ * 찾아보기는 넓은 화면의 메뉴에만 있다 (2026-12-19, 후보 그림에서 고름). 좁은 화면은 네 칸을 지키고 검색 칸으로 간다 (SearchEntry).
+ * 입력 칸처럼 그리지 않는다: 누르면 찾아보기 화면으로 가는데 그 화면에도 입력 칸이 있어서 둘로 보인다
+ * onCurrent: 지금 화면의 메뉴를 다시 눌렀을 때 할 일. 찾아보기는 찾던 말을 그대로 두고 입력 칸에 커서를 둔다
  *
  * 넓은 화면에서는 맨 아래에 "의견 보내기"를 둔다 (2026-12-19): 어느 화면에서든 한 번에 간다.
  * 좁은 화면의 메뉴는 네 칸 그대로다. 거기서는 오늘 화면의 오른쪽 위에 둔다 (TodayScreen)
  */
-export function BottomNav({ active, wideOnly = false }: { active: Active; wideOnly?: boolean }) {
+export function BottomNav({ active, wideOnly = false, onCurrent }: { active: Active; wideOnly?: boolean; onCurrent?: () => void }) {
   return (
     <nav
       aria-label="주요 메뉴"
@@ -92,25 +90,23 @@ export function BottomNav({ active, wideOnly = false }: { active: Active; wideOn
         <LogoMark className="h-7 rounded-lg" />
         Retrievo
       </Link>
-      {active === "찾아보기" ? (
-        <a href="#terms-search" className={searchBox}>
-          <SearchIcon size={17} className="shrink-0" />
-          레슨이나 용어 찾기
-        </a>
-      ) : (
-        <Link href={termsHref(FROM[active])} className={searchBox}>
-          <SearchIcon size={17} className="shrink-0" />
-          레슨이나 용어 찾기
-        </Link>
-      )}
       {items.map((item) => {
         const current = item.label === active;
         return (
           <Link
             key={item.label}
             href={item.href}
+            onClick={
+              current && onCurrent
+                ? (e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                    e.preventDefault();
+                    onCurrent();
+                  }
+                : undefined
+            }
             aria-current={current ? "page" : undefined}
-            className={`flex h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] lg:h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3 lg:text-[15px] lg:transition-colors ${
+            className={`${"wideOnly" in item ? "hidden lg:flex" : "flex"} h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] lg:h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3 lg:text-[15px] lg:transition-colors ${
               current ? "font-semibold text-accent-ink lg:bg-accent-soft" : "font-medium text-soft lg:hover:bg-surface"
             }`}
           >

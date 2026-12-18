@@ -114,9 +114,9 @@ export function TodayScreen() {
       <div className="contents lg:block">
         <Tasks tasks={tasks} onHelp={() => setSheetOpen(true)} onPace={() => setPaceOpen(true)} />
         {/* 할 일 위에 두지 않는다: 복습이 먼저다 */}
-        <SearchEntry from="today" className="mt-2" />
+        <SearchEntry from="today" className="mt-4" />
         {/* 오늘 할 일이 아니라 틈날 때 하는 연습이라, 할 일 아래에 작은 줄로 둔다. 배운 레슨이 있을 때만 */}
-        {data.home.learned > 0 && <CardsEntry className="mt-2" />}
+        {data.home.learned > 0 && <CardsEntry className="mt-4 lg:mt-2" />}
         {data.home.learned > 0 && <InterviewEntry className="mt-2" />}
         <Streak home={data.home} week={week} />
         <Week week={week} />
