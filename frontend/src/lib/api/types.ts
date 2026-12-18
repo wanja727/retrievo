@@ -444,6 +444,10 @@ export interface RetrievoApi {
   adminMetrics(): Promise<AdminMetrics>;
   /** 레슨 본문이나 문제에 의견을 남긴다. 하루에 보낼 수 있는 수를 넘으면 ApiError 429 (feedback/FeedbackController.java) */
   sendFeedback(request: FeedbackRequest): Promise<void>;
+  /** 지금 써 보니 어땠는지 물을 때. 물을 것이 없으면 null */
+  feedbackAsk(): Promise<AskMoment | null>;
+  /** 물었다고 남긴다. 때마다 한 번만 묻는다 */
+  feedbackAsked(moment: AskMoment): Promise<void>;
   /** 내가 보낸 의견과 처리한 결과. 새 것부터 */
   myFeedback(): Promise<MyFeedback[]>;
   /** 학습자가 남긴 의견. 아직 보지 않은 것부터. 관리자가 아니면 ApiError 404 (admin/AdminFeedbackController.java) */
@@ -510,6 +514,9 @@ export type FeedbackSurface = "LESSON" | "LESSON_QUIZ" | "PROBLEM" | "BLANKS" | 
 
 /** 레슨과 상관없는 의견(surface APP)의 갈래. 꼭 하나를 고른다 */
 export type AppFeedbackCategory = "SERVICE" | "LESSON_REQUEST" | "INTERVIEW";
+
+/** 복습을 마친 화면에서 써 보니 어땠는지 묻는 때. DAY3: 첫 3일 복습 뒤. DAY18: 레슨 하나를 졸업한 뒤 (feedback/FeedbackAsks.java) */
+export type AskMoment = "DAY3" | "DAY18";
 
 /** 학습자가 고르는 갈래. 레슨과 문제에서 고르지 않으면 OTHER. 화면의 말은 lib/feedback.ts */
 export type FeedbackCategory = "WRONG" | "UNCLEAR" | "GRADING" | "SCREEN" | "OTHER" | AppFeedbackCategory;

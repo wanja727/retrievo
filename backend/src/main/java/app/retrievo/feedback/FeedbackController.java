@@ -9,7 +9,9 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 class FeedbackController {
 
     private final Feedbacks feedbacks;
+    private final FeedbackAsks asks;
 
-    FeedbackController(Feedbacks feedbacks) {
+    FeedbackController(Feedbacks feedbacks, FeedbackAsks asks) {
         this.feedbacks = feedbacks;
+        this.asks = asks;
     }
 
     /**
@@ -50,6 +54,23 @@ class FeedbackController {
     @GetMapping("/api/me/feedback")
     List<Feedbacks.Mine> mine(@CurrentUser long userId) {
         return feedbacks.mine(userId);
+    }
+
+    /** moment: 지금 물을 때. 물을 것이 없으면 null */
+    record Ask(FeedbackAsks.Moment moment) {
+    }
+
+    /** 복습을 마친 화면에서 써 보니 어땠는지 물을 때인지 */
+    @GetMapping("/api/me/feedback/ask")
+    Ask ask(@CurrentUser long userId) {
+        return new Ask(asks.due(userId));
+    }
+
+    /** 물었다고 남긴다. 화면에 질문이 보이면 부른다. 답하지 않아도 다시 묻지 않는다 */
+    @PutMapping("/api/me/feedback/ask/{moment}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void asked(@CurrentUser long userId, @PathVariable FeedbackAsks.Moment moment) {
+        asks.markAsked(userId, moment);
     }
 
     @PostMapping("/api/me/feedback")

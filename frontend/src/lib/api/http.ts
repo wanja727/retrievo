@@ -1,6 +1,7 @@
 import {
   ApiError,
   type AdminLesson,
+  type AskMoment,
   type AdminMetrics,
   type ConceptStatus,
   type Home,
@@ -136,6 +137,8 @@ export const httpApi: RetrievoApi = {
   sendFeedback: async (body: FeedbackRequest) => {
     await request<{ id: number }>("/api/me/feedback", { method: "POST", body: JSON.stringify(body) });
   },
+  feedbackAsk: async () => (await request<{ moment: AskMoment | null }>("/api/me/feedback/ask")).moment,
+  feedbackAsked: (moment: AskMoment) => request<void>(`/api/me/feedback/ask/${moment}`, { method: "PUT" }),
   myFeedback: () => request<MyFeedback[]>("/api/me/feedback"),
   adminFeedback: () => request<FeedbackRow[]>("/api/admin/feedback", undefined, { loginOn401: false }),
   markFeedback: (id: number, status: FeedbackStatus, reply: string | null) =>

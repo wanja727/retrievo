@@ -451,6 +451,9 @@ const pace = () => ({ ...DEFAULT_PACE, lessons: paceLessons, reviewLimit: paceLe
  * 복습을 마친 화면의 "더 하기"를 눌러 볼 때 쓴다 (lib/testScreens.ts)
  */
 const LATER_LIMIT = 2;
+/** 이미 물은 때 (?ask) */
+const mockAsked = new Set<string>();
+
 const reviewLimit = () => (new URLSearchParams(window.location.search).has("later") ? LATER_LIMIT : pace().reviewLimit);
 /** 오늘 몫으로 남은 복습 수와 다음 날로 넘긴 수 */
 function reviewsToday(extra = 0) {
@@ -857,6 +860,15 @@ export const mockApi: RetrievoApi = {
       resolvedAt: null,
       reply: null,
     });
+    await delay(undefined);
+  },
+  // 주소에 ?ask=DAY3, ?ask=DAY18을 붙이면 그때의 질문을 한 번 묻는다
+  feedbackAsk: () => {
+    const ask = new URLSearchParams(window.location.search).get("ask");
+    return delay((ask === "DAY3" || ask === "DAY18") && !mockAsked.has(ask) ? ask : null);
+  },
+  feedbackAsked: async (moment) => {
+    mockAsked.add(moment);
     await delay(undefined);
   },
   myFeedback: () => delay(mockFeedback.map((f) => ({ ...f }))),

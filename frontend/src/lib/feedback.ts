@@ -1,4 +1,4 @@
-import type { AppFeedbackCategory, FeedbackCategory, FeedbackRow, FeedbackSurface } from "./api/types";
+import type { AppFeedbackCategory, AskMoment, FeedbackCategory, FeedbackRow, FeedbackSurface } from "./api/types";
 
 /*
  * 학습자가 레슨 본문과 문제에 남기는 의견, 레슨과 상관없이 "나 > 의견 보내기"에서 보내는 의견.
@@ -44,6 +44,22 @@ export const APP_CATEGORY_GUIDE: Record<AppFeedbackCategory, { note: string; que
     placeholder: "예) 인덱스를 걸었는데도 쿼리가 느리면 무엇부터 볼 건가요? 이어서 실행 계획을 읽는 법도 물었어요",
     notice:
       "회사 이름, 면접관을 알아볼 수 있는 내용, 비밀로 하기로 한 내용은 빼 주세요. 질문은 다듬어서 레슨과 문제, 면접 질문 모음에 쓸 수 있어요. 누가 보냈는지는 밝히지 않아요.",
+  },
+};
+
+/** 복습을 마친 화면에서 묻는 말. when은 운영 화면에 "그때의 상황"으로 남는다 */
+export const ASK_GUIDE: Record<AskMoment, { when: string; title: string; note: string; placeholder: string }> = {
+  DAY3: {
+    when: "첫 3일 복습을 마친 뒤",
+    title: "며칠 써 보니 어땠나요?",
+    note: "불편하거나 헷갈린 점을 한 줄만 적어 주세요. 운영자만 봐요.",
+    placeholder: "예) 힌트가 어디 있는지 늦게 알았어요",
+  },
+  DAY18: {
+    when: "레슨 하나를 18일 복습까지 마친 뒤",
+    title: "끝까지 해 보니 기억에 남았나요?",
+    note: "달라진 점이나 더 있었으면 하는 것을 적어 주세요. 운영자만 봐요.",
+    placeholder: "예) 면접에서 바로 떠올랐어요. 그림이 더 있으면 좋겠어요",
   },
 };
 

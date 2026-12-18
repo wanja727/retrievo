@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { recordLabel } from "@/lib/memory";
 import { useRemote } from "@/lib/useRemote";
 import type { Applied } from "./ApplyRound";
+import { FeedbackAsk } from "./FeedbackAsk";
 
 /** 오늘 복습으로 늘어난 레슨의 기억 기록. conceptName에는 레슨 이름이 온다 */
 export interface RecordGain {
@@ -27,6 +28,8 @@ export const MORE_BATCH = 10;
  *   주 버튼은 그대로 오늘로 돌아가기다: 더 하는 것은 고를 수 있는 일이지 오늘 할 일이 아니다
  * - 오늘 놓친 질문이 있으면 카드 복습의 "최근에 놓친 질문" 모음으로 가는 줄을 둔다. 카드는 일정을 바꾸지 않는 연습이다.
  *   아래 버튼을 셋으로 늘리지 않으려고 버튼이 아니라 본문의 줄로 둔다
+ *
+ * 첫 3일 복습을 마친 날과 레슨 하나를 졸업한 날에는 써 보니 어땠는지 한 번 묻는다 (FeedbackAsk)
  */
 export function DoneView({
   total,
@@ -166,6 +169,7 @@ export function DoneView({
             <ArrowRightIcon size={16} />
           </Link>
         )}
+        <FeedbackAsk />
       </div>
       <BottomActions>
         <PrimaryButton href="/">오늘로 돌아가기</PrimaryButton>
