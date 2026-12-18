@@ -839,17 +839,18 @@ export const mockApi: RetrievoApi = {
   adminMetrics: () => delay(mockAdminMetrics),
   // 보낸 의견은 새로 고칠 때까지 운영 화면의 목록 맨 위에 남는다
   sendFeedback: async (request) => {
+    const app = request.surface === "APP";
     mockFeedback.unshift({
       id: Math.max(0, ...mockFeedback.map((f) => f.id)) + 1,
       createdAt: new Date().toISOString(),
       surface: request.surface,
       category: request.category ?? "OTHER",
-      lessonKey: request.lessonKey ? `dev/${request.lessonKey}` : "dev/jpa-n-plus-1",
-      lessonTitle: "N+1 문제",
-      section: request.section ?? "q1",
+      lessonKey: app ? null : request.lessonKey ? `dev/${request.lessonKey}` : "dev/jpa-n-plus-1",
+      lessonTitle: app ? null : "N+1 문제",
+      section: app ? null : (request.section ?? "q1"),
       questionKey: request.questionVersionId ? `dev/jpa-n-plus-1/question-${request.questionVersionId}` : null,
       coreQuestionKey: request.coreQuestionId ? `dev/jpa-n-plus-1/q${request.coreQuestionId}` : null,
-      targetText: request.context?.["문제"] ?? request.context?.["질문"] ?? "N+1 문제",
+      targetText: app ? null : request.context?.["문제"] ?? request.context?.["질문"] ?? "N+1 문제",
       message: request.message.trim(),
       context: request.context ?? {},
       status: "OPEN",

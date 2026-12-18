@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 학습자가 레슨 본문과 문제에 남긴 의견 (feedback).
+ * 학습자가 레슨 본문과 문제에 남긴 의견, 레슨과 상관없이 보낸 의견 (feedback).
  *
  * <p>화면은 보고 있던 것의 번호(문제 버전, 핵심 질문)나 레슨 키만 보낸다. 고칠 곳을 가리키는 키(주제/레슨/문제)와
  * 그때의 글은 여기서 찾아 함께 남긴다: 화면이 보낸 키를 믿지 않고, 나중에 문제를 고쳐도 무엇을 보고 쓴 의견인지 남는다.
@@ -63,17 +63,23 @@ public class Feedbacks {
         this.json = json;
     }
 
-    /** 의견을 적은 자리 */
-    public enum Surface { LESSON, LESSON_QUIZ, PROBLEM, BLANKS, EXPLAIN, CARD }
+    /** 의견을 적은 자리. APP은 레슨이나 문제와 상관없이 "나 > 의견 보내기"에서 적은 것이다 */
+    public enum Surface { LESSON, LESSON_QUIZ, PROBLEM, BLANKS, EXPLAIN, CARD, APP }
 
-    /** 학습자가 고른 갈래 */
-    public enum Category { WRONG, UNCLEAR, GRADING, SCREEN, OTHER }
+    /** 학습자가 고른 갈래. 뒤의 셋은 APP에서만 고른다 */
+    public enum Category {
+        WRONG, UNCLEAR, GRADING, SCREEN, OTHER, SERVICE, LESSON_REQUEST, INTERVIEW;
+
+        boolean forApp() {
+            return this == SERVICE || this == LESSON_REQUEST || this == INTERVIEW;
+        }
+    }
 
     public enum Status { OPEN, DONE, DISMISSED }
 
     /**
      * 새 의견. 가리키는 것은 셋 가운데 하나다: 문제 버전, 핵심 질문, 레슨의 구역(lessonKey와 section).
-     * 문제 버전이나 핵심 질문을 가리키면 lessonKey는 쓰지 않는다
+     * 문제 버전이나 핵심 질문을 가리키면 lessonKey는 쓰지 않는다. surface가 APP이면 아무것도 가리키지 않는다
      */
     public record NewFeedback(
             Surface surface,
@@ -115,6 +121,7 @@ public class Feedbacks {
             long id,
             Instant createdAt,
             Surface surface,
+            Category category,
             String lessonKey,
             String lessonTitle,
             String section,
@@ -132,6 +139,10 @@ public class Feedbacks {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "의견은 1자부터 %d자까지 적을 수 있어요".formatted(MAX_MESSAGE_LENGTH));
         }
+        Category category = feedback.category() == null ? Category.OTHER : feedback.category();
+        if (category.forApp() != (feedback.surface() == Surface.APP)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 자리에서 고를 수 없는 갈래다");
+        }
         var today = ServiceDates.today(clock);
         int sent = jdbc.sql("select count(*) from feedback where user_id = ? and service_date = ?")
                 .params(userId, today)
@@ -147,8 +158,7 @@ public class Feedbacks {
                         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
                         returning id
                         """)
-                .params(userId, feedback.surface().name(),
-                        (feedback.category() == null ? Category.OTHER : feedback.category()).name(),
+                .params(userId, feedback.surface().name(), category.name(),
                         target.lessonKey(), target.section(), target.questionKey(), target.coreQuestionKey(),
                         target.questionVersionId(), target.text(), message, contextJson(feedback.context()),
                         today, Timestamp.from(clock.instant()))
@@ -157,6 +167,9 @@ public class Feedbacks {
     }
 
     private Target resolve(NewFeedback feedback) {
+        if (feedback.surface() == Surface.APP) {
+            return new Target(null, null, null, null, null, null);
+        }
         if (feedback.questionVersionId() != null) {
             return jdbc.sql("""
                             select l.external_key as lesson_key, q.external_key as question_key, v.id, v.body,
@@ -258,7 +271,8 @@ public class Feedbacks {
                         """)
                 .params(userId, MINE_LIMIT)
                 .query((rs, n) -> new Mine(rs.getLong("id"), rs.getTimestamp("created_at").toInstant(),
-                        Surface.valueOf(rs.getString("surface")), rs.getString("lesson_key"),
+                        Surface.valueOf(rs.getString("surface")), Category.valueOf(rs.getString("category")),
+                        rs.getString("lesson_key"),
                         rs.getString("lesson_title"), rs.getString("section"), rs.getString("target_text"),
                         rs.getString("message"), Status.valueOf(rs.getString("status")),
                         instant(rs.getTimestamp("resolved_at")), rs.getString("reply")))

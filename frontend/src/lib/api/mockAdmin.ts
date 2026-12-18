@@ -63,8 +63,42 @@ export const mockAdminMetrics: AdminMetrics = {
   },
 };
 
-/** 운영 화면의 의견 목록(/admin/feedback)에 보이는 예시. 같은 문제에 두 건, 반영한 것 한 건이 있다 */
+/** 운영 화면의 의견 목록(/admin/feedback)에 보이는 예시. 같은 문제에 두 건, 반영한 것 한 건, 레슨과 상관없는 것 두 건이 있다 */
 export const mockFeedback: FeedbackRow[] = [
+  {
+    id: 6,
+    createdAt: "2026-12-02T03:10:00Z",
+    surface: "APP",
+    category: "INTERVIEW",
+    lessonKey: null,
+    lessonTitle: null,
+    section: null,
+    questionKey: null,
+    coreQuestionKey: null,
+    targetText: null,
+    message: "인덱스를 걸었는데도 쿼리가 느리면 무엇부터 볼 건지 물었어요.",
+    context: {},
+    status: "OPEN",
+    resolvedAt: null,
+    reply: null,
+  },
+  {
+    id: 5,
+    createdAt: "2026-12-02T01:20:00Z",
+    surface: "APP",
+    category: "LESSON_REQUEST",
+    lessonKey: null,
+    lessonTitle: null,
+    section: null,
+    questionKey: null,
+    coreQuestionKey: null,
+    targetText: null,
+    message: "Kafka의 컨슈머 그룹을 다루는 레슨이 있으면 좋겠어요.",
+    context: {},
+    status: "OPEN",
+    resolvedAt: null,
+    reply: null,
+  },
   {
     id: 4,
     createdAt: "2026-12-02T00:40:00Z",

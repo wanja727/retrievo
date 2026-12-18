@@ -100,6 +100,33 @@ class FeedbackTest extends IntegrationTest {
     }
 
     @Test
+    void 레슨과_상관없는_의견은_갈래를_골라_보내고_가리키는_곳이_없다() throws Exception {
+        send(userId, Map.of("surface", "APP", "category", "LESSON_REQUEST", "message", "Kafka 레슨이 있으면 좋겠어요",
+                "lessonKey", "review", "section", "q1")).andExpect(status().isCreated());
+        send(userId, Map.of("surface", "APP", "category", "SERVICE", "message", "알림이 편해요"))
+                .andExpect(status().isCreated());
+        send(userId, Map.of("surface", "APP", "category", "INTERVIEW", "message", "인덱스가 안 타는 경우를 물었어요"))
+                .andExpect(status().isCreated());
+
+        assertThat(jdbc.queryForMap("select * from feedback where category = 'LESSON_REQUEST'"))
+                .containsEntry("surface", "APP").containsEntry("lesson_key", null).containsEntry("section", null)
+                .containsEntry("target_text", null);
+        assertThat(list()).hasSize(3);
+        JsonNode mine = mine(userId);
+        assertThat(mine).hasSize(3);
+        assertThat(mine.get(0).get("category").asText()).isEqualTo("INTERVIEW");
+        assertThat(mine.get(0).get("lessonKey").isNull()).isTrue();
+
+        // 갈래를 고르지 않았거나, 자리와 갈래가 어긋나면 받지 않는다
+        send(userId, Map.of("surface", "APP", "message", "갈래가 없어요")).andExpect(status().isBadRequest());
+        send(userId, Map.of("surface", "APP", "category", "WRONG", "message", "다른 자리의 갈래"))
+                .andExpect(status().isBadRequest());
+        send(userId, Map.of("surface", "LESSON", "category", "SERVICE", "message", "다른 자리의 갈래",
+                "lessonKey", "review")).andExpect(status().isBadRequest());
+        assertThat(list()).hasSize(3);
+    }
+
+    @Test
     void 대상을_알_수_없거나_글이_없으면_받지_않는다() throws Exception {
         send(userId, Map.of("surface", "LESSON", "message", "어디인지 몰라요")).andExpect(status().isBadRequest());
         send(userId, Map.of("surface", "LESSON", "message", "키가 이상해요", "lessonKey", "../etc"))

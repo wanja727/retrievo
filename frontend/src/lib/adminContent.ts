@@ -51,13 +51,14 @@ export function matchesContent(lesson: AdminLesson, query: string): boolean {
 
 /**
  * 의견이 가리키는 콘텐츠를 여는 주소. 학습자가 의견을 남긴 화면과 같은 방식으로 연다.
- * 레슨 본문에 남긴 의견은 레슨 화면의 그 구역으로 간다. 레슨 키만 있고 주제가 없으면(앱에 없는 레슨) null이다
+ * 레슨 본문에 남긴 의견은 레슨 화면의 그 구역으로 간다. 레슨 키만 있고 주제가 없으면(앱에 없는 레슨) null이다. 레슨과 상관없는 의견도 null이다
  */
 export function feedbackHref(row: Pick<FeedbackRow, "surface" | "lessonKey" | "section" | "questionKey" | "coreQuestionKey">): string | null {
   if (row.questionKey) return contentHref(row.questionKey, "problem");
   if (row.coreQuestionKey) {
     return contentHref(row.coreQuestionKey, row.surface === "BLANKS" ? "blank" : row.surface === "EXPLAIN" ? "explain" : row.surface === "CARD" ? "card" : undefined);
   }
+  if (!row.lessonKey) return null;
   const slash = row.lessonKey.indexOf("/");
   if (slash < 0) return null;
   return `/lessons/${row.lessonKey.slice(slash + 1)}${row.section ? `#${row.section}` : ""}`;

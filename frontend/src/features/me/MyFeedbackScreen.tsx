@@ -8,9 +8,9 @@ import { LoadError } from "@/components/ui/LoadError";
 import { LoginLink } from "@/components/ui/LoginGate";
 import { kstDateTime } from "@/lib/admin";
 import { api, type MyFeedback } from "@/lib/api";
-import { SURFACE_LABEL } from "@/lib/feedback";
+import { CATEGORY_LABEL, SURFACE_LABEL } from "@/lib/feedback";
 import { appLessonHref, asLessonSection } from "@/lib/lessonProgress";
-import { feedbackSeen, isFresh, latestResolved, MY_STATUS_LABEL } from "@/lib/myFeedback";
+import { feedbackSeen, isFresh, latestResolved, myStatusLabel } from "@/lib/myFeedback";
 import { currentSession } from "@/lib/session";
 import { useRemote } from "@/lib/useRemote";
 
@@ -22,7 +22,7 @@ const fetchMine = async () => {
 
 /**
  * 내가 보낸 의견 (/me/feedback, 2026-12-18). 의견마다 반영했는지와 운영자의 한 줄 답을 본다.
- * 주고받는 대화가 아니다: 답에 다시 답하는 칸은 없고, 더 할 말은 그 문제나 레슨에서 새 의견으로 보낸다.
+ * 주고받는 대화가 아니다: 답에 다시 답하는 칸은 없고, 더 할 말은 새 의견으로 보낸다.
  * 상태는 라벤더와 회색으로만 나타낸다. 민트와 산호는 맞고 틀림에만 쓴다
  */
 export function MyFeedbackScreen() {
@@ -45,6 +45,11 @@ export function MyFeedbackScreen() {
           <ArrowRightIcon size={18} className="rotate-180" />
         </Link>
         <h1 className="ml-1 text-[17px] font-semibold tracking-[-0.3px]">내가 보낸 의견</h1>
+        {data && (
+          <Link href="/me/feedback/new" className="ml-auto flex h-11 items-center px-3 text-[15px] font-medium text-accent-ink">
+            의견 보내기
+          </Link>
+        )}
       </header>
 
       {state.status === "loading" ? (
@@ -61,7 +66,7 @@ export function MyFeedbackScreen() {
         <p className="card mx-4 mt-1 px-5 py-8 text-center text-[15px] leading-relaxed text-muted">
           아직 보낸 의견이 없어요.
           <br />
-          레슨과 문제 아래의 &quot;의견 보내기&quot;로 알려 주세요.
+          위의 &quot;의견 보내기&quot;나 레슨과 문제 아래의 버튼으로 알려 주세요.
         </p>
       ) : (
         <ul className="fade-up mx-4 mt-1 mb-10 grid gap-2">
@@ -74,9 +79,27 @@ export function MyFeedbackScreen() {
   );
 }
 
-function Item({ row, fresh }: { row: MyFeedback; fresh: boolean }) {
+/** 무엇에 대한 의견인지. 레슨과 상관없는 의견은 갈래만 보인다 */
+function About({ row }: { row: MyFeedback }) {
+  if (!row.lessonKey) return CATEGORY_LABEL[row.category];
   const onLesson = row.surface === "LESSON" || row.surface === "LESSON_QUIZ";
   const slug = row.lessonKey.slice(row.lessonKey.indexOf("/") + 1);
+  return (
+    <>
+      {row.lessonTitle ? (
+        <Link href={appLessonHref(slug, asLessonSection(row.section))} className="underline underline-offset-2">
+          {row.lessonTitle}
+        </Link>
+      ) : (
+        slug
+      )}
+      , {SURFACE_LABEL[row.surface]}
+      {!onLesson && row.targetText && <span className="mt-0.5 line-clamp-2 block text-soft">{row.targetText.replaceAll("`", "")}</span>}
+    </>
+  );
+}
+
+function Item({ row, fresh }: { row: MyFeedback; fresh: boolean }) {
   return (
     <li className="card px-5 py-4">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -85,22 +108,14 @@ function Item({ row, fresh }: { row: MyFeedback; fresh: boolean }) {
             row.status === "DONE" ? "bg-accent-soft text-accent-ink" : "bg-surface text-sub"
           }`}
         >
-          {MY_STATUS_LABEL[row.status]}
+          {myStatusLabel(row)}
         </span>
         {fresh && <span className="text-[13px] font-semibold text-accent-ink">새 소식</span>}
         <span className="ml-auto text-[13px] text-soft tabular-nums">{kstDateTime(row.createdAt)}</span>
       </div>
       <p className="mt-3 text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">{row.message}</p>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-        {row.lessonTitle ? (
-          <Link href={appLessonHref(slug, asLessonSection(row.section))} className="underline underline-offset-2">
-            {row.lessonTitle}
-          </Link>
-        ) : (
-          slug
-        )}
-        , {SURFACE_LABEL[row.surface]}
-        {!onLesson && <span className="mt-0.5 line-clamp-2 block text-soft">{row.targetText.replaceAll("`", "")}</span>}
+        <About row={row} />
       </p>
       {row.reply && (
         <div className="mt-3 rounded-2xl bg-accent-soft px-4 py-3">
