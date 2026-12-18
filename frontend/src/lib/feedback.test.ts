@@ -17,6 +17,7 @@ const row = (over: Partial<FeedbackRow>): FeedbackRow => ({
   context: {},
   status: "OPEN",
   resolvedAt: null,
+  reply: null,
   ...over,
 });
 

@@ -80,6 +80,7 @@ export const mockFeedback: FeedbackRow[] = [
     context: { 화면: "N+1 문제, 전에 푼 것과 다른 문제", "고른 답": "2번", 정답: "11번", 판정: "틀렸어요" },
     status: "OPEN",
     resolvedAt: null,
+    reply: null,
   },
   {
     id: 3,
@@ -96,6 +97,7 @@ export const mockFeedback: FeedbackRow[] = [
     context: { 화면: "N+1 문제", "고른 답": "10번", 정답: "11번", 판정: "틀렸어요" },
     status: "OPEN",
     resolvedAt: null,
+    reply: null,
   },
   {
     id: 2,
@@ -112,6 +114,7 @@ export const mockFeedback: FeedbackRow[] = [
     context: { 화면: "영속성 컨텍스트, 빈칸 채우기", "적은 답": "1번 줄: 처음 상태\n2번 줄: 플러시", 판정: "빈칸 2개 가운데 1개를 맞혔어요" },
     status: "OPEN",
     resolvedAt: null,
+    reply: null,
   },
   {
     id: 1,
@@ -128,5 +131,6 @@ export const mockFeedback: FeedbackRow[] = [
     context: { 구역: "질문 2: 어떻게 줄이나요?" },
     status: "DONE",
     resolvedAt: "2026-11-29T01:00:00Z",
+    reply: "두 방법의 차이를 본문에 표로 넣었어요. 알려 주셔서 고마워요.",
   },
 ];

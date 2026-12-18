@@ -8,6 +8,7 @@ import { LoadError } from "@/components/ui/LoadError";
 import { LoginLink } from "@/components/ui/LoginGate";
 import { api, apiMode } from "@/lib/api";
 import { memberHint } from "@/lib/memberHint";
+import { feedbackSeen, myFeedbackNote } from "@/lib/myFeedback";
 import { planSummary } from "@/lib/plan";
 import { currentSession } from "@/lib/session";
 import { useRemote } from "@/lib/useRemote";
@@ -19,7 +20,16 @@ import { FirstRunSheet } from "../today/FirstRunSheet";
 /** 로그인하지 않았으면 null. 그때는 프로필 자리에 로그인 안내를 두고, 안내와 앱 정보는 그대로 보여 준다 */
 const fetchMe = async () => {
   const me = await currentSession();
-  return me ? { ...me, plan: await api.plan() } : null;
+  if (!me) return null;
+  const [plan, feedbackNote] = await Promise.all([
+    api.plan(),
+    // 한 줄의 설명일 뿐이라, 받지 못해도 화면은 그대로 연다
+    api.myFeedback().then(
+      (rows) => myFeedbackNote(rows, feedbackSeen.read()),
+      () => myFeedbackNote([], 0),
+    ),
+  ]);
+  return { ...me, plan, feedbackNote };
 };
 
 const LESSON_SITE = "https://wanja727.github.io/dev-lessons/";
@@ -148,6 +158,17 @@ export function MeScreen() {
               <Row onClick={() => setHelpOpen(true)} title="숫자의 뜻" note="처음에 본 안내를 다시 봐요" />
             </div>
           </section>
+
+          {me && (
+            <section className="mx-4 mt-6" aria-labelledby="feedback-title">
+              <h2 id="feedback-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">
+                의견
+              </h2>
+              <div className="card overflow-hidden">
+                <Row href="/me/feedback" title="내가 보낸 의견" note={me.feedbackNote} />
+              </div>
+            </section>
+          )}
 
           <section className="mx-4 mt-6" aria-labelledby="about-title">
             <h2 id="about-title" className="px-2 pb-2 text-[13px] font-semibold text-sub">

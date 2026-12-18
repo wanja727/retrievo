@@ -18,8 +18,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 운영 화면의 의견 목록(/admin/feedback). 학습자가 남긴 의견을 꺼내 보고, 본 의견의 상태를 바꾼다.
- * 관리자 API 가운데 쓰는 것은 이 상태 바꾸기 하나다 (지표는 읽기만 한다, {@link AdminController}):
- * 어느 의견을 이미 작업으로 넘겼는지가 남아야 같은 의견을 두 번 넘기지 않는다. 바꾸는 값은 상태뿐이고 되돌릴 수 있다.
+ * 관리자 API 가운데 쓰는 것은 이 상태와 답 하나다 (지표는 읽기만 한다, {@link AdminController}):
+ * 어느 의견을 이미 작업으로 넘겼는지가 남아야 같은 의견을 두 번 넘기지 않는다. 바꾸는 값은 상태와, 보낸 사람에게 보여 줄 한 줄 답뿐이고 되돌릴 수 있다.
  * 관리자가 아니면 모두 없는 주소와 같은 404다. 메서드를 묶지 않고 관리자인지부터 보는 이유도 AdminController와 같다
  */
 @RestController
@@ -41,7 +41,8 @@ class AdminFeedbackController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(feedbacks.list());
     }
 
-    record StatusRequest(Feedbacks.Status status) {
+    /** reply: 보낸 사람에게 보여 줄 답. 없어도 된다 */
+    record StatusRequest(Feedbacks.Status status, String reply) {
     }
 
     /**
@@ -51,16 +52,16 @@ class AdminFeedbackController {
     @RequestMapping("/api/admin/feedback/{id}/status")
     ResponseEntity<Void> mark(@PathVariable long id, HttpServletRequest request) throws Exception {
         only(request, HttpMethod.PUT);
-        Feedbacks.Status status;
+        StatusRequest body;
         try {
-            status = json.readValue(request.getInputStream(), StatusRequest.class).status();
+            body = json.readValue(request.getInputStream(), StatusRequest.class);
         } catch (IOException e) {
-            status = null;
+            body = null;
         }
-        if (status == null) {
+        if (body == null || body.status() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "status는 OPEN, DONE, DISMISSED 가운데 하나다");
         }
-        if (!feedbacks.mark(id, status)) {
+        if (!feedbacks.mark(id, body.status(), body.reply())) {
             throw new NoResourceFoundException(HttpMethod.PUT, request.getRequestURI().substring(1));
         }
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();

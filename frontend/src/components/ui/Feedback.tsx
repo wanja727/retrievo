@@ -95,7 +95,7 @@ export function FeedbackForm({
         <span className="pop mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-white" aria-hidden="true">
           <CheckIcon size={11} strokeWidth={3.4} />
         </span>
-        의견을 보냈어요. 읽어 보고 레슨과 문제를 고치는 데 쓸게요. 고마워요.
+        의견을 보냈어요. 고마워요. 결과는 &quot;나&quot; 화면의 &quot;내가 보낸 의견&quot;에서 볼 수 있어요.
       </div>
     );
   }

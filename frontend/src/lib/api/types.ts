@@ -444,10 +444,12 @@ export interface RetrievoApi {
   adminMetrics(): Promise<AdminMetrics>;
   /** 레슨 본문이나 문제에 의견을 남긴다. 하루에 보낼 수 있는 수를 넘으면 ApiError 429 (feedback/FeedbackController.java) */
   sendFeedback(request: FeedbackRequest): Promise<void>;
+  /** 내가 보낸 의견과 처리한 결과. 새 것부터 */
+  myFeedback(): Promise<MyFeedback[]>;
   /** 학습자가 남긴 의견. 아직 보지 않은 것부터. 관리자가 아니면 ApiError 404 (admin/AdminFeedbackController.java) */
   adminFeedback(): Promise<FeedbackRow[]>;
-  /** 의견의 상태를 바꾼다. 관리자가 아니면 ApiError 404 */
-  markFeedback(id: number, status: FeedbackStatus): Promise<void>;
+  /** 의견의 상태를 바꾸고 보낸 사람에게 보여 줄 답을 단다 (없어도 된다). 다시 열면 답도 지워진다. 관리자가 아니면 ApiError 404 */
+  markFeedback(id: number, status: FeedbackStatus, reply: string | null): Promise<void>;
   /** 모든 레슨의 핵심 질문과 문제. 관리자가 아니면 ApiError 404 (learning/ContentPreviewController.java) */
   adminContent(): Promise<AdminLesson[]>;
   /** 관리자가 문제를 풀어 본다. 채점만 하고 기록하지 않는다. 숨긴 문제도 채점한다 */
@@ -550,7 +552,15 @@ export interface FeedbackRow {
   context: Record<string, string>;
   status: FeedbackStatus;
   resolvedAt: string | null;
+  /** 보낸 사람에게 보여 주는 한 줄 답. 처리한 의견에만 있다 */
+  reply: string | null;
 }
+
+/** 내가 보낸 의견 한 건 */
+export type MyFeedback = Pick<
+  FeedbackRow,
+  "id" | "createdAt" | "surface" | "lessonKey" | "lessonTitle" | "section" | "targetText" | "message" | "status" | "resolvedAt" | "reply"
+>;
 
 /**
  * 내 요금제. plan: 유효한 이용권 종류, 없으면 FREE. until: 이용권이 끝나는 때.

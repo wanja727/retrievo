@@ -35,6 +35,9 @@ public class Feedbacks {
 
     static final int MAX_MESSAGE_LENGTH = 2000;
 
+    /** 의견을 보낸 사람에게 보여 줄 답의 길이 */
+    public static final int MAX_REPLY_LENGTH = 500;
+
     /** 화면이 함께 보내는 그때의 상황. 항목 수와 길이를 넘는 것은 잘라 낸다 */
     static final int MAX_CONTEXT_ENTRIES = 12;
     static final int MAX_CONTEXT_KEY_LENGTH = 40;
@@ -42,6 +45,9 @@ public class Feedbacks {
 
     /** 운영 화면이 한 번에 받는 의견 수 */
     static final int LIST_LIMIT = 300;
+
+    /** 보낸 사람이 다시 보는 자기 의견의 수. 새 것부터다 */
+    static final int MINE_LIMIT = 100;
 
     private static final Pattern KEY = Pattern.compile("[a-z0-9][a-z0-9-]{0,99}");
     private static final TypeReference<LinkedHashMap<String, String>> CONTEXT_TYPE = new TypeReference<>() {
@@ -100,7 +106,23 @@ public class Feedbacks {
             String message,
             Map<String, String> context,
             Status status,
-            Instant resolvedAt) {
+            Instant resolvedAt,
+            String reply) {
+    }
+
+    /** 보낸 사람에게 보이는 자기 의견 한 건. 고칠 곳의 키 같은 운영의 정보는 담지 않는다 */
+    public record Mine(
+            long id,
+            Instant createdAt,
+            Surface surface,
+            String lessonKey,
+            String lessonTitle,
+            String section,
+            String targetText,
+            String message,
+            Status status,
+            Instant resolvedAt,
+            String reply) {
     }
 
     @Transactional
@@ -225,11 +247,37 @@ public class Feedbacks {
                 .list();
     }
 
-    /** 의견의 상태를 바꾼다. 없는 의견이면 false */
+    /** 이 사용자가 보낸 의견. 새 것부터 */
+    public List<Mine> mine(long userId) {
+        return jdbc.sql("""
+                        select f.*, l.title as lesson_title
+                        from feedback f left join lesson l on l.external_key = f.lesson_key
+                        where f.user_id = ?
+                        order by f.created_at desc, f.id desc
+                        limit ?
+                        """)
+                .params(userId, MINE_LIMIT)
+                .query((rs, n) -> new Mine(rs.getLong("id"), rs.getTimestamp("created_at").toInstant(),
+                        Surface.valueOf(rs.getString("surface")), rs.getString("lesson_key"),
+                        rs.getString("lesson_title"), rs.getString("section"), rs.getString("target_text"),
+                        rs.getString("message"), Status.valueOf(rs.getString("status")),
+                        instant(rs.getTimestamp("resolved_at")), rs.getString("reply")))
+                .list();
+    }
+
+    /**
+     * 의견의 상태를 바꾸고 보낸 사람에게 보여 줄 답을 단다. 답은 없어도 된다(빈 글은 없는 것이다).
+     * 다시 열면(OPEN) 답도 지운다. 없는 의견이면 false
+     */
     @Transactional
-    public boolean mark(long id, Status status) {
-        return jdbc.sql("update feedback set status = ?, resolved_at = ? where id = ?")
-                .params(status.name(), status == Status.OPEN ? null : Timestamp.from(clock.instant()), id)
+    public boolean mark(long id, Status status, String reply) {
+        String text = status == Status.OPEN || reply == null || reply.isBlank() ? null : reply.strip();
+        if (text != null && text.length() > MAX_REPLY_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "답은 %d자까지 적을 수 있다".formatted(MAX_REPLY_LENGTH));
+        }
+        return jdbc.sql("update feedback set status = ?, resolved_at = ?, reply = ? where id = ?")
+                .params(status.name(), status == Status.OPEN ? null : Timestamp.from(clock.instant()), text, id)
                 .update() > 0;
     }
 
@@ -238,7 +286,6 @@ public class Feedbacks {
     }
 
     private Row row(ResultSet rs, int n) throws SQLException {
-        Timestamp resolved = rs.getTimestamp("resolved_at");
         Map<String, String> context;
         try {
             context = json.readValue(rs.getString("context"), CONTEXT_TYPE);
@@ -250,6 +297,10 @@ public class Feedbacks {
                 rs.getString("lesson_key"), rs.getString("lesson_title"), rs.getString("section"),
                 rs.getString("question_key"), rs.getString("core_question_key"), rs.getString("target_text"),
                 rs.getString("message"), context, Status.valueOf(rs.getString("status")),
-                resolved == null ? null : resolved.toInstant());
+                instant(rs.getTimestamp("resolved_at")), rs.getString("reply"));
+    }
+
+    private static Instant instant(Timestamp at) {
+        return at == null ? null : at.toInstant();
     }
 }

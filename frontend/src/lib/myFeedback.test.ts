@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import type { MyFeedback } from "./api/types";
+import { isFresh, latestResolved, myFeedbackNote } from "./myFeedback";
+
+const row = (id: number, resolvedAt: string | null): MyFeedback => ({
+  id,
+  createdAt: "2026-12-17T12:00:00Z",
+  surface: "BLANKS",
+  lessonKey: "dev/locking",
+  lessonTitle: "낙관적 락과 비관적 락",
+  section: "q4",
+  targetText: "어떻게 고르나요?",
+  message: "의견",
+  status: resolvedAt ? "DONE" : "OPEN",
+  resolvedAt,
+  reply: null,
+});
+
+describe("새로 처리한 의견", () => {
+  const rows = [row(3, null), row(2, "2026-12-18T10:00:00Z"), row(1, "2026-12-18T09:00:00Z")];
+
+  it("본 적이 없으면 처리한 의견이 모두 새것이고, 처리하지 않은 의견은 아니다", () => {
+    expect(rows.map((r) => isFresh(r, 0))).toEqual([false, true, true]);
+    expect(myFeedbackNote(rows, 0)).toBe("새로 처리한 의견이 2건 있어요");
+  });
+
+  it("목록을 본 뒤에는 새것이 없고, 그 뒤에 처리한 것만 다시 새것이다", () => {
+    const seen = latestResolved(rows);
+    expect(myFeedbackNote(rows, seen)).toBe("보낸 의견 3건");
+    expect(isFresh(row(3, "2026-12-18T10:00:01Z"), seen)).toBe(true);
+  });
+
+  it("보낸 의견이 없거나 처리한 것이 없어도 된다", () => {
+    expect(latestResolved([])).toBe(0);
+    expect(latestResolved([row(1, null)])).toBe(0);
+    expect(myFeedbackNote([], 0)).toBe("레슨과 문제에서 보낸 의견의 결과를 봐요");
+  });
+});

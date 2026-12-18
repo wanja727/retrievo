@@ -173,6 +173,40 @@ class FeedbackTest extends IntegrationTest {
     }
 
     @Test
+    void 보낸_사람은_자기_의견의_상태와_답만_본다() throws Exception {
+        send(userId, Map.of("surface", "LESSON", "message", "내 의견", "lessonKey", "review", "section", "q1"));
+        send(admin, Map.of("surface", "LESSON", "message", "남의 의견", "lessonKey", "review"));
+        long id = jdbc.queryForObject("select id from feedback where message = '내 의견'", Long.class);
+
+        JsonNode mine = mine(userId);
+        assertThat(mine).hasSize(1);
+        assertThat(mine.get(0).get("message").asText()).isEqualTo("내 의견");
+        assertThat(mine.get(0).get("lessonTitle").asText()).isEqualTo("복습 시험용 레슨");
+        assertThat(mine.get(0).get("status").asText()).isEqualTo("OPEN");
+        assertThat(mine.get(0).get("reply").isNull()).isTrue();
+
+        mark(admin, id, json.writeValueAsString(Map.of("status", "DONE", "reply", "  말을 바꿨어요  ")))
+                .andExpect(status().isNoContent());
+        mine = mine(userId);
+        assertThat(mine.get(0).get("status").asText()).isEqualTo("DONE");
+        assertThat(mine.get(0).get("reply").asText()).isEqualTo("말을 바꿨어요");
+        assertThat(mine.get(0).get("resolvedAt").isNull()).isFalse();
+
+        // 빈 답은 없는 것이고, 너무 긴 답은 받지 않는다
+        mark(admin, id, "{\"status\": \"DONE\", \"reply\": \" \"}").andExpect(status().isNoContent());
+        assertThat(mine(userId).get(0).get("reply").isNull()).isTrue();
+        mark(admin, id, json.writeValueAsString(Map.of("status", "DONE", "reply", "가".repeat(501))))
+                .andExpect(status().isBadRequest());
+
+        // 다시 열면 답도 지운다
+        mark(admin, id, "{\"status\": \"DISMISSED\", \"reply\": \"그대로 둬요\"}").andExpect(status().isNoContent());
+        mark(admin, id, "{\"status\": \"OPEN\", \"reply\": \"그대로 둬요\"}").andExpect(status().isNoContent());
+        assertThat(mine(userId).get(0).get("reply").isNull()).isTrue();
+
+        mvc.perform(get("/api/me/feedback")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void 관리자가_아니면_의견_목록도_상태_바꾸기도_없는_주소다() throws Exception {
         send(userId, Map.of("surface", "LESSON", "message", "의견", "lessonKey", "review"));
         long id = jdbc.queryForObject("select id from feedback", Long.class);
@@ -207,6 +241,12 @@ class FeedbackTest extends IntegrationTest {
     private ResultActions mark(long as, long id, String body) throws Exception {
         return mvc.perform(put("/api/admin/feedback/" + id + "/status").header("X-Dev-User-Id", as).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private JsonNode mine(long as) throws Exception {
+        return json.readTree(mvc.perform(get("/api/me/feedback").header("X-Dev-User-Id", as))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
     private JsonNode list() throws Exception {

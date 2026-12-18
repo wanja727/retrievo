@@ -854,15 +854,18 @@ export const mockApi: RetrievoApi = {
       context: request.context ?? {},
       status: "OPEN",
       resolvedAt: null,
+      reply: null,
     });
     await delay(undefined);
   },
+  myFeedback: () => delay(mockFeedback.map((f) => ({ ...f }))),
   adminFeedback: () => delay(mockFeedback.map((f) => ({ ...f }))),
-  markFeedback: async (id, status) => {
+  markFeedback: async (id, status, reply) => {
     const row = mockFeedback.find((f) => f.id === id);
     if (!row) throw new ApiError(404, "Not Found");
     row.status = status;
     row.resolvedAt = status === "OPEN" ? null : new Date().toISOString();
+    row.reply = status === "OPEN" ? null : reply?.trim() || null;
     await delay(undefined);
   },
 
