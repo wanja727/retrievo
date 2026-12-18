@@ -165,7 +165,7 @@ export function MeScreen() {
                 의견
               </h2>
               <div className="card overflow-hidden">
-                <Row href="/me/feedback/new" title="의견 보내기" note="서비스 의견, 레슨 요청, 면접에서 받은 질문" />
+                <Row href="/me/feedback/new" title="의견 보내기" note="서비스 의견, 레슨 추가 요청, 면접에서 받은 질문" />
                 <Row href="/me/feedback" title="내가 보낸 의견" note={me.feedbackNote} />
               </div>
             </section>

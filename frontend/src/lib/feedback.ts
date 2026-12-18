@@ -17,7 +17,7 @@ export const CATEGORY_LABEL: Record<FeedbackCategory, string> = {
   SCREEN: "화면이 불편해요",
   OTHER: "그 밖의 의견",
   SERVICE: "서비스 의견",
-  LESSON_REQUEST: "레슨 요청",
+  LESSON_REQUEST: "레슨 추가 요청",
   INTERVIEW: "면접에서 받은 질문",
 };
 
@@ -72,10 +72,10 @@ export function categoriesFor(surface: FeedbackSurface): readonly FeedbackCatego
 
 export const SURFACE_LABEL: Record<FeedbackSurface, string> = {
   LESSON: "레슨 본문",
-  LESSON_QUIZ: "레슨 본문 안의 문제",
-  PROBLEM: "보기를 고르는 문제",
+  LESSON_QUIZ: "레슨 본문 속 문제",
+  PROBLEM: "개념 확인 문제",
   BLANKS: "빈칸 채우기",
-  EXPLAIN: "말이나 글로 답하기",
+  EXPLAIN: "직접 답하기",
   CARD: "카드 복습",
   APP: "나 화면",
 };

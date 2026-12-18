@@ -79,7 +79,7 @@ export function MyFeedbackScreen() {
   );
 }
 
-/** 어느 레슨의 무엇에 대한 의견인지 */
+/** 어느 레슨의 어느 질문에 대한 의견인지 */
 function About({ row, lessonKey }: { row: MyFeedback; lessonKey: string }) {
   const onLesson = row.surface === "LESSON" || row.surface === "LESSON_QUIZ";
   const slug = lessonKey.slice(lessonKey.indexOf("/") + 1);
@@ -92,21 +92,25 @@ function About({ row, lessonKey }: { row: MyFeedback; lessonKey: string }) {
       ) : (
         slug
       )}
-      , {SURFACE_LABEL[row.surface]}
       {!onLesson && row.targetText && <span className="mt-0.5 line-clamp-2 block text-soft">{row.targetText.replaceAll("`", "")}</span>}
     </>
   );
 }
 
 /**
- * 위에는 내가 보낸 것(갈래, 보낸 때, 글, 무엇에 대한 것인지), 아래 칸에는 운영자가 정한 것(처리 결과와 답변)을 둔다.
+ * 위에는 내가 보낸 것(어디에 대한 의견인지, 고른 갈래, 보낸 때, 글, 레슨), 아래 칸에는 운영자가 정한 것(처리 결과와 답변)을 둔다.
+ * 어디에 대한 의견인지를 맨 앞에 둔다. 레슨과 상관없는 의견은 갈래가 곧 그것이라 하나만 보인다.
  * 아직 처리하지 않은 의견에는 칸을 만들지 않고 글로만 알린다
  */
 function Item({ row, fresh }: { row: MyFeedback; fresh: boolean }) {
+  const onApp = row.surface === "APP";
   return (
     <li className="card px-5 py-4">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="rounded-full bg-surface px-2.5 py-0.5 text-[13px] font-semibold text-sub">{CATEGORY_LABEL[row.category]}</span>
+        <span className="rounded-full bg-surface px-2.5 py-0.5 text-[13px] font-semibold text-sub">
+          {onApp ? CATEGORY_LABEL[row.category] : SURFACE_LABEL[row.surface]}
+        </span>
+        {!onApp && <span className="text-[13px] text-muted">{CATEGORY_LABEL[row.category]}</span>}
         <span className="ml-auto text-[13px] text-soft tabular-nums">{kstDateTime(row.createdAt)}</span>
       </div>
       <p className="mt-3 text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">{row.message}</p>

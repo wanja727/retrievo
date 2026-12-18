@@ -59,9 +59,9 @@ describe("레슨과 상관없는 의견", () => {
       ["app", "LESSON_REQUEST", [3, 1]],
       ["app", "SERVICE", [2]],
     ]);
-    expect(groupTitle(groups[0])).toBe("레슨 요청");
+    expect(groupTitle(groups[0])).toBe("레슨 추가 요청");
     const text = workRequest(rows);
-    expect(text).toContain("## 1. 레슨 요청 (의견 2건)");
+    expect(text).toContain("## 1. 레슨 추가 요청 (의견 2건)");
     expect(text).toContain("레슨을 바로 만들지 않아요");
     expect(text).toContain("> Kafka 레슨");
     expect(text).not.toContain("그때의 글");
@@ -125,7 +125,7 @@ describe("workRequest", () => {
     expect(text).toContain("- 그때의 글: SELECT는 모두 몇 번일까?");
     expect(text).toContain("- 근거가 되는 레슨 본문의 구역: `q1`");
     // 한국 시간의 날짜다: 12-02 00:40 UTC는 12-02 09:40 KST
-    expect(text).toContain("### 의견 #4 (내용이 틀렸어요, 2026-12-02, 보기를 고르는 문제)");
+    expect(text).toContain("### 의견 #4 (내용이 틀렸어요, 2026-12-02, 개념 확인 문제)");
     expect(text).toContain("> 배치 사이즈를 켜면 달라요.\n> 기본 설정이라고 적어 주세요.");
     expect(text).toContain("- 고른 답: 2번\n- 정답: 11번");
     expect(text).toContain("## 2. 영속성 컨텍스트의 핵심 질문 q2 (의견 1건)");
