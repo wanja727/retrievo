@@ -127,6 +127,51 @@ class FeedbackTest extends IntegrationTest {
     }
 
     @Test
+    void 첫_3일_복습과_레슨_졸업_뒤에_한_번씩만_묻는다() throws Exception {
+        assertThat(ask(userId)).isNull();
+        check(1);
+        assertThat(ask(userId)).isNull();
+
+        check(2);
+        assertThat(ask(userId)).isEqualTo("DAY3");
+        // 화면에 보이기 전에는 물은 것이 아니다. 물었다고 남긴 뒤에는 답하지 않아도 다시 묻지 않는다
+        assertThat(ask(userId)).isEqualTo("DAY3");
+        asked("DAY3").andExpect(status().isNoContent());
+        asked("DAY3").andExpect(status().isNoContent());
+        assertThat(ask(userId)).isNull();
+
+        // 레슨의 질문을 모두 졸업해야 한다
+        setStage("q1", 5);
+        setStage("q2", 5);
+        setStage("q3", 4);
+        assertThat(ask(userId)).isNull();
+        jdbc.update("update core_question_progress set stage = 5, best_stage = 5, due_date = null where user_id = ?", userId);
+        assertThat(ask(userId)).isEqualTo("DAY18");
+        asked("DAY18").andExpect(status().isNoContent());
+        assertThat(ask(userId)).isNull();
+        // 다른 사람에게는 영향이 없다
+        assertThat(jdbc.queryForObject("select count(*) from feedback_ask where user_id <> ?", Integer.class, userId)).isZero();
+    }
+
+    @Test
+    void 졸업할_때까지_묻지_못했으면_졸업_질문_하나만_묻는다() throws Exception {
+        check(2);
+        for (String key : new String[] {"q1", "q2", "q3"}) {
+            setStage(key, 5);
+        }
+        assertThat(ask(userId)).isEqualTo("DAY18");
+        asked("DAY18");
+        assertThat(ask(userId)).isNull();
+
+        asked("DAY7").andExpect(status().isBadRequest());
+        mvc.perform(get("/api/me/feedback/ask")).andExpect(status().isUnauthorized());
+
+        mvc.perform(delete("/api/me").header("X-Dev-User-Id", userId).with(csrf()))
+                .andExpect(status().is2xxSuccessful());
+        assertThat(jdbc.queryForObject("select count(*) from feedback_ask", Integer.class)).isZero();
+    }
+
+    @Test
     void 대상을_알_수_없거나_글이_없으면_받지_않는다() throws Exception {
         send(userId, Map.of("surface", "LESSON", "message", "어디인지 몰라요")).andExpect(status().isBadRequest());
         send(userId, Map.of("surface", "LESSON", "message", "키가 이상해요", "lessonKey", "../etc"))
@@ -268,6 +313,42 @@ class FeedbackTest extends IntegrationTest {
     private ResultActions mark(long as, long id, String body) throws Exception {
         return mvc.perform(put("/api/admin/feedback/" + id + "/status").header("X-Dev-User-Id", as).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private String ask(long as) throws Exception {
+        JsonNode moment = json.readTree(mvc.perform(get("/api/me/feedback/ask").header("X-Dev-User-Id", as))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("moment");
+        return moment.isNull() ? null : moment.asText();
+    }
+
+    private ResultActions asked(String moment) throws Exception {
+        return mvc.perform(put("/api/me/feedback/ask/" + moment).header("X-Dev-User-Id", userId).with(csrf()));
+    }
+
+    /** 첫째 질문을 stage 단계에서 복습했다는 기록 */
+    private void check(int stage) {
+        jdbc.update("""
+                insert into answer_submission (user_id, question_version_id, client_submission_id, selected, correct,
+                    service_date, submitted_at)
+                select ?, current_version_id, gen_random_uuid(), '1', true, date '2026-11-20', now()
+                from question where external_key = 'dev/review/a1'
+                """, userId);
+        jdbc.update("""
+                insert into review_check (user_id, core_question_id, kind, passed, stage_before, stage_after, due_date,
+                    answer_submission_id, service_date, checked_at)
+                select ?, c.id, 'PROBLEM', true, ?, ?, date '2026-11-20', (select max(id) from answer_submission),
+                    date '2026-11-20', now()
+                from core_question c where c.external_key = 'dev/review/q1'
+                """, userId, stage, stage + 1);
+    }
+
+    /** 질문의 복습 단계를 stage로 둔다. 5면 졸업이다 */
+    private void setStage(String coreKey, int stage) {
+        jdbc.update("""
+                insert into core_question_progress (user_id, core_question_id, stage, best_stage, learned_on, due_date, updated_at)
+                select ?, id, ?, ?, date '2026-11-17', case when ? = 5 then null else date '2026-12-05' end, now()
+                from core_question where external_key = ?
+                """, userId, stage, stage, stage, "dev/review/" + coreKey);
     }
 
     private JsonNode mine(long as) throws Exception {
