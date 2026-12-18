@@ -48,6 +48,22 @@ export function parseBlankPoint(marked: string): BlankPoint {
   return { parts, aside: aside === null ? null : plainOf(aside) };
 }
 
+/**
+ * 화면에 그릴 조각. 코드 표시(`) 안에 빈칸이 있으면 글이 빈칸에서 잘려 표시의 짝이 조각마다 어긋난다:
+ * "`SELECT ... {FOR UPDATE}`로 읽는"의 뒤 조각은 "`로 읽는"이라, 따로 그리면 "로 읽는"이 코드로 보인다 (2026-12-18).
+ * 앞 조각에서 열린 표시는 그 조각 끝에서 닫고, 다음 글 조각에서 다시 열어 조각마다 짝이 맞게 한다
+ */
+export function shownParts(point: BlankPoint): (string | Blank)[] {
+  let open = false;
+  return point.parts.map((part) => {
+    if (typeof part !== "string") return part;
+    const text = open ? "`" + part : part;
+    open = text.split("`").length % 2 === 0;
+    // 다시 열자마자 닫히는 표시("``")는 빈 코드라 걷어 낸다
+    return (open ? text + "`" : text).replaceAll("``", "");
+  });
+}
+
 export function blanksOf(point: BlankPoint): Blank[] {
   return point.parts.filter((p): p is Blank => typeof p !== "string");
 }

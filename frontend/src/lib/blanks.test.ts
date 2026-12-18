@@ -20,6 +20,7 @@ import {
   recallLines,
   rightCount,
   shownAnswer,
+  shownParts,
   type Blank,
 } from "./blanks";
 
@@ -48,6 +49,26 @@ describe("빈칸 표시 읽기", () => {
   it("문장이 빈칸으로 시작하거나 끝나도 된다", () => {
     expect(parseBlankPoint("{id}만 알아요").parts).toEqual([{ answers: ["id"] }, "만 알아요"]);
     expect(parseBlankPoint("돌려주는 것은 {DTO}").parts).toEqual(["돌려주는 것은 ", { answers: ["DTO"] }]);
+  });
+});
+
+describe("코드 안의 빈칸", () => {
+  it("빈칸 뒤의 글이 코드가 되지 않게 조각마다 표시의 짝을 맞춘다", () => {
+    const point = parseBlankPoint("비관적 락은 `SELECT ... {FOR UPDATE}`로 읽는 순간 행을 잠가요");
+    expect(shownParts(point)).toEqual(["비관적 락은 `SELECT ... `", { answers: ["FOR UPDATE"] }, "로 읽는 순간 행을 잠가요"]);
+  });
+
+  it("빈칸 뒤에도 코드가 이어지면 다시 연다", () => {
+    expect(shownParts(parseBlankPoint("`a {b} c`를 써요"))).toEqual(["`a `", { answers: ["b"] }, "` c`를 써요"]);
+  });
+
+  it("코드로 시작하는 빈칸은 앞에 빈 코드를 남기지 않는다", () => {
+    expect(shownParts(parseBlankPoint("`{count}++`는 안전하지 않아요"))).toEqual(["", { answers: ["count"] }, "`++`는 안전하지 않아요"]);
+  });
+
+  it("코드가 빈칸 밖에서 닫힌 줄은 그대로다", () => {
+    const point = parseBlankPoint("`equals`에서 비교한 {필드}로 `hashCode`를 만들어요");
+    expect(shownParts(point)).toEqual(point.parts);
   });
 });
 

@@ -12,6 +12,7 @@ import {
   otherAnswers,
   scriptOf,
   shownAnswer,
+  shownParts,
   slotsLeft,
   type Blank,
   type BlankPoint,
@@ -296,7 +297,7 @@ export function useBlankForm(
             <li key={p} className={`py-3 ${p > 0 ? "border-t border-line" : ""}`}>
               {/* 글은 16px이다. 그보다 작으면 아이폰이 입력 칸에 커서를 둘 때 화면을 확대한다 */}
               <p className="text-[16px] leading-[2.6] font-medium text-ink">
-                {point.parts.map((part, i) => {
+                {shownParts(point).map((part, i) => {
                   if (typeof part === "string") return <Inline key={i} text={part} />;
                   b += 1;
                   const at = b;
@@ -488,7 +489,7 @@ export function BlankLines({
               <span className="ml-2 text-[13px] text-muted">{result.hinted ? "힌트를 봤어요" : "첫 힌트만 봤어요"}</span>
             )}
             <p className="mt-2 text-[15px] leading-[1.9] font-semibold text-ink">
-              {point.parts.map((part, i) => {
+              {shownParts(point).map((part, i) => {
                 if (typeof part === "string") return <Inline key={i} text={part} />;
                 b += 1;
                 return (
