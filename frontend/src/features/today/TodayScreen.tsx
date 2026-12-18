@@ -6,6 +6,7 @@ import { BottomNav } from "@/components/ui/BottomNav";
 import { PrimaryButton, TextButton } from "@/components/ui/buttons";
 import { ArrowRightIcon, FeedbackIcon } from "@/components/ui/icons";
 import { LoginGate } from "@/components/ui/LoginGate";
+import { SearchEntry } from "@/components/ui/SearchEntry";
 import { DayDot, StudyBar, studyBarLabel } from "@/components/ui/StudyBar";
 import { maxSize, studyDays, type StudyDay } from "@/lib/activity";
 import { api, DEFAULT_PACE, type Home, type Pace, type Rate } from "@/lib/api";
@@ -62,7 +63,7 @@ function firstRunSeen(): boolean {
 
 /**
  * 오늘 (2026-11-28 다시 설계). 위에서 아래로 시간 범위가 넓어진다:
- * 인사 → 오늘 할 일(과 카드 복습으로 가는 줄) → 연속 학습 → 이번 주 → 최근 기억률 → 전체 로드맵 → 과정별 진행도.
+ * 인사 → 오늘 할 일(과 찾아보기, 카드 복습으로 가는 줄) → 연속 학습 → 이번 주 → 최근 기억률 → 전체 로드맵 → 과정별 진행도.
  * 숫자를 늘어놓지 않고 그림으로 보여 준다. 계산은 lib/home.ts에 있다.
  */
 export function TodayScreen() {
@@ -112,6 +113,8 @@ export function TodayScreen() {
     <div className="contents lg:grid lg:grid-cols-2 lg:items-start">
       <div className="contents lg:block">
         <Tasks tasks={tasks} onHelp={() => setSheetOpen(true)} onPace={() => setPaceOpen(true)} />
+        {/* 할 일 위에 두지 않는다: 복습이 먼저다 */}
+        <SearchEntry from="today" className="mt-2" />
         {/* 오늘 할 일이 아니라 틈날 때 하는 연습이라, 할 일 아래에 작은 줄로 둔다. 배운 레슨이 있을 때만 */}
         {data.home.learned > 0 && <CardsEntry className="mt-2" />}
         {data.home.learned > 0 && <InterviewEntry className="mt-2" />}

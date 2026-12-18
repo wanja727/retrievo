@@ -6,7 +6,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TermCard, TermPlace } from "@/lib/lessonData";
 import { appLessonHref, asLessonSection } from "@/lib/lessonProgress";
 import { inline } from "@/lib/lessonText";
+import { termsBack } from "@/lib/termsLink";
 import { searchLessons, searchTerms } from "@/lib/termsSearch";
+import { useClientValue } from "@/lib/useRemote";
 import { UnitIcon } from "./UnitIcon";
 
 /**
@@ -15,7 +17,7 @@ import { UnitIcon } from "./UnitIcon";
  * 찾는 칸을 따로 두지 않은 것은, 찾는 사람이 그것이 용어인지 레슨인지 먼저 가리지 않게 하려는 것이다. 맞는 레슨은 용어 카드 위에 둔다.
  * 카드는 dev-lessons의 찾아보기 카드를 빌드 때 가져온 것이다. 요약은 레슨 본문을 옮긴 것이고 자세한 설명은 레슨에 둔다.
  * 찾기는 브라우저에서 한다. 주소의 ?q=로 검색어를 넘길 수 있고, 찾는 동안 주소에 남겨 둬서 결과를 링크로 나눌 수 있다.
- * 레슨 화면의 검색 칸은 ?focus=1을 붙여 온다. 그때는 입력 칸에 커서를 두고 주소에서 focus를 지운다.
+ * 다른 화면의 검색 칸은 ?focus=1과 어디서 왔는지(from)를 붙여 온다 (lib/termsLink.ts). 그때는 입력 칸에 커서를 두고 주소에서 focus를 지운다.
  */
 
 function placeHref(p: TermPlace): string {
@@ -35,8 +37,11 @@ function foundLabel(lessons: number, terms: number): string {
   return terms > 0 ? `${terms}개 찾았어요` : "";
 }
 
+const readBack = () => termsBack(window.location.search);
+
 export function TermsScreen({ units, cards, lessons }: { units: string; cards: TermCard[]; lessons: TermsLesson[] }) {
   const [query, setQuery] = useState("");
+  const back = useClientValue(readBack, "/lessons");
   const shown = useMemo(() => searchTerms(cards, query), [cards, query]);
   const shownLessons = useMemo(() => searchLessons(lessons, query), [lessons, query]);
   const input = useRef<HTMLInputElement>(null);
@@ -65,9 +70,9 @@ export function TermsScreen({ units, cards, lessons }: { units: string; cards: T
 
   return (
     <main className="app-frame app-wide">
-      <BottomNav active="레슨" wideOnly />
+      <BottomNav active="찾아보기" wideOnly />
       <header className="flex h-14 items-center px-3">
-        <Link href="/lessons" aria-label="뒤로" className="flex size-11 items-center justify-center">
+        <Link href={back} aria-label="뒤로" className="flex size-11 items-center justify-center">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5" />
             <path d="M11 6l-6 6 6 6" />
@@ -91,6 +96,7 @@ export function TermsScreen({ units, cards, lessons }: { units: string; cards: T
             </svg>
             <input
               ref={input}
+              id="terms-search"
               type="search"
               value={query}
               onChange={(e) => change(e.target.value)}
