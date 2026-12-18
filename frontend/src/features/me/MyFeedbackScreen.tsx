@@ -98,7 +98,7 @@ function About({ row, lessonKey }: { row: MyFeedback; lessonKey: string }) {
 }
 
 /**
- * 의견 하나. 접힌 채로 어디에 대한 의견인지, 답변이 왔는지, 레슨 이름과 고른 갈래, 글의 첫 줄만 보이고 누르면 펼쳐진다.
+ * 의견 하나. 접힌 채로 어디에 대한 의견인지와 고른 갈래, 답변이 왔는지, 레슨 이름, 글의 첫 줄만 보이고 누르면 펼쳐진다.
  * 새로 처리한 의견은 펼친 채로 시작한다: 답을 보러 온 사람이 한 번 더 누르지 않게 한다.
  * 펼치면 무엇에 대한 의견인지, 고른 갈래, 내가 적은 글, 운영자가 정한 것(처리 결과와 답변)을 차례로 둔다.
  * 갈래를 고르지 않은 의견(OTHER)에는 갈래를 적지 않는다: 고르지 않았다는 것은 보낸 사람에게 쓸모가 없다
@@ -111,21 +111,20 @@ function Item({ row, fresh }: { row: MyFeedback; fresh: boolean }) {
     <li>
       <details open={fresh} className="card group overflow-hidden">
         <summary className="cursor-pointer list-none px-5 py-4 [&::-webkit-details-marker]:hidden">
-          <div className="flex items-center gap-2 text-[13px]">
-            <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 font-semibold text-sub">
-              {onApp ? CATEGORY_LABEL[row.category] : SURFACE_LABEL[row.surface]}
-            </span>
-            {fresh && <span className="shrink-0 font-semibold text-accent-ink">새 소식</span>}
-            <span className={`ml-auto shrink-0 font-semibold ${answered ? "text-accent-ink" : "text-muted"}`}>{answerLabel(row)}</span>
-            <ChevronDownIcon size={16} className="shrink-0 text-soft transition-transform duration-150 group-open:rotate-180" />
+          <div className="flex items-start gap-1.5 text-[13px]">
+            {/* 좁은 폰에서 한 줄에 다 들어가지 않으면 갈래가 이름 아래 줄로 내려간다 */}
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span className="rounded-full bg-surface px-2.5 py-0.5 font-semibold text-sub">
+                {onApp ? CATEGORY_LABEL[row.category] : SURFACE_LABEL[row.surface]}
+              </span>
+              {chosen && <span className="font-medium text-sub group-open:hidden">{chosen}</span>}
+              {fresh && <span className="font-semibold text-accent-ink">새 소식</span>}
+            </div>
+            <span className={`shrink-0 py-0.5 font-semibold ${answered ? "text-accent-ink" : "text-muted"}`}>{answerLabel(row)}</span>
+            <ChevronDownIcon size={16} className="mt-1 shrink-0 text-soft transition-transform duration-150 group-open:rotate-180" />
           </div>
           <div className="mt-2.5 group-open:hidden">
-            {(row.lessonTitle || chosen) && (
-              <p className="flex gap-2 text-[13px]">
-                {row.lessonTitle && <span className="truncate text-muted">{row.lessonTitle}</span>}
-                {chosen && <span className="shrink-0 font-semibold text-sub">{chosen}</span>}
-              </p>
-            )}
+            {row.lessonTitle && <p className="truncate text-[13px] text-muted">{row.lessonTitle}</p>}
             <p className="mt-0.5 truncate text-[15px] leading-relaxed">{row.message}</p>
           </div>
         </summary>
