@@ -7,6 +7,8 @@ import type { FeedbackCategory, FeedbackRow, FeedbackSurface } from "./api/types
  */
 
 export const MAX_FEEDBACK_LENGTH = 2000;
+/** 보낸 사람에게 보여 줄 답의 길이 (feedback/Feedbacks.java) */
+export const MAX_REPLY_LENGTH = 500;
 
 export const CATEGORY_LABEL: Record<FeedbackCategory, string> = {
   WRONG: "내용이 틀렸어요",
@@ -130,6 +132,7 @@ export function workRequest(rows: FeedbackRow[]): string {
     "- 맞으면 고치고, 고치지 않는다면 이유를 적어 주세요",
     "- 문제의 key는 바꾸지 않아요 (바꾸면 다른 문제로 봐요)",
     "- 끝나면 의견 번호마다 반영했는지와 한 줄 이유를 표로 정리해 주세요. 그 표를 보고 운영 화면에서 상태를 바꿔요",
+    "- 표에는 의견을 보낸 학습자에게 보여 줄 한 줄 답도 적어 주세요. 무엇을 어떻게 바꿨는지, 바꾸지 않았다면 왜인지를 쉬운 말로 써요",
   ];
   groups.forEach((group, i) => {
     const first = group.rows[0];

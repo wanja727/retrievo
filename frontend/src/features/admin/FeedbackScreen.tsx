@@ -6,7 +6,7 @@ import { LoadError } from "@/components/ui/LoadError";
 import { api, ApiError, type FeedbackRow, type FeedbackStatus } from "@/lib/api";
 import { kstDateTime } from "@/lib/admin";
 import { feedbackHref } from "@/lib/adminContent";
-import { CATEGORY_LABEL, fixPlace, groupFeedback, groupTitle, SURFACE_LABEL, workRequest, type FeedbackGroup } from "@/lib/feedback";
+import { CATEGORY_LABEL, fixPlace, groupFeedback, groupTitle, MAX_REPLY_LENGTH, SURFACE_LABEL, workRequest, type FeedbackGroup } from "@/lib/feedback";
 import { useRemote } from "@/lib/useRemote";
 
 /** 관리자가 아니면 null. 화면은 없는 주소처럼 404를 보여 준다 */
@@ -21,6 +21,9 @@ const fetchFeedback = async (): Promise<FeedbackRow[] | null> => {
 
 type Tab = "open" | "closed";
 
+/** 상태와 답을 저장한다. 저장했으면 true */
+type Mark = (id: number, status: FeedbackStatus, reply: string) => Promise<boolean>;
+
 /**
  * 학습자 의견 (/admin/feedback). 학습자가 레슨 본문과 문제에 남긴 의견을 고칠 곳마다 묶어 보여 준다 (2026-12-17).
  * 이 화면의 일은 두 가지다.
@@ -28,14 +31,15 @@ type Tab = "open" | "closed";
  *   고칠 곳(콘텐츠 저장소의 레슨과 문제 키), 그때의 글, 학습자의 답과 판정이 함께 들어간다
  * - 묶음마다 "열어 보기"로 의견이 가리키는 문제를 학습자가 보는 화면으로 연다 (/admin/content, 2026-12-18).
  *   의견을 남긴 화면과 같은 방식으로 열린다: 문제 풀이, 빈칸 채우기, 말로 답하기, 카드. 레슨 본문은 레슨의 그 구역
- * - 작업이 끝난 의견의 상태를 바꾼다: 반영했어요, 반영하지 않아요. 잘못 눌렀으면 다시 연다
+ * - 작업이 끝난 의견에 한 줄 답을 적고 상태를 바꾼다: 반영했어요, 반영하지 않아요. 답은 보낸 사람이 "내가 보낸 의견"에서 본다.
+ *   답은 비워도 되고 나중에 고칠 수 있다. 잘못 눌렀으면 다시 연다 (답도 지워진다)
  * 지표 화면처럼 운영자 한 명이 데스크톱에서 본다. 누가 쓴 의견인지는 보이지 않는다.
  * 색은 라벤더만 쓴다. 민트와 산호는 판정 색이라 상태를 나타내는 데 쓰지 않는다
  */
 export function FeedbackScreen() {
   const [state, retry] = useRemote(fetchFeedback);
-  /** 이 화면에서 바꾼 상태 (의견 번호 → 상태). 받아 온 목록 위에 덮는다 */
-  const [changed, setChanged] = useState<Record<number, FeedbackStatus>>({});
+  /** 이 화면에서 바꾼 상태와 답 (의견 번호 → 바꾼 것). 받아 온 목록 위에 덮는다 */
+  const [changed, setChanged] = useState<Record<number, Pick<FeedbackRow, "status" | "reply">>>({});
   const [tab, setTab] = useState<Tab>("open");
   const [busy, setBusy] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -44,22 +48,25 @@ export function FeedbackScreen() {
     return <LoadError what="의견을" message={state.message} onRetry={retry} />;
   }
   if (state.status === "ready" && state.data === null) notFound();
-  const rows = state.status === "ready" && state.data ? state.data.map((r) => ({ ...r, status: changed[r.id] ?? r.status })) : null;
+  const rows = state.status === "ready" && state.data ? state.data.map((r) => ({ ...r, ...changed[r.id] })) : null;
 
   const open = rows?.filter((r) => r.status === "OPEN") ?? [];
   const closed = rows?.filter((r) => r.status !== "OPEN") ?? [];
   const shown = tab === "open" ? open : closed;
   const groups = groupFeedback(shown);
 
-  const mark = async (id: number, status: FeedbackStatus) => {
-    if (busy !== null) return;
+  const mark: Mark = async (id, status, reply) => {
+    if (busy !== null) return false;
+    const text = status === "OPEN" ? null : reply.trim() || null;
     setBusy(id);
     setFailed(false);
     try {
-      await api.markFeedback(id, status);
-      setChanged((c) => ({ ...c, [id]: status }));
+      await api.markFeedback(id, status, text);
+      setChanged((c) => ({ ...c, [id]: { status, reply: text } }));
+      return true;
     } catch {
       setFailed(true);
+      return false;
     } finally {
       setBusy(null);
     }
@@ -73,7 +80,7 @@ export function FeedbackScreen() {
             <h1 className="text-[20px] font-semibold tracking-[-0.3px]">학습자 의견</h1>
             <p className="mt-2 max-w-[720px] text-[15px] leading-relaxed text-muted">
               학습자가 레슨 본문과 문제에 남긴 의견이에요. 고칠 곳마다 묶었어요. 작업 요청을 복사해 에이전트에게 넘기고, 끝난
-              의견은 상태를 바꿔 주세요.
+              의견은 답을 적고 상태를 바꿔 주세요. 답은 의견을 보낸 사람에게 보여요.
             </p>
           </div>
           {open.length > 0 && <CopyButton rows={open} label={`아직 보지 않은 ${open.length}건을 작업 요청으로 복사`} primary />}
@@ -89,7 +96,7 @@ export function FeedbackScreen() {
         </div>
         {failed && (
           <p role="alert" className="mt-3 text-[13px] font-medium text-ink">
-            상태를 바꾸지 못했어요. 잠시 뒤에 다시 눌러 주세요.
+            저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요.
           </p>
         )}
 
@@ -176,7 +183,7 @@ function GroupCard({
 }: {
   group: FeedbackGroup;
   busy: number | null;
-  onMark: (id: number, status: FeedbackStatus) => void;
+  onMark: Mark;
 }) {
   const first = group.rows[0];
   const href = feedbackHref(first);
@@ -226,13 +233,19 @@ function FeedbackItem({
 }: {
   row: FeedbackRow;
   busy: boolean;
-  onMark: (id: number, status: FeedbackStatus) => void;
+  onMark: Mark;
 }) {
   const context = Object.entries(row.context);
+  const [reply, setReply] = useState(row.reply ?? "");
+  const [editing, setEditing] = useState(false);
+  const open = row.status === "OPEN";
+  const save = async () => {
+    if (await onMark(row.id, row.status, reply)) setEditing(false);
+  };
   return (
     <li className="border-t border-line py-3">
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="text-[12px] text-soft tabular-nums">
             #{row.id}, {kstDateTime(row.createdAt)}, {SURFACE_LABEL[row.surface]}
             <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent-ink">{CATEGORY_LABEL[row.category]}</span>
@@ -252,22 +265,60 @@ function FeedbackItem({
               </dl>
             </details>
           )}
+          {!open && !editing && (
+            <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap text-sub">
+              <span className="text-soft">보낸 사람에게 보이는 답: </span>
+              {row.reply ?? "없음"}
+            </p>
+          )}
+          {(open || editing) && (
+            <textarea
+              aria-label={`의견 #${row.id}에 다는 답`}
+              placeholder="보낸 사람에게 보일 한 줄 답 (비워도 돼요)"
+              value={reply}
+              onChange={(e) => setReply(e.target.value)}
+              maxLength={MAX_REPLY_LENGTH}
+              rows={2}
+              className="mt-3 block w-full max-w-[560px] resize-y rounded-2xl border border-line-strong px-3 py-2 text-[14px] leading-relaxed"
+            />
+          )}
         </div>
         {/* disabled로 막으면 요청하는 동안 초점을 잃는다 */}
         <div className="flex shrink-0 gap-1.5">
-          {row.status === "OPEN" ? (
+          {open ? (
             <>
-              <button type="button" aria-disabled={busy} onClick={() => onMark(row.id, "DONE")} className={`${PILL} border-accent-line text-accent-ink hover:bg-accent-soft`}>
+              <button type="button" aria-disabled={busy} onClick={() => onMark(row.id, "DONE", reply)} className={`${PILL} border-accent-line text-accent-ink hover:bg-accent-soft`}>
                 반영했어요
               </button>
-              <button type="button" aria-disabled={busy} onClick={() => onMark(row.id, "DISMISSED")} className={`${PILL} border-line-strong text-muted hover:bg-surface`}>
+              <button type="button" aria-disabled={busy} onClick={() => onMark(row.id, "DISMISSED", reply)} className={`${PILL} border-line-strong text-muted hover:bg-surface`}>
                 반영하지 않아요
               </button>
             </>
+          ) : editing ? (
+            <>
+              <button type="button" aria-disabled={busy} onClick={save} className={`${PILL} border-accent-line text-accent-ink hover:bg-accent-soft`}>
+                답 저장
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setReply(row.reply ?? "");
+                  setEditing(false);
+                }}
+                className={`${PILL} border-line-strong text-muted hover:bg-surface`}
+              >
+                취소
+              </button>
+            </>
           ) : (
-            <button type="button" aria-disabled={busy} onClick={() => onMark(row.id, "OPEN")} className={`${PILL} border-line-strong text-muted hover:bg-surface`}>
-              다시 열기
-            </button>
+            <>
+              <button type="button" onClick={() => setEditing(true)} className={`${PILL} border-accent-line text-accent-ink hover:bg-accent-soft`}>
+                {row.reply ? "답 고치기" : "답 달기"}
+              </button>
+              <button type="button" aria-disabled={busy} onClick={() => onMark(row.id, "OPEN", "")} className={`${PILL} border-line-strong text-muted hover:bg-surface`}>
+                다시 열기
+              </button>
+            </>
           )}
         </div>
       </div>

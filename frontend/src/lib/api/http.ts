@@ -24,6 +24,7 @@ import {
   type FeedbackRequest,
   type FeedbackRow,
   type FeedbackStatus,
+  type MyFeedback,
   type Pace,
   type ReviewApplication,
   type TodayReviews,
@@ -135,11 +136,12 @@ export const httpApi: RetrievoApi = {
   sendFeedback: async (body: FeedbackRequest) => {
     await request<{ id: number }>("/api/me/feedback", { method: "POST", body: JSON.stringify(body) });
   },
+  myFeedback: () => request<MyFeedback[]>("/api/me/feedback"),
   adminFeedback: () => request<FeedbackRow[]>("/api/admin/feedback", undefined, { loginOn401: false }),
-  markFeedback: (id: number, status: FeedbackStatus) =>
+  markFeedback: (id: number, status: FeedbackStatus, reply: string | null) =>
     request<void>(
       `/api/admin/feedback/${id}/status`,
-      { method: "PUT", body: JSON.stringify({ status }) },
+      { method: "PUT", body: JSON.stringify({ status, reply }) },
       { loginOn401: false },
     ),
   adminContent: () => request<AdminLesson[]>("/api/admin/content", undefined, { loginOn401: false }),

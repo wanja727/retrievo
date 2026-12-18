@@ -5,8 +5,10 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -14,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 레슨 본문과 문제에 의견 남기기. 로그인한 사람만 남긴다: 로그인 없이 받으면 누구나 글을 쌓을 수 있는 주소가 된다.
- * 보낸 의견은 본인에게 다시 보여 주지 않는다. 운영자가 운영 화면에서 본다 (AdminFeedbackController)
+ * 운영자가 운영 화면에서 보고 상태를 바꾸고 답을 단다 (AdminFeedbackController). 보낸 사람은 자기 의견의 상태와 답만 본다
  */
 @RestController
 class FeedbackController {
@@ -41,6 +43,12 @@ class FeedbackController {
     }
 
     record Created(long id) {
+    }
+
+    /** 내가 보낸 의견과 처리한 결과. 새 것부터 */
+    @GetMapping("/api/me/feedback")
+    List<Feedbacks.Mine> mine(@CurrentUser long userId) {
+        return feedbacks.mine(userId);
     }
 
     @PostMapping("/api/me/feedback")
