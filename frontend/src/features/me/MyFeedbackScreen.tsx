@@ -79,11 +79,10 @@ export function MyFeedbackScreen() {
   );
 }
 
-/** 무엇에 대한 의견인지. 레슨과 상관없는 의견은 갈래만 보인다 */
-function About({ row }: { row: MyFeedback }) {
-  if (!row.lessonKey) return CATEGORY_LABEL[row.category];
+/** 어느 레슨의 무엇에 대한 의견인지 */
+function About({ row, lessonKey }: { row: MyFeedback; lessonKey: string }) {
   const onLesson = row.surface === "LESSON" || row.surface === "LESSON_QUIZ";
-  const slug = row.lessonKey.slice(row.lessonKey.indexOf("/") + 1);
+  const slug = lessonKey.slice(lessonKey.indexOf("/") + 1);
   return (
     <>
       {row.lessonTitle ? (
@@ -99,28 +98,35 @@ function About({ row }: { row: MyFeedback }) {
   );
 }
 
+/**
+ * 위에는 내가 보낸 것(갈래, 보낸 때, 글, 무엇에 대한 것인지), 아래 칸에는 운영자가 정한 것(처리 결과와 답변)을 둔다.
+ * 아직 처리하지 않은 의견에는 칸을 만들지 않고 글로만 알린다
+ */
 function Item({ row, fresh }: { row: MyFeedback; fresh: boolean }) {
   return (
     <li className="card px-5 py-4">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span
-          className={`rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${
-            row.status === "DONE" ? "bg-accent-soft text-accent-ink" : "bg-surface text-sub"
-          }`}
-        >
-          {myStatusLabel(row)}
-        </span>
-        {fresh && <span className="text-[13px] font-semibold text-accent-ink">새 소식</span>}
+        <span className="rounded-full bg-surface px-2.5 py-0.5 text-[13px] font-semibold text-sub">{CATEGORY_LABEL[row.category]}</span>
         <span className="ml-auto text-[13px] text-soft tabular-nums">{kstDateTime(row.createdAt)}</span>
       </div>
       <p className="mt-3 text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">{row.message}</p>
-      <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-        <About row={row} />
-      </p>
-      {row.reply && (
-        <div className="mt-3 rounded-2xl bg-accent-soft px-4 py-3">
-          <div className="text-[13px] font-medium text-accent-ink">답</div>
-          <p className="mt-1 text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-ink-2">{row.reply}</p>
+      {row.lessonKey && (
+        <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+          <About row={row} lessonKey={row.lessonKey} />
+        </p>
+      )}
+      {row.status === "OPEN" ? (
+        <p className="mt-3 text-[13px] font-medium text-muted">{myStatusLabel(row)}</p>
+      ) : (
+        <div className={`mt-3 rounded-2xl px-4 py-3 ${row.status === "DONE" ? "bg-accent-soft" : "bg-surface"}`}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
+            <span className="font-medium text-muted">운영자 답변</span>
+            {fresh && <span className="font-semibold text-accent-ink">새 소식</span>}
+          </div>
+          <p className={`mt-1 text-[15px] font-semibold ${row.status === "DONE" ? "text-accent-ink" : "text-sub"}`}>{myStatusLabel(row)}</p>
+          {row.reply && (
+            <p className="mt-1 text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-ink-2">{row.reply}</p>
+          )}
         </div>
       )}
     </li>
