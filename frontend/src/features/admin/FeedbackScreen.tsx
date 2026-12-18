@@ -26,6 +26,7 @@ type Mark = (id: number, status: FeedbackStatus, reply: string) => Promise<boole
 
 /**
  * 학습자 의견 (/admin/feedback). 학습자가 레슨 본문과 문제에 남긴 의견을 고칠 곳마다 묶어 보여 준다 (2026-12-17).
+ * 레슨과 상관없는 의견(서비스 의견, 레슨 요청, 면접에서 받은 질문)은 갈래마다 묶는다 (2026-12-19).
  * 이 화면의 일은 두 가지다.
  * - 아직 보지 않은 의견을 작업 요청 글로 복사한다. 그 글을 에이전트에게 그대로 넘긴다 (lib/feedback.ts의 workRequest).
  *   고칠 곳(콘텐츠 저장소의 레슨과 문제 키), 그때의 글, 학습자의 답과 판정이 함께 들어간다
@@ -79,7 +80,7 @@ export function FeedbackScreen() {
           <div>
             <h1 className="text-[20px] font-semibold tracking-[-0.3px]">학습자 의견</h1>
             <p className="mt-2 max-w-[720px] text-[15px] leading-relaxed text-muted">
-              학습자가 레슨 본문과 문제에 남긴 의견이에요. 고칠 곳마다 묶었어요. 작업 요청을 복사해 에이전트에게 넘기고, 끝난
+              학습자가 보낸 의견이에요. 레슨과 문제의 의견은 고칠 곳마다, 나머지는 갈래마다 묶었어요. 작업 요청을 복사해 에이전트에게 넘기고, 끝난
               의견은 답을 적고 상태를 바꿔 주세요. 답은 의견을 보낸 사람에게 보여요.
             </p>
           </div>
@@ -195,9 +196,9 @@ function GroupCard({
             {groupTitle(group)}
             <span className="ml-2 text-[13px] font-normal text-soft">의견 {group.rows.length}건</span>
           </h2>
-          <p className="mt-0.5 font-mono text-[11px] break-all text-soft">{group.key}</p>
-          {group.kind !== "lesson" && <p className="mt-2 text-[13px] leading-relaxed text-sub">{first.targetText}</p>}
-          <p className="mt-1 text-[12px] leading-relaxed text-muted">고칠 곳: {fixPlace(group).replaceAll("`", "")}</p>
+          {group.kind !== "app" && <p className="mt-0.5 font-mono text-[11px] break-all text-soft">{group.key}</p>}
+          {group.kind !== "lesson" && first.targetText && <p className="mt-2 text-[13px] leading-relaxed text-sub">{first.targetText}</p>}
+          <p className="mt-1 text-[12px] leading-relaxed text-muted">{group.kind === "app" ? "다루는 곳" : "고칠 곳"}: {fixPlace(group).replaceAll("`", "")}</p>
         </div>
         <div className="flex shrink-0 items-start gap-1.5">
           {/* 지금의 문제를 학습자가 보는 화면으로 연다. 고친 뒤라면 위의 글(그때의 글)과 다를 수 있다 */}

@@ -7,11 +7,17 @@ import type { FeedbackStatus, MyFeedback } from "./api/types";
  */
 const SEEN_KEY = "retrievo.feedbackSeen";
 
-export const MY_STATUS_LABEL: Record<FeedbackStatus, string> = {
+const MY_STATUS_LABEL: Record<FeedbackStatus, string> = {
   OPEN: "확인하기 전이에요",
   DONE: "반영했어요",
   DISMISSED: "그대로 두기로 했어요",
 };
+
+/** 의견의 상태를 나타내는 말. 레슨 요청과 면접 질문은 고칠 것이 있는 의견이 아니라서 "그대로 둔다"고 하지 않는다 */
+export function myStatusLabel(row: Pick<MyFeedback, "status" | "category">): string {
+  const asked = row.category === "LESSON_REQUEST" || row.category === "INTERVIEW";
+  return asked && row.status === "DISMISSED" ? "이번에는 넣지 않기로 했어요" : MY_STATUS_LABEL[row.status];
+}
 
 /** 마지막으로 본 뒤에 처리한 의견인가. seen은 그때까지 본 처리 시각(ms)이고, 본 적이 없으면 0이다 */
 export function isFresh(row: Pick<MyFeedback, "resolvedAt">, seen: number): boolean {
@@ -27,7 +33,7 @@ export function latestResolved(rows: readonly Pick<MyFeedback, "resolvedAt">[]):
 export function myFeedbackNote(rows: readonly MyFeedback[], seen: number): string {
   const fresh = rows.filter((row) => isFresh(row, seen)).length;
   if (fresh > 0) return `새로 처리한 의견이 ${fresh}건 있어요`;
-  return rows.length > 0 ? `보낸 의견 ${rows.length}건` : "레슨과 문제에서 보낸 의견의 결과를 봐요";
+  return rows.length > 0 ? `보낸 의견 ${rows.length}건` : "보낸 의견의 결과와 답을 봐요";
 }
 
 export const feedbackSeen = {

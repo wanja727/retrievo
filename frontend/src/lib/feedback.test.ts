@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FeedbackRow } from "./api/types";
-import { categoriesFor, fixPlace, groupFeedback, groupTitle, MAX_QUOTE_LENGTH, quoteOf, workRequest } from "./feedback";
+import { APP_CATEGORIES, categoriesFor, fixPlace, groupFeedback, groupTitle, MAX_QUOTE_LENGTH, quoteOf, workRequest } from "./feedback";
 
 const row = (over: Partial<FeedbackRow>): FeedbackRow => ({
   id: 1,
@@ -40,6 +40,32 @@ describe("categoriesFor", () => {
     for (const surface of ["LESSON", "LESSON_QUIZ", "PROBLEM", "CARD"] as const) {
       expect(categoriesFor(surface)).not.toContain("GRADING");
     }
+  });
+});
+
+describe("레슨과 상관없는 의견", () => {
+  const app = (id: number, category: FeedbackRow["category"], message = "의견") =>
+    row({ id, surface: "APP", category, lessonKey: null, lessonTitle: null, targetText: null, message });
+
+  it("그 화면의 갈래만 고르게 하고, 레슨과 문제에서는 고를 수 없다", () => {
+    expect(categoriesFor("APP")).toEqual(APP_CATEGORIES);
+    for (const c of APP_CATEGORIES) expect(categoriesFor("LESSON")).not.toContain(c);
+  });
+
+  it("갈래마다 묶고, 요청은 바로 만들지 않게 적는다", () => {
+    const rows = [app(3, "LESSON_REQUEST", "Kafka 레슨"), app(2, "SERVICE"), app(1, "LESSON_REQUEST")];
+    const groups = groupFeedback(rows);
+    expect(groups.map((g) => [g.kind, g.key, g.rows.map((r) => r.id)])).toEqual([
+      ["app", "LESSON_REQUEST", [3, 1]],
+      ["app", "SERVICE", [2]],
+    ]);
+    expect(groupTitle(groups[0])).toBe("레슨 요청");
+    const text = workRequest(rows);
+    expect(text).toContain("## 1. 레슨 요청 (의견 2건)");
+    expect(text).toContain("레슨을 바로 만들지 않아요");
+    expect(text).toContain("> Kafka 레슨");
+    expect(text).not.toContain("그때의 글");
+    expect(text).not.toContain("null");
   });
 });
 

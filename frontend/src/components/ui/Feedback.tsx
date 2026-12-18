@@ -40,6 +40,13 @@ export function useFeedbackAccess(): boolean {
   return useContext(AccessContext);
 }
 
+/** 의견을 보내지 못했을 때의 말 */
+export function sendErrorText(e: unknown): string {
+  return e instanceof ApiError && e.status === 429
+    ? "오늘 보낼 수 있는 의견을 모두 보냈어요. 내일 다시 보내 주세요."
+    : "보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.";
+}
+
 type Sending = { status: "idle" } | { status: "sending" } | { status: "sent" } | { status: "failed"; message: string };
 
 /**
@@ -79,13 +86,7 @@ export function FeedbackForm({
       setSending({ status: "sent" });
       onSent?.();
     } catch (e) {
-      setSending({
-        status: "failed",
-        message:
-          e instanceof ApiError && e.status === 429
-            ? "오늘 보낼 수 있는 의견을 모두 보냈어요. 내일 다시 보내 주세요."
-            : "보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.",
-      });
+      setSending({ status: "failed", message: sendErrorText(e) });
     }
   };
 

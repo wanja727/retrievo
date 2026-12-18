@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { MyFeedback } from "./api/types";
-import { isFresh, latestResolved, myFeedbackNote } from "./myFeedback";
+import { isFresh, latestResolved, myFeedbackNote, myStatusLabel } from "./myFeedback";
 
 const row = (id: number, resolvedAt: string | null): MyFeedback => ({
   id,
   createdAt: "2026-12-17T12:00:00Z",
   surface: "BLANKS",
+  category: "OTHER",
   lessonKey: "dev/locking",
   lessonTitle: "낙관적 락과 비관적 락",
   section: "q4",
@@ -14,6 +15,15 @@ const row = (id: number, resolvedAt: string | null): MyFeedback => ({
   status: resolvedAt ? "DONE" : "OPEN",
   resolvedAt,
   reply: null,
+});
+
+describe("myStatusLabel", () => {
+  it("넣지 않은 레슨 요청과 면접 질문은 그대로 둔다고 하지 않는다", () => {
+    expect(myStatusLabel({ status: "DISMISSED", category: "WRONG" })).toBe("그대로 두기로 했어요");
+    expect(myStatusLabel({ status: "DISMISSED", category: "SERVICE" })).toBe("그대로 두기로 했어요");
+    expect(myStatusLabel({ status: "DISMISSED", category: "LESSON_REQUEST" })).toBe("이번에는 넣지 않기로 했어요");
+    expect(myStatusLabel({ status: "DONE", category: "INTERVIEW" })).toBe("반영했어요");
+  });
 });
 
 describe("새로 처리한 의견", () => {
@@ -33,6 +43,6 @@ describe("새로 처리한 의견", () => {
   it("보낸 의견이 없거나 처리한 것이 없어도 된다", () => {
     expect(latestResolved([])).toBe(0);
     expect(latestResolved([row(1, null)])).toBe(0);
-    expect(myFeedbackNote([], 0)).toBe("레슨과 문제에서 보낸 의견의 결과를 봐요");
+    expect(myFeedbackNote([], 0)).toBe("보낸 의견의 결과와 답을 봐요");
   });
 });

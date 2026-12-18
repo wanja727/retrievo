@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 레슨 본문과 문제에 의견 남기기. 로그인한 사람만 남긴다: 로그인 없이 받으면 누구나 글을 쌓을 수 있는 주소가 된다.
+ * 의견 남기기. 레슨 본문과 문제에서 적거나, 레슨과 상관없이 "나 > 의견 보내기"에서 적는다. 로그인한 사람만 남긴다: 로그인 없이 받으면 누구나 글을 쌓을 수 있는 주소가 된다.
  * 운영자가 운영 화면에서 보고 상태를 바꾸고 답을 단다 (AdminFeedbackController). 보낸 사람은 자기 의견의 상태와 답만 본다
  */
 @RestController
@@ -29,7 +29,8 @@ class FeedbackController {
 
     /**
      * questionVersionId(문제), coreQuestionId(핵심 질문), lessonKey와 section(레슨 본문의 구역) 가운데 하나로 대상을 가리킨다.
-     * category는 고르지 않으면 OTHER다. context는 화면이 본 그때의 상황이다 (내 답, 판정 같은 것)
+     * surface가 APP이면 대상이 없고, category를 꼭 고른다 (SERVICE, LESSON_REQUEST, INTERVIEW).
+     * 다른 자리의 category는 고르지 않으면 OTHER다. context는 화면이 본 그때의 상황이다 (내 답, 판정 같은 것)
      */
     record FeedbackRequest(
             @NotNull Feedbacks.Surface surface,

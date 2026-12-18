@@ -506,17 +506,20 @@ export interface AdminProblem extends QuestionView {
  * 의견을 적은 자리. LESSON: 레슨 본문의 구역. LESSON_QUIZ: 본문 안의 문제(먼저 예측해 보기, 확인).
  * PROBLEM: 보기를 고르는 문제. BLANKS: 빈칸 채우기. EXPLAIN: 말이나 글로 답하기. CARD: 카드 복습
  */
-export type FeedbackSurface = "LESSON" | "LESSON_QUIZ" | "PROBLEM" | "BLANKS" | "EXPLAIN" | "CARD";
+export type FeedbackSurface = "LESSON" | "LESSON_QUIZ" | "PROBLEM" | "BLANKS" | "EXPLAIN" | "CARD" | "APP";
 
-/** 학습자가 고르는 갈래. 고르지 않으면 OTHER. 화면의 말은 lib/feedback.ts */
-export type FeedbackCategory = "WRONG" | "UNCLEAR" | "GRADING" | "SCREEN" | "OTHER";
+/** 레슨과 상관없는 의견(surface APP)의 갈래. 꼭 하나를 고른다 */
+export type AppFeedbackCategory = "SERVICE" | "LESSON_REQUEST" | "INTERVIEW";
+
+/** 학습자가 고르는 갈래. 레슨과 문제에서 고르지 않으면 OTHER. 화면의 말은 lib/feedback.ts */
+export type FeedbackCategory = "WRONG" | "UNCLEAR" | "GRADING" | "SCREEN" | "OTHER" | AppFeedbackCategory;
 
 /** OPEN: 아직 보지 않았다. DONE: 반영했다. DISMISSED: 반영하지 않기로 했다 */
 export type FeedbackStatus = "OPEN" | "DONE" | "DISMISSED";
 
 /**
  * 의견 보내기. 대상은 셋 가운데 하나로 가리킨다: questionVersionId(문제), coreQuestionId(핵심 질문),
- * lessonKey와 section(레슨 본문의 구역). 고칠 곳의 키와 그때의 글은 서버가 찾아 남긴다
+ * lessonKey와 section(레슨 본문의 구역). surface가 APP이면 대상이 없다. 고칠 곳의 키와 그때의 글은 서버가 찾아 남긴다
  */
 export interface FeedbackRequest {
   surface: FeedbackSurface;
@@ -538,16 +541,16 @@ export interface FeedbackRow {
   createdAt: string;
   surface: FeedbackSurface;
   category: FeedbackCategory;
-  /** 주제/레슨 (예: dev/n-plus-1). 앱에 아직 없는 레슨은 레슨 키만 */
-  lessonKey: string;
+  /** 주제/레슨 (예: dev/n-plus-1). 앱에 아직 없는 레슨은 레슨 키만. 레슨과 상관없는 의견(APP)은 null */
+  lessonKey: string | null;
   lessonTitle: string | null;
   section: string | null;
   /** 주제/레슨/문제. 문제 파일의 questions[].key */
   questionKey: string | null;
   /** 주제/레슨/질문. 문제 파일의 coreQuestions[].key */
   coreQuestionKey: string | null;
-  /** 그때의 문제나 질문의 글. 레슨 본문은 레슨 제목 */
-  targetText: string;
+  /** 그때의 문제나 질문의 글. 레슨 본문은 레슨 제목. 레슨과 상관없는 의견(APP)은 null */
+  targetText: string | null;
   message: string;
   context: Record<string, string>;
   status: FeedbackStatus;
@@ -559,7 +562,7 @@ export interface FeedbackRow {
 /** 내가 보낸 의견 한 건 */
 export type MyFeedback = Pick<
   FeedbackRow,
-  "id" | "createdAt" | "surface" | "lessonKey" | "lessonTitle" | "section" | "targetText" | "message" | "status" | "resolvedAt" | "reply"
+  "id" | "createdAt" | "surface" | "category" | "lessonKey" | "lessonTitle" | "section" | "targetText" | "message" | "status" | "resolvedAt" | "reply"
 >;
 
 /**
