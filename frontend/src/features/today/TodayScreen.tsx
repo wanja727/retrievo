@@ -130,18 +130,20 @@ export function TodayScreen() {
   return (
     <main className="app-frame app-wide">
       <BottomNav active="오늘" />
-      <header className="relative px-6 pt-5 pb-1">
-        {/* 넓은 화면에서는 왼쪽 메뉴의 맨 아래에 있다 (BottomNav) */}
-        {data?.me && (
-          <Link
-            href="/me/feedback/new?from=today"
-            className="absolute top-2 right-3 flex h-11 items-center gap-1 px-3 text-[13px] font-medium text-muted lg:hidden"
-          >
-            <FeedbackIcon size={15} />
-            의견 보내기
-          </Link>
-        )}
-        <p className="h-[18px] text-[13px] text-muted">{dateLabel}</p>
+      <header className="px-6 pt-3 pb-1 lg:pt-5">
+        <div className="flex h-8 items-center justify-between lg:h-[18px]">
+          <p className="text-[13px] text-muted">{dateLabel}</p>
+          {/* 넓은 화면에서는 왼쪽 메뉴의 맨 아래에 있다 (BottomNav). 오른쪽 끝은 아래 카드의 끝에 맞춘다 */}
+          {data?.me && (
+            <Link
+              href="/me/feedback/new?from=today"
+              className="relative -mr-2 flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-[13px] font-medium text-sub before:absolute before:-inset-1.5 lg:hidden"
+            >
+              <FeedbackIcon size={15} />
+              의견 보내기
+            </Link>
+          )}
+        </div>
         <h1 className="mt-1 min-h-[30px] text-[22px] leading-[30px] font-semibold tracking-[-0.5px]">{hello}</h1>
       </header>
 
