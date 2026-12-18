@@ -25,6 +25,7 @@ type Step = "choose" | "result" | "review";
 export function QuestionFlow({
   question,
   context,
+  coreQuestion,
   mode,
   guest = false,
   topBar,
@@ -36,6 +37,8 @@ export function QuestionFlow({
 }: {
   question: QuestionView;
   context: string;
+  /** 문제 위에 함께 보일 핵심 질문. 복습의 적용 문제가 준다 */
+  coreQuestion?: string;
   mode: SubmissionMode;
   /** 로그인 없이 둘러보는 중. 채점만 하고 기록하지 않는다 */
   guest?: boolean;
@@ -141,6 +144,7 @@ export function QuestionFlow({
         <ChooseStep
           question={question}
           context={context}
+          coreQuestion={coreQuestion}
           order={order}
           selected={selected}
           onSelect={setSelected}
@@ -171,6 +175,7 @@ export function QuestionFlow({
         <ChooseStep
           question={question}
           context={context}
+          coreQuestion={coreQuestion}
           order={order}
           selected={result.selected}
           onSelect={() => {}}

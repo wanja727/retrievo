@@ -224,9 +224,11 @@ interface MockReview {
   keywords: string[][];
   modelAnswer: string;
   conceptId?: number;
-  /** 문제로 확인하는 질문이면 낼 문제 */
+  /** 이 질문의 적용 문제. 통과하면 복습 끝에 낸다 */
   problemId?: number;
   done: boolean;
+  /** 오늘 통과했는가. 적용 문제를 고를 때 본다 */
+  passed?: boolean;
 }
 
 const reviews: MockReview[] = [
@@ -257,6 +259,7 @@ const reviews: MockReview[] = [
     ],
     modelAnswer:
       "목록을 1번 조회한 뒤 각 행의 연관 데이터를 읽느라 쿼리가 N번 더 나가는 문제예요. 지연 로딩은 연관 데이터를 처음 쓸 때 행마다 따로 조회하기 때문에 생겨요.",
+    problemId: 105,
     done: false,
   },
   {
@@ -266,15 +269,17 @@ const reviews: MockReview[] = [
       lessonTitle: "@Transactional 자기 호출",
       anchor: "q2",
       text: "같은 클래스 안에서 부르면 왜 트랜잭션이 걸리지 않나요?",
-      kind: "PROBLEM",
+      kind: "BLANKS",
       last: false,
       relearn: false,
       dueDate: serviceDate(0),
       problem: null,
+      blanks: ["같은 클래스 안의 호출은 {프록시|proxy|프락시}를 거치지 않아요 (그래서 트랜잭션을 여는 코드가 실행되지 않아요)"],
     },
-    points: [],
-    keywords: [],
-    modelAnswer: "",
+    points: ["같은 클래스 안의 호출은 프록시를 거치지 않아서 트랜잭션을 여는 코드가 실행되지 않아요"],
+    keywords: [["프록시", "proxy"]],
+    modelAnswer:
+      "트랜잭션은 프록시가 메서드 호출을 가로채서 열어요. 같은 클래스 안에서 부르면 프록시를 거치지 않아 걸리지 않아요.",
     problemId: 102,
     done: false,
   },
@@ -338,6 +343,7 @@ const reviews: MockReview[] = [
 /** 복습 결과를 반영한다 (백엔드 CoreQuestionSchedule과 같은 방향: 통과하면 더 뒤에, 놓치면 내일 다시) */
 function recordReview(target: MockReview, passed: boolean): ReviewNext {
   target.done = true;
+  target.passed = passed;
   checksDoneToday += 1;
   if (passed) checksCorrectToday += 1;
   return reviewNext(target, passed);
@@ -501,14 +507,21 @@ export const mockApi: RetrievoApi = {
       items: reviews
         .filter((r) => !r.done)
         .slice(0, due)
-        .map((r) => {
-          const problem = questions.find((q) => q.questionVersionId === r.problemId);
-          return problem ? { ...r.item, problem: view(problem) } : r.item;
-        }),
+        .map((r) => r.item),
       later,
       doneToday: checksDoneToday,
     });
   },
+
+  reviewApplications: () =>
+    delay(
+      reviews.flatMap((r) => {
+        const q = r.passed ? questions.find((it) => it.questionVersionId === r.problemId) : undefined;
+        if (!q || lastSeen.has(q.questionVersionId)) return [];
+        const { coreQuestionId, lessonKey, lessonTitle, anchor, text } = r.item;
+        return [{ coreQuestionId, lessonKey, lessonTitle, anchor, text, problem: view(q) }];
+      }),
+    ),
 
   answerKey: async (coreQuestionId) => {
     // 면접 대비 화면에서는 카드 목록의 질문이다 (예시 자료의 번호가 복습 질문과 겹친다)

@@ -226,6 +226,48 @@ class CoreQuestionProgresses {
                 .params(userId, today).query(Integer.class).single();
     }
 
+    /**
+     * 오늘의 복습에서 직접 답해 통과한 질문. 적용 문제를 고를 때 쓴다. 문제로 확인한 질문(포인트가 없는 질문)은 뺀다.
+     * 졸업에 가까운 질문부터, 그 안에서는 레슨과 질문의 순서로 준다
+     */
+    List<Core> passedToday(long userId, LocalDate today, ReviewScope scope) {
+        return jdbc.sql(CORE_SELECT + """
+                        from review_check r
+                        join core_question c on c.id = r.core_question_id
+                        join lesson l on l.id = c.lesson_id
+                        join unit u on u.id = l.unit_id
+                        where r.user_id = ? and r.service_date = ? and r.passed and r.kind = 'EXPLAIN' and c.active
+                        """ + scope.filter("c.id") + """
+
+                        order by r.stage_before desc, u.sort_order, l.sort_order, l.id, c.sort_order
+                        """)
+                .params(userId, today)
+                .query((rs, n) -> toCore(rs))
+                .list();
+    }
+
+    /**
+     * 오늘 푼 적용 문제 수. 따로 표시해 두지 않고 센다: 오늘 직접 답해 통과한 질문의 문제 가운데 오늘 처음 푼 것이다.
+     * 배운 날의 문제는 그 전에 풀었으니 들어가지 않는다
+     */
+    int appliedToday(long userId, LocalDate today) {
+        return jdbc.sql("""
+                        select count(*) from (
+                            select q.id
+                            from review_check r
+                            join question q on q.core_question_id = r.core_question_id and q.purpose = 'JUDGMENT'
+                            join question_version v on v.question_id = q.id
+                            join answer_submission s on s.question_version_id = v.id and s.user_id = r.user_id
+                            where r.user_id = ? and r.service_date = ? and r.passed and r.kind = 'EXPLAIN'
+                            group by q.id
+                            having min(s.service_date) = ?
+                        ) applied
+                        """)
+                .params(userId, today, today)
+                .query(Integer.class)
+                .single();
+    }
+
     /** 오늘까지 복습이 예정된 요금제 범위 안의 질문 수 (하루 한도와 상관없이) */
     int dueCount(long userId, LocalDate today, ReviewScope scope) {
         return jdbc.sql("""

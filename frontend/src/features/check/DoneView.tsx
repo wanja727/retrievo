@@ -4,6 +4,7 @@ import { ArrowRightIcon } from "@/components/ui/icons";
 import { api } from "@/lib/api";
 import { recordLabel } from "@/lib/memory";
 import { useRemote } from "@/lib/useRemote";
+import type { Applied } from "./ApplyRound";
 
 /** 오늘 복습으로 늘어난 레슨의 기억 기록. conceptName에는 레슨 이름이 온다 */
 export interface RecordGain {
@@ -31,6 +32,7 @@ export function DoneView({
   total,
   correct,
   relearned = 0,
+  applied = { total: 0, correct: 0 },
   later = 0,
   gains = [],
   extra = false,
@@ -40,6 +42,8 @@ export function DoneView({
   correct: number;
   /** 놓쳐서 끝에 맞힐 때까지 다시 답한 질문 수 */
   relearned?: number;
+  /** 핵심 질문을 마친 뒤 푼 적용 문제 */
+  applied?: Applied;
   /** 하루 한도를 넘어 다음 날로 넘긴 질문 수 */
   later?: number;
   gains?: RecordGain[];
@@ -75,8 +79,14 @@ export function DoneView({
     return (
       <main className="app-frame celebrate">
         <div className="px-6 pt-24">
-          <h1 className="text-[22px] leading-snug font-semibold tracking-[-0.6px]">오늘 복습할 질문이 없어요</h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-muted">새 레슨을 배우면 다음 날부터 질문마다 다시 물어요.</p>
+          <h1 className="text-[22px] leading-snug font-semibold tracking-[-0.6px]">
+            {applied.total > 0 ? "오늘의 복습을 마쳤어요" : "오늘 복습할 질문이 없어요"}
+          </h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted">
+            {applied.total > 0
+              ? `적용 문제 ${applied.total}개 가운데 ${applied.correct}개를 맞혔어요.`
+              : "새 레슨을 배우면 다음 날부터 질문마다 다시 물어요."}
+          </p>
         </div>
         <BottomActions>
           <PrimaryButton href="/">오늘로 돌아가기</PrimaryButton>
@@ -133,12 +143,17 @@ export function DoneView({
           </section>
         )}
 
-        {relearned > 0 && (
+        {applied.total > 0 && (
           <p className="mt-6 text-[15px] leading-relaxed text-ink">
+            적용 문제는 {applied.total}개 가운데 {applied.correct}개를 맞혔어요.
+          </p>
+        )}
+        {relearned > 0 && (
+          <p className={`${applied.total > 0 ? "mt-2" : "mt-6"} text-[15px] leading-relaxed text-ink`}>
             놓친 질문 {relearned}개는 맞힐 때까지 다시 답해 봤어요.
           </p>
         )}
-        <p className={`${relearned > 0 ? "mt-2" : "mt-6"} text-[15px] leading-relaxed text-muted`}>
+        <p className={`${relearned > 0 || applied.total > 0 ? "mt-2" : "mt-6"} text-[15px] leading-relaxed text-muted`}>
           통과한 질문은 더 긴 간격 뒤에 다시 물어요. 놓친 질문은 내일 다시 물어요.
           {later > 0 && ` 오늘 다 묻지 못한 ${later}개는 내일로 넘겼어요.`}
         </p>

@@ -25,6 +25,7 @@ import {
   type FeedbackRow,
   type FeedbackStatus,
   type Pace,
+  type ReviewApplication,
   type TodayReviews,
 } from "./types";
 
@@ -78,6 +79,7 @@ async function request<T>(path: string, init?: RequestInit, { loginOn401 = true 
 }
 
 export const httpApi: RetrievoApi = {
+  reviewApplications: () => request<ReviewApplication[]>("/api/me/reviews/applications"),
   todayReviews: (extra = 0) => request<TodayReviews>(`/api/me/reviews/today${extra > 0 ? `?extra=${extra}` : ""}`),
   explain: (body: ExplanationRequest) =>
     request<ExplanationResult>("/api/me/reviews/explanations", { method: "POST", body: JSON.stringify(body) }),

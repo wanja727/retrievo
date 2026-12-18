@@ -25,6 +25,16 @@ function reviewTone(answer: boolean, mine: boolean): string {
   return answer ? "border-ok bg-ok-soft" : mine ? "border-wrong bg-wrong-soft" : "border-line";
 }
 
+/** 문제 위에 보이는 핵심 질문. 무엇을 떠올려서 푸는 문제인지 알린다 */
+function CoreQuestionLine({ text }: { text: string }) {
+  return (
+    <p className="mx-6 mt-2 text-[15px] leading-relaxed text-sub">
+      <span className="mr-2 text-[13px] font-medium text-accent-ink">핵심 질문</span>
+      {text}
+    </p>
+  );
+}
+
 /**
  * 해설 화면에서 돌아와 다시 보는 문제 (2026-12-17). 푸는 화면과 같은 자리에 같은 순서로 보인다.
  * 다시 고를 수는 없다: 이미 채점한 답이다
@@ -32,12 +42,14 @@ function reviewTone(answer: boolean, mine: boolean): string {
 function Review({
   question: q,
   context,
+  coreQuestion,
   order,
   mine,
   reviewed,
 }: {
   question: QuestionView;
   context: string;
+  coreQuestion?: string;
   order: number[];
   mine: string;
   reviewed: Reviewed;
@@ -46,6 +58,7 @@ function Review({
   return (
     <div className="fade-up pb-4">
       <div className="px-6 pt-8 text-[13px] text-muted">{context}</div>
+      {coreQuestion && <CoreQuestionLine text={coreQuestion} />}
       <h1 className="mx-6 mt-2.5 text-[17px] leading-normal font-semibold tracking-[-0.4px]">{q.body}</h1>
 
       {q.type === "LINE_PICK" && q.code ? (
@@ -120,6 +133,7 @@ function Review({
 export function ChooseStep({
   question: q,
   context,
+  coreQuestion,
   order,
   selected,
   onSelect,
@@ -130,15 +144,18 @@ export function ChooseStep({
   order: number[];
   /** 질문 위에 작게 보이는 맥락. 예: "JPA N+1 문제, 틀렸던 문제 다시" */
   context: string;
+  /** 이 문제가 나온 핵심 질문. 복습의 적용 문제만 보인다 */
+  coreQuestion?: string;
   selected: string | null;
   onSelect: (selected: string | null) => void;
   /** 답을 낸 뒤에 다시 보는 중. 보기는 누를 수 없고, 정답과 내 답을 표시한다 */
   reviewed?: Reviewed;
 }) {
-  if (reviewed) return <Review question={q} context={context} order={order} mine={selected ?? ""} reviewed={reviewed} />;
+  if (reviewed) return <Review question={q} context={context} coreQuestion={coreQuestion} order={order} mine={selected ?? ""} reviewed={reviewed} />;
   return (
     <div className="pb-4">
       <div className="px-6 pt-8 text-[13px] text-muted">{context}</div>
+      {coreQuestion && <CoreQuestionLine text={coreQuestion} />}
       <h1 className="mx-6 mt-2.5 text-[17px] leading-normal font-semibold tracking-[-0.4px]">{q.body}</h1>
 
       {q.type === "LINE_PICK" && q.code ? (

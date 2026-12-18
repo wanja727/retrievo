@@ -175,8 +175,9 @@ public class LessonQueryService {
     }
 
     /**
-     * 핵심 질문의 복습에 낼 문제 하나 (ADR-027). 사용자가 아직 안 푼 문제를 먼저, 다 풀었으면 가장 오래전에 푼 문제.
-     * 같은 문제를 다시 내면 답의 자리를 기억해서 맞히므로, 안 푼 문제가 없으면 부르는 쪽이 설명으로 확인한다
+     * 핵심 질문의 문제 하나 (ADR-027). 사용자가 아직 안 푼 문제를 먼저, 다 풀었으면 가장 오래전에 푼 문제.
+     * 같은 문제를 다시 내면 답의 자리를 기억해서 맞히므로, 복습 끝의 적용 문제에는 부르는 쪽이 안 푼 문제만 쓴다.
+     * 포인트를 아직 적지 않은 질문은 문제로만 확인하므로 푼 문제도 다시 낸다
      */
     public Optional<ReviewProblem> problemForCoreQuestion(long userId, long coreQuestionId) {
         return jdbc.sql("""

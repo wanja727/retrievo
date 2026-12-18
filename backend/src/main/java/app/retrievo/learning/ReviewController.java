@@ -5,6 +5,7 @@ import app.retrievo.common.ServiceDates;
 import app.retrievo.content.LessonQueryService;
 import app.retrievo.content.LessonQueryService.ReviewProblem;
 import app.retrievo.content.QuestionView;
+import app.retrievo.learning.CoreQuestionProgresses.Core;
 import app.retrievo.learning.CoreQuestionProgresses.Due;
 import app.retrievo.learning.CoreQuestionSchedule.Kind;
 import app.retrievo.learning.ExplanationService.AnswerKey;
@@ -54,7 +55,7 @@ public class ReviewController {
 
     /**
      * 오늘 복습할 핵심 질문 하나.
-     * kind: PROBLEM이면 problem의 문제를 풀어 mode=REVIEW로 제출한다. BLANKS면 blanks의 빈칸에 낱말을 적어, EXPLAIN이면
+     * kind: PROBLEM이면 problem의 문제를 풀어 mode=REVIEW로 제출한다 (포인트를 아직 적지 않은 질문에만 나온다). BLANKS면 blanks의 빈칸에 낱말을 적어, EXPLAIN이면
      * 말이나 글로 답해 설명 답으로 제출한다. EXPLAIN은 빈칸 문장이 없는 질문에만 나온다.
      * blanks: kind가 BLANKS일 때만. 빈칸 문장({답|다른 답} 표시가 든 줄)이다. 화면이 적는 동안 맞은 칸을 바로 알려 주려고 답을 함께 준다.
      *   이미 배운 질문의 답이고 카드 복습도 같은 것을 준다. 일정에 반영하는 판정은 서버가 다시 한다.
@@ -98,6 +99,43 @@ public class ReviewController {
             toItem(userId, due).ifPresent(items::add);
         }
         return new TodayReviews(items, Math.max(0, progresses.dueCount(userId, today, scope) - items.size()), done);
+    }
+
+    /** 하루에 내는 적용 문제의 수. 근거 자료 없이 부담을 보고 정한 값이다. 복습은 핵심 질문이 중심이고 문제는 짧은 마무리다 */
+    static final int DAILY_APPLICATIONS = 3;
+
+    /**
+     * 적용 문제 하나: 오늘 답한 핵심 질문(text)을 다른 상황에 써 보는 문제다. 답은 mode=PRACTICE로 제출한다.
+     * anchor: 레슨 페이지에서 그 질문의 구간 id. 틀렸을 때 다시 읽을 곳이다
+     */
+    public record Application(long coreQuestionId, String lessonKey, String lessonTitle, String anchor, String text,
+            QuestionView problem) {
+    }
+
+    /**
+     * 오늘의 복습을 마친 뒤에 낼 적용 문제 (2026-12-18). 하루 {@link #DAILY_APPLICATIONS}개까지, 오늘 이미 푼 것을 빼고 준다.
+     * 오늘 통과한 핵심 질문에서 아직 안 푼 문제를 질문마다 하나씩 고른다. 놓친 질문은 내일 다시 묻고 나서 적용한다.
+     * 졸업에 가까운 질문이 먼저다: 곧 더는 묻지 않아서 적용해 볼 기회가 적게 남았다.
+     * 맞혀도 틀려도 복습 일정은 바뀌지 않는다. 낼 문제가 없으면 빈 목록이다
+     */
+    @GetMapping("/api/me/reviews/applications")
+    public List<Application> applications(@CurrentUser long userId) {
+        LocalDate today = ServiceDates.today(clock);
+        int room = DAILY_APPLICATIONS - progresses.appliedToday(userId, today);
+        List<Application> applications = new ArrayList<>();
+        if (room <= 0) {
+            return applications;
+        }
+        for (Core core : progresses.passedToday(userId, today, ReviewScope.of(plans.access(userId)))) {
+            lessons.problemForCoreQuestion(userId, core.id())
+                    .filter(ReviewProblem::fresh)
+                    .ifPresent(problem -> applications.add(new Application(core.id(), core.lessonKey(),
+                            core.lessonTitle(), core.key(), core.text(), problem.question())));
+            if (applications.size() >= room) {
+                break;
+            }
+        }
+        return applications;
     }
 
     /**
@@ -167,10 +205,10 @@ public class ReviewController {
 
     /** 확인할 방법이 없는 질문(포인트도 문제도 없다)은 건너뛴다 */
     private Optional<ReviewItem> toItem(long userId, Due due) {
-        Optional<ReviewProblem> problem = lessons.problemForCoreQuestion(userId, due.core().id());
-        boolean fresh = problem.map(ReviewProblem::fresh).orElse(false);
-        Kind kind = CoreQuestionSchedule.kind(due.stage(), due.core().index(), due.misses(),
-                due.core().hasPoints(), due.core().hasBlanks(), fresh);
+        Kind kind = CoreQuestionSchedule.kind(due.core().hasPoints(), due.core().hasBlanks());
+        Optional<ReviewProblem> problem = kind == Kind.PROBLEM
+                ? lessons.problemForCoreQuestion(userId, due.core().id())
+                : Optional.empty();
         if (kind == Kind.PROBLEM && problem.isEmpty()) {
             return Optional.empty();
         }

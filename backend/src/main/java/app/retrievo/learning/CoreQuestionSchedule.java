@@ -14,10 +14,10 @@ import java.time.LocalDate;
  *   <li>네 번째 확인을 통과하면 졸업. 더는 묻지 않는다
  * </ul>
  *
- * 확인은 문제를 풀거나 직접 답하는 것이다. 처음에는 문제가 많고 갈수록 직접 답하는 것이 늘며, 졸업 확인은 늘 직접 답한다.
- * 떠올리기에 성공하는 것이 먼저이고, 뒤로 갈수록 더 어렵게 꺼내야 오래 남는다.
- * 직접 답하는 확인은 빈칸 채우기다 (2026-12-07). 처음에는 말이나 글로 답하고 모델이 채점했는데, 판정을 맞추기 어렵고
- * 소리 내어 답하는 것이 부담이었다. 말로 답하기는 면접 대비 연습으로 옮겼고, 빈칸 문장이 없는 질문에만 남아 있다.
+ * 확인은 늘 핵심 질문에 직접 답하는 것이고, 빈칸 채우기로 한다. 처음에는 말이나 글로 답하고 모델이 채점했는데, 판정을 맞추기 어렵고
+ * 소리 내어 답하는 것이 부담이었다 (2026-12-07). 말로 답하기는 면접 대비 연습으로 옮겼고, 빈칸 문장이 없는 질문에만 남아 있다.
+ * 전에는 앞 단계의 확인 일부를 문제로 했다. 첫 복습의 72%가 문제라 핵심 질문을 거의 묻지 않았고, 보기를 골라 맞혀도 단계가 올라갔으며,
+ * 빈칸 사이에 문제가 끼어 흐름이 끊겼다. 그래서 문제는 일정에서 떼어 복습 끝의 적용 문제로 낸다 ({@link ReviewController}, 2026-12-18).
  *
  * 근거: 첫 복습은 하루 뒤(망각은 첫 하루에 가장 가파르다. Anki, SM-2, Leitner도 같다),
  * 맞힐 때까지 배운 뒤 간격을 둔 재학습 서너 번(Rawson &amp; Dunlosky),
@@ -43,7 +43,7 @@ final class CoreQuestionSchedule {
     }
 
     /**
-     * 확인 방식. 직접 답하는 확인은 빈칸 문장이 있으면 빈칸 채우기(BLANKS), 없으면 말이나 글로 답하기(EXPLAIN)다.
+     * 확인 방식. PROBLEM은 포인트를 아직 적지 않은 질문에만 쓴다. 직접 답하는 확인은 빈칸 문장이 있으면 빈칸 채우기(BLANKS), 없으면 말이나 글로 답하기(EXPLAIN)다.
      * 복습 기록(review_check.kind)에는 둘 다 EXPLAIN으로 남는다: 어떤 방식이었는지는 답의 method가 말한다
      */
     enum Kind {
@@ -104,35 +104,18 @@ final class CoreQuestionSchedule {
     }
 
     /**
-     * 이번 확인을 문제로 할지 설명으로 할지.
+     * 이번 확인을 무엇으로 할지. 단계와 상관없이 늘 핵심 질문에 직접 답한다 (2026-12-18).
      *
      * <ul>
-     *   <li>포인트를 아직 적지 않은 질문은 설명을 채점할 수 없어서 늘 문제다
-     *   <li>졸업 확인(4단계)과, 지난번에 놓친 질문은 설명이다
-     *   <li>아직 안 푼 문제가 없으면 설명이다. 같은 문제를 다시 내면 답의 자리를 기억해서 맞힌다
-     *   <li>그 밖에는 단계와 질문의 순서로 나눈다. 질문 넷 가운데 1단계는 하나, 2단계는 둘, 3단계는 셋이 설명이다
+     *   <li>빈칸 문장이 있으면 빈칸 채우기다. 지금은 모든 질문에 있다
+     *   <li>빈칸 문장이 없고 포인트가 있으면 말이나 글로 답하기다
+     *   <li>포인트를 아직 적지 않은 질문만 문제다. 직접 답한 것을 판정할 기준이 없다
      * </ul>
-     *
-     * index는 레슨 안에서 질문의 순서(0부터). 설명으로 정해진 확인은 빈칸 문장이 있으면 빈칸 채우기로 낸다
      */
-    static Kind kind(int stage, int index, int misses, boolean hasPoints, boolean hasBlanks,
-            boolean hasFreshProblem) {
+    static Kind kind(boolean hasPoints, boolean hasBlanks) {
         if (!hasPoints) {
             return Kind.PROBLEM;
         }
-        Kind direct = hasBlanks ? Kind.BLANKS : Kind.EXPLAIN;
-        if (stage >= LAST || misses > 0 || !hasFreshProblem) {
-            return direct;
-        }
-        return (index + rotation(stage)) % 4 < stage ? direct : Kind.PROBLEM;
-    }
-
-    /** 단계마다 설명을 맡는 질문이 달라지게 민다. 한 질문만 계속 설명하거나 계속 문제로 남지 않는다 */
-    private static int rotation(int stage) {
-        return switch (stage) {
-            case 1 -> 0;
-            case 2 -> 3;
-            default -> 1;
-        };
+        return hasBlanks ? Kind.BLANKS : Kind.EXPLAIN;
     }
 }

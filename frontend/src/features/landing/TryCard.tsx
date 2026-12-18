@@ -86,7 +86,7 @@ export function TryCard({ question: q }: { question: TryQuestion }) {
           </div>
           <p className="mt-3 text-[14px] leading-relaxed text-sub">
             {right ? "지금은 맞혔지만 며칠 뒤에도 떠오를지는 다른 문제예요. " : "틀린 예측이 더 오래 남으니 괜찮아요. "}
-            Retrievo는 이 질문을 내일, 전과 다른 문제로 다시 물어요.
+            Retrievo는 이 질문을 내일 다시 물어요.
           </p>
           <Link
             href={q.lesson.href}

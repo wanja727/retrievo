@@ -10,6 +10,7 @@ import { blankPoints, freeHints } from "@/lib/blanks";
 import { LONG_TERM } from "@/lib/stages";
 import { useRemote } from "@/lib/useRemote";
 import { QuestionFlow } from "../solve/QuestionFlow";
+import { ApplyRound } from "./ApplyRound";
 import { DoneView, MORE_BATCH, type RecordGain } from "./DoneView";
 import { BlankReview } from "./BlankReview";
 import { ExplainFlow } from "./ExplainFlow";
@@ -24,7 +25,9 @@ interface Outcome {
 
 /**
  * 오늘의 복습 (ADR-027). 복습할 때가 된 핵심 질문을 하나씩 묻는다.
- * 질문마다 전에 푼 것과 다른 문제를 풀거나, 빈칸 문장의 빈칸에 낱말을 적어 직접 답한다. 어느 쪽인지는 서버가 정한다.
+ * 질문마다 빈칸 문장의 빈칸에 낱말을 적어 직접 답한다. 일정은 이 답으로만 움직인다.
+ * 문제는 핵심 질문을 모두 답한 뒤에 적용 문제로 따로 낸다 (ApplyRound, 2026-12-18).
+ * 포인트를 아직 적지 않은 질문만 문제로 확인한다. 어느 쪽인지는 서버가 정한다.
  * 빈칸 문장이 없는 질문만 말이나 글로 답한다 (말로 답하기는 면접 대비 연습으로 옮겼다, 2026-12-07).
  * 두 번 연속 놓친 질문은 묻기 전에 레슨의 그 구간을 다시 읽게 한다.
  * 놓친 질문은 오늘 복습을 다 마친 뒤 맞힐 때까지 다시 묻는다. 그것은 연습으로만 남고 일정은 바뀌지 않는다.
@@ -87,16 +90,22 @@ function ReviewBatch({ extra, onMore }: { extra: boolean; onMore: () => void }) 
         />
       );
     }
+    // 새로 고쳐 들어와 남은 질문이 없을 때도, 덜 푼 적용 문제가 있으면 이어서 낸다
     return (
-      <DoneView
-        total={items.length}
-        correct={outcomes.filter((o) => o.passed).length}
-        relearned={missed.length}
-        later={later}
-        gains={gains}
-        extra={extra}
-        onMore={onMore}
-      />
+      <ApplyRound>
+        {(applied) => (
+          <DoneView
+            total={items.length}
+            correct={outcomes.filter((o) => o.passed).length}
+            relearned={missed.length}
+            applied={applied}
+            later={later}
+            gains={gains}
+            extra={extra}
+            onMore={onMore}
+          />
+        )}
+      </ApplyRound>
     );
   }
 
@@ -108,7 +117,7 @@ function ReviewBatch({ extra, onMore }: { extra: boolean; onMore: () => void }) 
     setIndex(index + 1);
     window.scrollTo(0, 0);
   };
-  const nextLabel = !isLastItem ? "다음 질문" : missed.length > 0 ? "놓친 질문 다시 답하기" : "마치기";
+  const nextLabel = !isLastItem ? "다음 질문" : missed.length > 0 ? "놓친 질문 다시 답하기" : "다음";
 
   if (graduating) {
     return (
@@ -270,7 +279,7 @@ function RetryRound({ items, onDone }: { items: ReviewItem[]; onDone: () => void
       total={round.items.length}
     />
   );
-  const nextLabel = !isLastInRound ? "다음 질문" : stillMissed.length > 0 ? "놓친 질문 다시 답하기" : "마치기";
+  const nextLabel = !isLastInRound ? "다음 질문" : stillMissed.length > 0 ? "놓친 질문 다시 답하기" : "다음";
   const nextHint = answered === false ? "맞힐 때까지 다시 물어요. 다음 복습 날은 그대로예요." : undefined;
   const context = `${item.lessonTitle}, 놓친 질문 다시`;
   const key = `${round.number}-${item.coreQuestionId}`;

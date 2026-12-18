@@ -84,8 +84,11 @@ class SubmissionService {
             review = ReviewNext.of(coreProgresses.recordCheck(userId, question.coreQuestionId(), scheduled, correct,
                     CoreQuestionSchedule.Kind.PROBLEM, submission.getId(), null, today, now));
         } else if (mode == SubmissionMode.PRACTICE) {
-            // 연습은 기록만 한다. 배운 적 없는 개념은 연습할 수 없다 (레슨에서 배운다)
-            if (!progresses.learned(userId, question.conceptId())) {
+            // 연습은 기록만 한다. 배운 적 없는 개념은 연습할 수 없다 (레슨에서 배운다).
+            // 레슨을 다 끝내지 않았어도 배운 핵심 질문의 문제는 풀 수 있다: 복습이 이미 잡혀 있어 적용 문제로 나온다
+            boolean learned = progresses.learned(userId, question.conceptId())
+                    || (question.coreQuestionId() != null && coreProgresses.learned(userId, question.coreQuestionId()));
+            if (!learned) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "아직 배우는 중인 개념은 레슨에서 푼다");
             }
         } else if (delayedCheck) {

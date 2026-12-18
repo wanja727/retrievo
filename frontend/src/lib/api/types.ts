@@ -2,7 +2,7 @@
  * 백엔드 API 응답·요청 형식. backend의 record와 같게 둔다.
  * - QuestionView: content/QuestionView.java
  * - ConceptStatus: learning/DelayedCheckController
- * - ReviewItem, TodayReviews: learning/ReviewController. 핵심 질문 단위의 복습 (ADR-027)
+ * - ReviewItem, TodayReviews, ReviewApplication: learning/ReviewController. 핵심 질문 단위의 복습 (ADR-027)
  * - ExplanationRequest, ExplanationResult, AnswerKey: learning/ExplanationService
  * - QuestionCard: learning/ReviewController.Card. 카드 복습 (lib/cards.ts)
  * - LessonSummary, LessonDetail: content/LessonQueryService
@@ -29,8 +29,7 @@ export interface QuestionView {
   choices: string[] | null;
 }
 
-/** 확인 방식. PROBLEM: 전에 푼 것과 다른 문제를 푼다. EXPLAIN: 질문에 직접 답한다 */
-/** PROBLEM: 문제를 푼다. BLANKS: 빈칸 문장의 빈칸에 낱말을 적는다. EXPLAIN: 말이나 글로 답한다 (빈칸 문장이 없는 질문에만 나온다) */
+/** 확인 방식. PROBLEM: 문제를 푼다 (포인트를 아직 적지 않은 질문에만 나온다). BLANKS: 빈칸 문장의 빈칸에 낱말을 적는다. EXPLAIN: 말이나 글로 답한다 (빈칸 문장이 없는 질문에만 나온다) */
 export type ReviewKind = "PROBLEM" | "EXPLAIN" | "BLANKS";
 
 /**
@@ -63,6 +62,16 @@ export interface TodayReviews {
   later: number;
   /** 오늘 이미 복습한 질문 수 */
   doneToday: number;
+}
+
+/** 핵심 질문을 모두 답한 뒤에 푸는 적용 문제. 오늘 통과한 질문(text)의 안 푼 문제다. 답은 PRACTICE로 낸다 */
+export interface ReviewApplication {
+  coreQuestionId: number;
+  lessonKey: string;
+  lessonTitle: string;
+  anchor: string;
+  text: string;
+  problem: QuestionView;
 }
 
 /** 복습이 일정에 반영된 뒤의 상태. dueDate는 다음 복습 날이고 졸업했으면 null */
@@ -381,6 +390,8 @@ export interface RetrievoApi {
    * 더 받는 것도 복습할 때가 된 질문뿐이다
    */
   todayReviews(extra?: number): Promise<TodayReviews>;
+  /** 핵심 질문을 모두 답한 뒤에 낼 적용 문제. 하루 3개까지, 오늘 푼 것을 빼고 온다. 낼 것이 없으면 빈 목록이다 */
+  reviewApplications(): Promise<ReviewApplication[]>;
   /** 핵심 질문에 직접 답한 것을 채점한다. 채점할 수 없으면 ApiError 503, 하루 한도를 넘으면 429 */
   explain(request: ExplanationRequest): Promise<ExplanationResult>;
   /** 스스로 체크할 때 보는 포인트와 모범 답 */

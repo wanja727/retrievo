@@ -27,7 +27,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * 핵심 질문 단위의 복습 (ADR-027): 배운 날에 그 질문의 문제를 맞히면 다음 날 첫 복습이 잡히고,
- * 1일, 3일, 7일, 18일 뒤에 다른 문제를 풀거나 직접 설명해서 확인한다. 네 번 통과하면 졸업한다.
+ * 1일, 3일, 7일, 18일 뒤에 직접 답해서 확인한다. 네 번 통과하면 졸업한다. 포인트가 없는 질문만 문제로 확인한다.
  * 시작 시각은 2026-11-17 10:00 KST (서비스 날짜 2026-11-17).
  * 문제 파일(content/review.yaml)의 q1은 포인트 둘, q2는 포인트 하나, q3은 포인트가 없다. 모든 문제의 정답은 1번이다.
  */
@@ -78,17 +78,16 @@ class ReviewLoopTest extends IntegrationTest {
     }
 
     @Test
-    void 문제로_확인할_때는_전에_푼_것과_다른_문제가_나오고_통과하면_다음_간격으로_간다() throws Exception {
+    void 복습은_문제가_아니라_핵심_질문을_묻고_통과하면_다음_간격으로_간다() throws Exception {
         answerProblem("b1", "1", "LESSON");
         nextDays(1);
 
-        JsonNode item = today().get("items").get(0);
-        assertThat(item.get("kind").asText()).isEqualTo("PROBLEM");
-        assertThat(item.get("problem").get("body").asText()).isEqualTo("둘째 질문의 둘째 문제");
+        // 안 푼 문제가 남아 있어도 질문에 직접 답하게 한다. q2는 빈칸 문장이 없어 말이나 글로 답한다
+        JsonNode item = only();
+        assertThat(item.get("kind").asText()).isEqualTo("EXPLAIN");
+        assertThat(item.get("problem").isNull()).isTrue();
 
-        JsonNode result = body(submitProblem(item.get("problem").get("questionVersionId").asLong(), "1", "REVIEW"));
-        assertThat(result.get("correct").asBoolean()).isTrue();
-        assertThat(result.get("delayedCheck").asBoolean()).isTrue();
+        JsonNode result = body(explain("q2", "전부"));
         assertThat(result.get("review").get("stage").asInt()).isEqualTo(2);
         assertThat(result.get("review").get("dueDate").asText()).isEqualTo(DAY0.plusDays(3).toString());
 
@@ -96,8 +95,86 @@ class ReviewLoopTest extends IntegrationTest {
         assertThat(after.get("items")).isEmpty();
         assertThat(after.get("doneToday").asInt()).isEqualTo(1);
         assertThat(jdbc.queryForMap("select kind, passed, stage_before, stage_after from review_check"))
-                .containsEntry("kind", "PROBLEM").containsEntry("passed", true)
+                .containsEntry("kind", "EXPLAIN").containsEntry("passed", true)
                 .containsEntry("stage_before", 1).containsEntry("stage_after", 2);
+    }
+
+    @Test
+    void 적용_문제는_오늘_통과한_질문의_안_푼_문제이고_일정을_바꾸지_않는다() throws Exception {
+        answerProblem("a1", "1", "LESSON");
+        answerProblem("b1", "1", "LESSON");
+        assertThat(applications()).isEmpty();
+        nextDays(1);
+        // 아직 답하지 않은 질문의 문제는 내지 않는다
+        assertThat(applications()).isEmpty();
+
+        // 놓친 질문(q1)의 문제도 내지 않는다
+        body(explain("q1", "모르겠어요"));
+        body(explain("q2", "전부"));
+        JsonNode applications = applications();
+        assertThat(applications).hasSize(1);
+        JsonNode first = applications.get(0);
+        assertThat(first.get("text").asText()).isEqualTo("둘째 질문은 무엇인가요?");
+        assertThat(first.get("lessonKey").asText()).isEqualTo("review");
+        assertThat(first.get("anchor").asText()).isEqualTo("q2");
+        assertThat(first.get("problem").get("body").asText()).isEqualTo("둘째 질문의 둘째 문제");
+        assertThat(first.get("problem").has("answer")).isFalse();
+
+        // 레슨을 다 끝내지 않았어도(q3을 배우지 않았다) 배운 질문의 문제는 풀 수 있다. 틀려도 일정은 그대로다
+        Map<String, Object> before = progress("q2");
+        JsonNode wrong = body(submitProblem(first.get("problem").get("questionVersionId").asLong(), "2", "PRACTICE"));
+        assertThat(wrong.get("correct").asBoolean()).isFalse();
+        assertThat(wrong.get("review").isNull()).isTrue();
+        assertThat(progress("q2")).isEqualTo(before);
+        assertThat(count("review_check")).isEqualTo(2);
+        // 최근 기억률에도 넣지 않는다
+        assertThat(getJson("/api/me/home").get("recall").get("total").asInt()).isEqualTo(2);
+
+        // 다음 복습 뒤에는 남은 문제가 나오고, 다 풀었으면 나오지 않는다
+        nextDays(2);
+        body(explain("q2", "전부"));
+        JsonNode second = applications().get(0);
+        assertThat(second.get("problem").get("body").asText()).isEqualTo("둘째 질문의 셋째 문제");
+        body(submitProblem(second.get("problem").get("questionVersionId").asLong(), "1", "PRACTICE"));
+        nextDays(4);
+        body(explain("q2", "전부"));
+        assertThat(applications()).isEmpty();
+    }
+
+    @Test
+    void 적용_문제는_하루_세_개까지이고_졸업에_가까운_질문부터_낸다() throws Exception {
+        importer.importYaml("apply.yaml", applyQuestions(5));
+        for (int i = 1; i <= 5; i++) {
+            body(submitProblem(version("dev/apply/p" + i + "a"), "1", "LESSON"));
+        }
+        long last = jdbc.queryForObject(
+                "select id from core_question where external_key = 'dev/apply/q5'", Long.class);
+        jdbc.update("update core_question_progress set stage = 4, best_stage = 4 where core_question_id = ?", last);
+        nextDays(1);
+        for (JsonNode item : today().get("items")) {
+            String answer = json.writeValueAsString(Map.of("clientSubmissionId", UUID.randomUUID(),
+                    "coreQuestionId", item.get("coreQuestionId").asLong(), "answer", "전부"));
+            body(postExplanation(answer));
+        }
+
+        JsonNode applications = applications();
+        assertThat(applications).hasSize(3);
+        assertThat(applications.get(0).get("anchor").asText()).isEqualTo("q5");
+        assertThat(applications.get(1).get("anchor").asText()).isEqualTo("q1");
+        assertThat(applications.get(2).get("anchor").asText()).isEqualTo("q2");
+
+        // 중간에 나갔다 돌아오면 남은 것만 준다
+        body(submitProblem(applications.get(0).get("problem").get("questionVersionId").asLong(), "1", "PRACTICE"));
+        assertThat(applications()).hasSize(2);
+        for (JsonNode application : applications()) {
+            body(submitProblem(application.get("problem").get("questionVersionId").asLong(), "1", "PRACTICE"));
+        }
+        assertThat(applications()).isEmpty();
+    }
+
+    @Test
+    void 적용_문제는_로그인해야_받는다() throws Exception {
+        mvc.perform(get("/api/me/reviews/applications")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -166,7 +243,7 @@ class ReviewLoopTest extends IntegrationTest {
     void 놓치면_간격은_처음으로_돌아가지_않고_한_단계만_뒤로_간다() throws Exception {
         answerProblem("b1", "1", "LESSON");
         nextDays(1);
-        reviewProblem("q2", "1");
+        body(explain("q2", "전부"));
         nextDays(2);
         body(explain("q2", "전부"));
         assertThat(progress("q2")).containsEntry("stage", 3).containsEntry("due_date", date(DAY0.plusDays(7)));
@@ -192,11 +269,10 @@ class ReviewLoopTest extends IntegrationTest {
         assertThat(only().get("kind").asText()).isEqualTo("BLANKS");
         body(explain("q1", "전부"));
 
-        // 둘째 복습은 아직 안 푼 문제로 확인한다
+        // 안 푼 문제가 있어도 둘째 복습도 핵심 질문에 직접 답한다
         nextDays(2);
-        assertThat(only().get("kind").asText()).isEqualTo("PROBLEM");
-        assertThat(only().get("problem").get("body").asText()).isEqualTo("첫째 질문의 둘째 문제");
-        reviewProblem("q1", "1");
+        assertThat(only().get("kind").asText()).isEqualTo("BLANKS");
+        body(explain("q1", "전부"));
 
         nextDays(4);
         assertThat(only().get("kind").asText()).isEqualTo("BLANKS");
@@ -204,7 +280,6 @@ class ReviewLoopTest extends IntegrationTest {
         assertThat(body(explain("q1", "전부")).get("review").get("dueDate").asText())
                 .isEqualTo(DAY0.plusDays(18).toString());
 
-        // 졸업 확인은 늘 설명이다
         nextDays(10);
         assertThat(today().get("items")).isEmpty();
         nextDays(1);
@@ -351,7 +426,7 @@ class ReviewLoopTest extends IntegrationTest {
                 .contains("\"hints\":[1,0]");
 
         nextDays(2);
-        reviewProblem("q1", "1");
+        body(blanks("q1", "[[\"첫\"], [\"둘째\"]]", "[0, 0]"));
         nextDays(4);
         assertThat(body(blanks("q1", "[[\"첫\"], [\"둘째\"]]", "[0, 1]")).get("review").get("stage").asInt())
                 .isEqualTo(4);
@@ -425,7 +500,7 @@ class ReviewLoopTest extends IntegrationTest {
         answerProblem("b1", "1", "LESSON");
         nextDays(1);
         body(explain("q1", "전부"));
-        reviewProblem("q2", "2");
+        body(explain("q2", "모르겠어요"));
 
         // q1은 3일째, 놓친 q2는 2일째가 예정일이다. 3일째에 함께 보면 q1 다음에 q2가 나온다:
         // 한 레슨의 질문은 앞 질문 위에 쌓여서, 놓친 것을 앞세우지 않는다. 놓친 질문은 레슨 사이의 순서에서만 앞선다 (CoreQuestionProgressesOrderTest)
@@ -569,7 +644,7 @@ class ReviewLoopTest extends IntegrationTest {
         // 설명으로 답한 것도 답을 낸 날과 낸 답으로 센다. 그날 다시 답한 연습은 기억률에 넣지 않는다
         body(explain("q1", "모르겠어요"));
         body(explain("q1", "전부"));
-        reviewProblem("q2", "1");
+        body(explain("q2", "전부"));
         JsonNode done = getJson("/api/me/home");
         assertThat(done.get("checksDone").asInt()).isEqualTo(2);
         assertThat(done.get("checksTotal").asInt()).isEqualTo(2);
@@ -595,7 +670,7 @@ class ReviewLoopTest extends IntegrationTest {
         // 그다음 날: 둘 다 통과해 남은 복습이 없다
         nextDays(1);
         body(explain("q1", "전부"));
-        reviewProblem("q2", "1");
+        body(explain("q2", "전부"));
 
         JsonNode report = getJson("/api/me/report");
 
@@ -645,14 +720,14 @@ class ReviewLoopTest extends IntegrationTest {
         // 1일 확인을 모두 통과해도 레슨은 학습 완료 그대로다
         nextDays(1);
         body(explain("q1", "전부"));
-        reviewProblem("q2", "1");
+        body(explain("q2", "전부"));
         reviewProblem("q3", "1");
         assertThat(lesson().get("stage").asInt()).isEqualTo(1);
         assertThat(lesson().get("dueDate").asText()).isEqualTo(DAY0.plusDays(3).toString());
 
         // 3일 확인을 둘만 통과하면 그대로이고, 셋 다 통과해야 "3일 뒤에도 기억"이다
         nextDays(2);
-        reviewProblem("q1", "1");
+        body(explain("q1", "전부"));
         body(explain("q2", "전부"));
         assertThat(lesson().get("stage").asInt()).isEqualTo(1);
         JsonNode last = body(submitProblem(version("c1"), "1", "REVIEW"));
@@ -824,12 +899,48 @@ class ReviewLoopTest extends IntegrationTest {
         return yaml.toString();
     }
 
+    /** 핵심 질문 count개와 질문마다 문제 둘(p1a는 배운 날, p1b는 적용)이 든 문제 파일. 포인트가 있고 빈칸 문장은 없다 */
+    private static String applyQuestions(int count) {
+        StringBuilder yaml = new StringBuilder("""
+                subject: {key: dev, name: 개발자 면접}
+                lesson: {key: apply, title: 적용 문제가 있는 레슨, unit: 시험, order: 2}
+                concepts:
+                  - {key: core, name: 적용 문제가 있는 개념}
+                coreQuestions:
+                """);
+        for (int i = 1; i <= count; i++) {
+            yaml.append("  - {key: q%d, text: %d번째 질문, answer: 모범 답, points: [포인트예요]}\n".formatted(i, i));
+        }
+        yaml.append("questions:\n");
+        for (int i = 1; i <= count; i++) {
+            for (String suffix : new String[] {"a", "b"}) {
+                yaml.append("""
+                          - key: p%d%s
+                            concept: core
+                            coreQuestion: q%d
+                            type: multiple_choice
+                            status: reviewed
+                            difficulty: 1
+                            body: %d번째 질문의 문제 %s
+                            choices: [맞는 답, 틀린 답]
+                            answer: 1
+                            explanation: 해설
+                        """.formatted(i, suffix, i, i, suffix));
+            }
+        }
+        return yaml.toString();
+    }
+
     private void nextDays(int days) {
         clock.advance(Duration.ofDays(days));
     }
 
     private JsonNode today() throws Exception {
         return getJson("/api/me/reviews/today");
+    }
+
+    private JsonNode applications() throws Exception {
+        return getJson("/api/me/reviews/applications");
     }
 
     /** 오늘 복습할 질문이 하나일 때 그 질문 */
@@ -843,7 +954,7 @@ class ReviewLoopTest extends IntegrationTest {
         body(submitProblem(version(questionKey), selected, mode));
     }
 
-    /** 오늘 복습에 나온 그 질문의 문제에 답한다 */
+    /** 오늘 복습에 나온 그 질문의 문제에 답한다. 포인트가 없는 질문만 문제로 나온다 */
     private void reviewProblem(String coreKey, String selected) throws Exception {
         for (JsonNode item : today().get("items")) {
             if (item.get("anchor").asText().equals(coreKey)) {
