@@ -22,7 +22,7 @@ export default function TermsOfServicePage() {
   return (
     <LegalPage
       title="이용약관"
-      effective="2026년 12월 18일"
+      effective="2026년 12월 19일"
       intro={
         <>
           Retrievo를 쓰기 전에 읽어 주세요. {LOGINS}로 로그인하면 이 약관과{" "}
