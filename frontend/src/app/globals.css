@@ -39,7 +39,8 @@
   --color-code: #f7f6fb;
 
   --font-sans: var(--font-inter-tight), var(--font-noto-sans-kr), sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  /* JetBrains Mono에는 한글이 없다. 한글 글꼴을 이어 두지 않으면 Windows에서 굴림체로 보인다 (레슨 본문의 --font-code와 같은 순서) */
+  --font-mono: var(--font-jetbrains-mono), var(--font-noto-sans-kr), "Apple SD Gothic Neo", "Malgun Gothic", ui-monospace, monospace;
 }
 
 html {
@@ -226,6 +227,10 @@ html[data-member] .landing {
 }
 .field :focus-visible {
   outline: none;
+}
+/* 이미 선이 있는 칸은 그 선 위에 겹친다. 띄우면 선이 두 겹으로 보인다 (2026-12-19 사용자 의견) */
+.field:is(.tile, .border):has(:focus-visible) {
+  outline-offset: -1px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
