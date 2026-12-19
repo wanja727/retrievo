@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { TextButton } from "@/components/ui/buttons";
 import { LogoMark } from "@/components/ui/LogoMark";
 import { track } from "@/lib/analytics";
 import { apiMode } from "@/lib/api";
@@ -12,16 +11,6 @@ import { memberHint } from "@/lib/memberHint";
 import { useClientValue } from "@/lib/useRemote";
 
 type Notice = "error" | "deleted" | null;
-
-/** 받아 오는 것. Google은 닉네임이 없어서 이름을 받는다 */
-const WHAT_WE_GET =
-  loginProviders.length === 1
-    ? loginProviders[0] === "google"
-      ? "Google에서 이름만 받아 와요."
-      : `${loginProviderNames()}에서 닉네임만 받아 와요.`
-    : loginProviders.includes("google")
-      ? "로그인한 곳에서 닉네임이나 이름만 받아 와요."
-      : "로그인한 곳에서 닉네임만 받아 와요.";
 
 /** 로그인에 실패했거나(?error) 계정을 지우고 돌아왔으면(?deleted) 그 안내를 보인다 */
 function readNotice(): Notice {
@@ -59,6 +48,7 @@ function readInApp(): InAppBrowser | null {
  * 버튼은 키를 넣은 곳의 것만 보인다 (lib/loginProviders.ts).
  * Google은 앱 안의 브라우저(카카오톡으로 받은 링크 등)에서 로그인을 막는다. 그때는 Google 버튼이 로그인으로 가지 않고
  * 이 화면을 기본 브라우저에서 다시 연다. 열지 못하는 앱에서는 여는 방법을 안내한다.
+ * 로그인 없이 풀어 보는 링크는 두지 않는다 (2026-12-19). 소개 화면(/)에 이미 있고, 로고를 누르면 소개 화면으로 간다.
  * 로그인 버튼은 각 회사의 디자인 가이드(색, 심볼, 문구)를 따른다. 화면의 나머지는 파스텔 테마다 (ADR-023).
  */
 export function LoginScreen() {
@@ -85,17 +75,17 @@ export function LoginScreen() {
   return (
     <main className="app-frame celebrate compact">
       <section className="flex flex-1 flex-col justify-center px-6">
-        <div className="flex items-center gap-2 text-[15px] font-semibold">
+        <Link href="/" className="-my-2 flex min-h-11 items-center gap-2 self-start text-[15px] font-semibold">
           <LogoMark className="h-7 rounded-lg" />
           Retrievo
-        </div>
+        </Link>
         <h1 className="mt-5 text-[40px] leading-[1.25] font-semibold tracking-[-1.2px]">
           꺼낼수록
           <br />
           <span className="text-accent-ink">쌓이는 지식</span>
         </h1>
-        <p className="mt-4 text-[15px] leading-relaxed text-muted">
-          답을 먼저 꺼내고, 며칠 간격으로 다시 물어서 오래 남게 해요.
+        <p className="mt-4 text-[15px] leading-relaxed text-balance text-muted">
+          답을 직접 떠올리고, 잊을 때쯤 다시 복습해서 오래 기억해요.
         </p>
       </section>
 
@@ -164,22 +154,20 @@ export function LoginScreen() {
             ))}
           </div>
         )}
-        <p className="mt-3 text-center text-[13px] leading-relaxed text-soft">
-          비밀번호는 받지 않아요. {WHAT_WE_GET}
-          <br />
-          로그인하면{" "}
-          <Link href="/legal/terms" className="underline underline-offset-2">
-            이용약관
-          </Link>
-          과{" "}
-          <Link href="/legal/privacy" className="underline underline-offset-2">
-            개인정보처리방침
-          </Link>
-          에 동의하는 것으로 봐요.
-        </p>
-        <TextButton href="/try" className="mt-2">
-          로그인 없이 레슨 하나 풀어 보기
-        </TextButton>
+        <div className="mt-3 text-center text-[13px] leading-relaxed text-soft">
+          <p className="text-balance">비밀번호를 저장하지 않고 {loginProviderNames()} OAuth 2.0으로 로그인해요.</p>
+          <p className="text-balance">
+            로그인하면{" "}
+            <Link href="/legal/terms" className="underline underline-offset-2">
+              이용약관
+            </Link>
+            과{" "}
+            <Link href="/legal/privacy" className="underline underline-offset-2">
+              개인정보처리방침
+            </Link>
+            에 동의하게 돼요.
+          </p>
+        </div>
       </div>
     </main>
   );
