@@ -116,8 +116,8 @@ export function MeScreen() {
             ) : guest ? (
               <div className="min-w-0 flex-1">
                 <div className="text-[17px] font-semibold tracking-[-0.3px]">로그인하지 않았어요</div>
-                <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                  로그인하면 배운 것을 며칠 간격으로 다시 물어봐 드려요.
+                <p className="mt-1 text-[13px] leading-relaxed text-balance text-muted">
+                  로그인하면 배운 내용을 잊을&nbsp;때쯤, 알아서 다시 물어봐 드려요.
                 </p>
                 <LoginLink place="guest_me" className="mt-4" />
               </div>

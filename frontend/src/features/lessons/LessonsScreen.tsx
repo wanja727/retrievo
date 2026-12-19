@@ -173,7 +173,7 @@ function LoginEntry() {
     >
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-semibold tracking-[-0.2px]">로그인하고 기록 남기기</span>
-        <span className="mt-0.5 block text-[13px] text-muted">배운 레슨을 며칠 간격으로 다시 물어봐 드려요</span>
+        <span className="mt-0.5 block text-[13px] text-balance text-muted">배운 내용을 잊을 때쯤, 알아서 다시 물어봐 드려요</span>
       </span>
       <ArrowRightIcon size={16} className="shrink-0 text-faint" />
     </Link>
