@@ -177,7 +177,7 @@ echo projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/prov
 | `RETRIEVO_PUBLIC_URL` | 2단계 Vercel 주소 (끝에 `/` 없이) |
 | `DATABASE_URL` | 1단계 JDBC URL |
 | `DATABASE_USERNAME` | `postgres.<프로젝트 ref>` |
-| `KAKAO_CLIENT_ID` | 카카오 앱 REST API 키 (공개되는 값) |
+| `KAKAO_CLIENT_ID` | 카카오 앱 REST API 키 (공개되는 값). 없으면 카카오 로그인 없이 배포한다. 지금은 쓰지 않아 지워 두었다 |
 | `GOOGLE_CLIENT_ID` | Google OAuth 클라이언트 ID. 없으면 Google 로그인 없이 배포한다. 넣는 순서는 아래 "Google, 네이버 로그인" |
 | `NAVER_CLIENT_ID` | 네이버 애플리케이션의 Client ID. 없으면 네이버 로그인 없이 배포한다 |
 | `RETRIEVO_ADMIN_USER_IDS` | 운영 지표 화면(`/admin`)을 볼 사용자 id. 여러 명이면 공백으로 나눈다 (쉼표는 `--set-env-vars`가 나눠 버린다). 없으면 아무도 못 본다. 정하는 법은 아래 운영 메모의 "운영 지표 화면" |
@@ -208,7 +208,7 @@ echo projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/prov
 
 로그인한 곳마다 계정이 따로다. 카카오로 쓰던 사람이 Google로 로그인하면 빈 새 계정이 생긴다. 이메일을 받지 않아서 같은 사람인지 알 수 없다.
 
-**그래서 수단은 하나만 켠다: Google** (2026-12-15, `docs/roadmap.md` "로그인"). 카카오에서 Google로 바꾸는 순서:
+**그래서 수단은 하나만 켠다: Google** (2026-12-15, `docs/roadmap.md` "로그인"). 2026-12-19에 아래 순서로 운영을 바꿨다. 카카오 계정의 기록은 `user_identity`에서 Google 로그인의 `user_id`를 원래 id로 고쳐 이었다:
 
 1. 아래 1, 3, 4번으로 Google 키를 넣고 백엔드를 다시 배포한다. 이때까지 로그인 화면은 카카오 그대로다
 2. Vercel 변수 `NEXT_PUBLIC_LOGIN_PROVIDERS` = `google`을 넣고 **Redeploy**한다. 로그인 화면, 약관, 처리방침, 계정 삭제 안내의 수단 이름이 함께 바뀐다. 약관과 처리방침의 시행일을 그날로 고친다 (`frontend/src/app/legal`)
