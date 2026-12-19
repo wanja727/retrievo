@@ -16,8 +16,8 @@ import { UnitIcon } from "./UnitIcon";
  * 같은 칸에서 레슨 제목으로도 찾는다 (2026-12-05). 레슨 화면이 과정별로 나뉘어, 이름을 아는 레슨을 찾으려면 과정을 하나씩 열어야 했다.
  * 찾는 칸을 따로 두지 않은 것은, 찾는 사람이 그것이 용어인지 레슨인지 먼저 가리지 않게 하려는 것이다. 맞는 레슨은 용어 카드 위에 둔다.
  * 카드는 dev-lessons의 찾아보기 카드를 빌드 때 가져온 것이다. 요약은 레슨 본문을 옮긴 것이고 자세한 설명은 레슨에 둔다.
- * 카드는 용어와 설명이 주인공이고, 레슨은 카드 바닥의 회색 띠 하나로 잇는다 (2026-12-19, 후보 그림에서 고름).
- * 전에는 레슨 링크만 라벤더 면이라 설명보다 먼저 보였다. 링크는 하나만 둔다: 함께 볼 레슨(also)은 자료에는 있지만 보이지 않는다
+ * 카드는 용어와 설명이 주인공이고, 레슨은 카드 바닥의 가는 선 아래 한 줄로 잇는다 (2026-12-19, 후보 그림에서 고름).
+ * 레슨 쪽에는 면을 칠하지 않는다: 흰 카드에서 그곳만 색이 있으면 옅은 회색이어도 설명보다 먼저 보인다. 링크는 하나만 둔다: 함께 볼 레슨(also)은 자료에는 있지만 보이지 않는다
  * 찾기는 브라우저에서 한다. 주소의 ?q=로 검색어를 넘길 수 있고, 찾는 동안 주소에 남겨 둬서 결과를 링크로 나눌 수 있다.
  * 다른 화면의 검색 칸은 ?focus=1과 어디서 왔는지(from)를 붙여 온다 (lib/termsLink.ts). 그때는 입력 칸에 커서를 두고 주소에서 focus를 지운다.
  */
@@ -164,19 +164,22 @@ export function TermsScreen({ units, cards, lessons }: { units: string; cards: T
                 </div>
                 <Link
                   href={placeHref(c.main)}
-                  className="mt-auto flex min-h-11 items-center gap-2.5 bg-surface px-5 py-2.5 text-[13px] text-sub transition-colors hover:bg-line focus-visible:-outline-offset-2 active:bg-line"
+                  className="mt-auto px-5 text-[13px] text-muted transition-colors hover:bg-surface focus-visible:-outline-offset-2 active:bg-surface"
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-soft">
-                    <path d="M6 4h12v16H7.5A1.5 1.5 0 0 1 6 18.5z" />
-                    <path d="M6 18.5A1.5 1.5 0 0 1 7.5 17H18" />
-                  </svg>
-                  <span className="min-w-0 flex-1">
-                    <span className="sr-only">레슨에서 자세히: </span>
-                    {c.main.title || `${c.main.lesson} ${c.main.where}`}
+                  <span className="flex min-h-11 items-center gap-2.5 border-t border-line py-2.5">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-soft">
+                      <path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
+                      <path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
+                      <path d="M3 6v13M12 6v13M21 6v13" />
+                    </svg>
+                    <span className="min-w-0 flex-1">
+                      <span className="sr-only">레슨에서 자세히: </span>
+                      {c.main.title || `${c.main.lesson} ${c.main.where}`}
+                    </span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-faint">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
                   </span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-faint">
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
                 </Link>
               </li>
             ))}
