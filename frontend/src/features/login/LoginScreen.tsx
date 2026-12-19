@@ -6,7 +6,7 @@ import { LogoMark } from "@/components/ui/LogoMark";
 import { track } from "@/lib/analytics";
 import { apiMode } from "@/lib/api";
 import { inAppBrowser, type InAppBrowser } from "@/lib/inAppBrowser";
-import { type LoginProvider, loginProviderNames, loginProviders, loginUrl } from "@/lib/loginProviders";
+import { type LoginProvider, loginProviders, loginUrl } from "@/lib/loginProviders";
 import { memberHint } from "@/lib/memberHint";
 import { useClientValue } from "@/lib/useRemote";
 
@@ -85,7 +85,7 @@ export function LoginScreen() {
           <span className="text-accent-ink">쌓이는 지식</span>
         </h1>
         <p className="mt-4 text-[15px] leading-relaxed text-balance text-muted">
-          답을 직접 떠올리고, 잊을 때쯤 다시 복습해서 오래 기억해요.
+          배운 내용을 잊을 때쯤, 알아서 다시 물어봐 드려요.
         </p>
       </section>
 
@@ -154,20 +154,17 @@ export function LoginScreen() {
             ))}
           </div>
         )}
-        <div className="mt-3 text-center text-[13px] leading-relaxed text-soft">
-          <p className="text-balance">비밀번호를 저장하지 않고 {loginProviderNames()} OAuth 2.0으로 로그인해요.</p>
-          <p className="text-balance">
-            로그인하면{" "}
-            <Link href="/legal/terms" className="underline underline-offset-2">
-              이용약관
-            </Link>
-            과{" "}
-            <Link href="/legal/privacy" className="underline underline-offset-2">
-              개인정보처리방침
-            </Link>
-            에 동의하게 돼요.
-          </p>
-        </div>
+        <p className="mt-3 text-center text-[13px] leading-relaxed text-balance text-soft">
+          로그인하면{" "}
+          <Link href="/legal/terms" className="underline underline-offset-2">
+            이용약관
+          </Link>
+          과{" "}
+          <Link href="/legal/privacy" className="underline underline-offset-2">
+            개인정보처리방침
+          </Link>
+          에 동의하게 돼요.
+        </p>
       </div>
     </main>
   );
