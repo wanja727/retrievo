@@ -165,7 +165,7 @@ export function TodayScreen() {
       {data && !data.me ? (
         <LoginGate
           place="guest_today"
-          note="배운 것을 며칠 간격으로 다시 물어서 오래 남게 해 드려요. 오늘 할 일과 기억률이 여기에 쌓여요."
+          note="배운 내용을 잊을 때쯤, 알아서 다시 물어봐 드려요. 오늘 할 일과 기억률도 여기서 볼 수 있어요."
           browse
         >
           {body}

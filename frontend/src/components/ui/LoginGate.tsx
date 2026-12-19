@@ -53,7 +53,7 @@ export function LoginGate({
         <h2 id="login-gate-title" className="text-[20px] font-semibold tracking-[-0.4px]">
           로그인하면 쓸 수 있어요
         </h2>
-        <p className="mt-2 text-[15px] leading-relaxed text-sub">{note}</p>
+        <p className="mt-2 text-[15px] leading-relaxed text-balance text-sub">{note}</p>
         <p className="mt-1 text-[13px] text-soft">뒤에 보이는 화면은 예시예요.</p>
         <LoginLink place={place} className="mt-5" />
         {browse && <TextButton href="/lessons">로그인 없이 레슨 둘러보기</TextButton>}
