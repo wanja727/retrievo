@@ -94,7 +94,7 @@ order by last_visit desc;
 3. 작업을 실행하고 결과를 본다. 성공하면 바꾼 수가 `{"applied":1}`처럼 나온다
 
    ```bash
-   jq -n --rawfile r results.json '{results: $r}' | gh workflow run feedback-results.yml --ref main --json
+   python -c "import json;print(json.dumps({'results':open('results.json',encoding='utf-8').read()}))" | gh workflow run feedback-results.yml --ref main --json
    gh run list --workflow feedback-results.yml -L 1
    ```
 
