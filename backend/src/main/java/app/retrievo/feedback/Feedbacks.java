@@ -295,6 +295,20 @@ public class Feedbacks {
                 .update() > 0;
     }
 
+    /** 의견 하나의 처리 결과. reply는 없어도 된다 */
+    public record Result(long id, Status status, String reply) {
+    }
+
+    /** 여러 의견을 한 번에 처리한다. 없는 의견이 하나라도 있으면 모두 되돌린다 */
+    @Transactional
+    public void markAll(List<Result> results) {
+        for (Result result : results) {
+            if (!mark(result.id(), result.status(), result.reply())) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 의견이다: " + result.id());
+            }
+        }
+    }
+
     void deleteOf(long userId) {
         jdbc.sql("delete from feedback where user_id = ?").param(userId).update();
     }

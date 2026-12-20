@@ -1,5 +1,6 @@
 package app.retrievo.support;
 
+import app.retrievo.feedback.FeedbackResultsCaller;
 import app.retrievo.plan.PushAuthenticator;
 import app.retrievo.reminder.ReminderCaller;
 import java.time.Instant;
@@ -101,6 +102,13 @@ public abstract class IntegrationTest {
         @Primary
         ReminderCaller fakeReminderCaller() {
             return header -> "Bearer scheduler-ok".equals(header);
+        }
+
+        /** 의견의 처리 결과를 보낸 쪽의 토큰 확인 대신 쓴다. "Bearer actions-ok"만 믿는다 */
+        @Bean
+        @Primary
+        FeedbackResultsCaller fakeFeedbackResultsCaller() {
+            return header -> "Bearer actions-ok".equals(header);
         }
     }
 }

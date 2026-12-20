@@ -13,6 +13,7 @@ import app.retrievo.support.IntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -308,6 +309,44 @@ class FeedbackTest extends IntegrationTest {
     private ResultActions send(long as, Map<String, Object> body) throws Exception {
         return mvc.perform(post("/api/me/feedback").header("X-Dev-User-Id", as).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
+    }
+
+    @Test
+    void 작업이_보낸_처리_결과를_한_번에_반영한다() throws Exception {
+        long userId = createUser("학습자");
+        for (String message : new String[] {"첫째", "둘째"}) {
+            send(userId, Map.of("surface", "LESSON", "message", message, "lessonKey", "review", "section", "q1"));
+        }
+        long first = jdbc.queryForObject("select id from feedback where message = '첫째'", Long.class);
+        long second = jdbc.queryForObject("select id from feedback where message = '둘째'", Long.class);
+        String both = json.writeValueAsString(Map.of("results", List.of(
+                Map.of("id", first, "status", "DONE", "reply", "말을 바꿨어요"),
+                Map.of("id", second, "status", "DISMISSED"))));
+
+        // 확인할 수 없는 쪽은 본문이 무엇이든 401
+        results(null, both).andExpect(status().isUnauthorized());
+        results("Bearer other", "{").andExpect(status().isUnauthorized());
+        // 하나라도 잘못되면 아무것도 바꾸지 않는다
+        results("Bearer actions-ok", json.writeValueAsString(Map.of("results", List.of(
+                Map.of("id", first, "status", "DONE"), Map.of("id", 999999, "status", "DONE")))))
+                .andExpect(status().isNotFound());
+        for (String bad : new String[] {"", "{}", "{\"results\": []}", "{\"results\": [{\"id\": 1}]}",
+                "{\"results\": [{\"id\": 1, \"status\": \"LATER\"}]}"}) {
+            results("Bearer actions-ok", bad).andExpect(status().isBadRequest());
+        }
+        assertThat(jdbc.queryForObject("select count(*) from feedback where status = 'OPEN'", Integer.class)).isEqualTo(2);
+
+        results("Bearer actions-ok", both).andExpect(status().isOk());
+        assertThat(jdbc.queryForMap("select status, reply from feedback where id = ?", first))
+                .containsEntry("status", "DONE").containsEntry("reply", "말을 바꿨어요");
+        assertThat(jdbc.queryForMap("select status, reply from feedback where id = ?", second))
+                .containsEntry("status", "DISMISSED").containsEntry("reply", null);
+    }
+
+    /** GitHub Actions는 쿠키도 CSRF 토큰도 없이 부른다 */
+    private ResultActions results(String authorization, String body) throws Exception {
+        var request = post("/api/feedback/results").contentType(MediaType.APPLICATION_JSON).content(body);
+        return mvc.perform(authorization == null ? request : request.header("Authorization", authorization));
     }
 
     private ResultActions mark(long as, long id, String body) throws Exception {

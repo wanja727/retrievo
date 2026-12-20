@@ -1,0 +1,40 @@
+name: Feedback results
+
+# 학습자 의견의 처리 결과(상태와 답)를 운영 서버에 보낸다. 부르는 법은 docs/ops-records.md의 "처리 결과 보내기".
+# 서버는 GitHub이 이 작업에 주는 토큰을 확인한다. main의 이 파일이 실행한 것만 받으므로, 파일 이름을 바꾸면
+# backend의 application.yml에 있는 retrievo.feedback-results.workflow도 함께 바꾼다
+on:
+  workflow_dispatch:
+    inputs:
+      results:
+        description: '[{"id": 8, "status": "DONE", "reply": "..."}] (status: DONE, DISMISSED, OPEN)'
+        required: true
+
+concurrency:
+  group: feedback-results
+
+permissions:
+  id-token: write
+
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      URL: ${{ vars.RETRIEVO_PUBLIC_URL }}/api/feedback/results
+    steps:
+      # 저장소가 공개라 실행 기록도 누구나 본다. 답이 기록에 남지 않게 입력을 env나 명령에 넣지 않고 파일에서 읽는다
+      - name: 처리 결과 보내기
+        run: |
+          set -euo pipefail
+          jq -e '{results: (.inputs.results | fromjson)}' "$GITHUB_EVENT_PATH" > body.json 2>/dev/null \
+            || { echo "::error::results가 올바른 JSON이 아니다"; exit 1; }
+          TOKEN=$(curl -fsS -G -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            --data-urlencode "audience=$URL" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)
+          echo "::add-mask::$TOKEN"
+          CODE=$(curl -sS --max-time 90 -o response.json -w '%{http_code}' -X POST "$URL" \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary @body.json)
+          echo "HTTP $CODE"
+          head -c 500 response.json
+          [ "$CODE" = 200 ]

@@ -181,7 +181,7 @@ function quote(text: string): string {
 
 /**
  * 의견을 에이전트에게 넘길 작업 요청 글(마크다운)로 바꾼다. 고칠 곳마다 묶고, 묶음마다 고칠 곳과 그때의 글을 적는다.
- * 의견 번호를 그대로 적어서, 작업이 끝난 뒤 운영 화면에서 그 번호의 상태를 바꿀 수 있게 한다
+ * 의견 번호를 그대로 적어서, 작업이 끝난 뒤 그 번호로 상태와 답을 보낼 수 있게 한다 (docs/ops-records.md의 "처리 결과 보내기")
  */
 export function workRequest(rows: FeedbackRow[]): string {
   const groups = groupFeedback(rows);
@@ -194,8 +194,9 @@ export function workRequest(rows: FeedbackRow[]): string {
     "- 묶음마다 의견이 맞는지부터 확인해 주세요. 학습자가 잘못 안 것일 수도 있어요",
     "- 맞으면 고치고, 고치지 않는다면 이유를 적어 주세요",
     "- 문제의 key는 바꾸지 않아요 (바꾸면 다른 문제로 봐요)",
-    "- 끝나면 의견 번호마다 반영했는지와 한 줄 이유를 표로 정리해 주세요. 그 표를 보고 운영 화면에서 상태를 바꿔요",
+    "- 끝나면 의견 번호마다 반영했는지와 한 줄 이유를 표로 정리해 주세요",
     "- 표에는 의견을 보낸 학습자에게 보여 줄 한 줄 답도 적어 주세요. 무엇을 어떻게 바꿨는지, 바꾸지 않았다면 왜인지를 쉬운 말로 써요",
+    "- 고친 것이 운영에 배포된 것을 확인한 뒤, 의견마다 상태와 한 줄 답을 서버에 보내 처리까지 마쳐 주세요. 방법은 retrievo 저장소 docs/ops-records.md의 \"처리 결과 보내기\"에 있어요",
   ];
   groups.forEach((group, i) => {
     const first = group.rows[0];
