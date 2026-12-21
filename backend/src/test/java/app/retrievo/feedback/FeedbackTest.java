@@ -375,11 +375,33 @@ class FeedbackTest extends IntegrationTest {
         }
         assertThat(jdbc.queryForObject("select count(*) from feedback where status = 'OPEN'", Integer.class)).isEqualTo(2);
 
+        results("Bearer actions-ok", json.writeValueAsString(Map.of("results", List.of(
+                Map.of("id", first, "status", "DONE", "changes", List.of(Map.of("before", "전"))))))).andExpect(status().isBadRequest());
         results("Bearer actions-ok", both).andExpect(status().isOk());
         assertThat(jdbc.queryForMap("select status, reply from feedback where id = ?", first))
                 .containsEntry("status", "DONE").containsEntry("reply", "말을 바꿨어요");
         assertThat(jdbc.queryForMap("select status, reply from feedback where id = ?", second))
                 .containsEntry("status", "DISMISSED").containsEntry("reply", null);
+
+        // 바꾼 문장은 운영 화면의 목록에 나온다. 화면에서 답만 고쳐도 남고, 다시 열면 지운다
+        results("Bearer actions-ok", json.writeValueAsString(Map.of("results", List.of(Map.of("id", first, "status", "DONE",
+                "reply", "말을 바꿨어요", "changes", List.of(Map.of("where", "빈칸 1", "before", " 구멍으로 남아요 ",
+                        "after", "빈 번호가 생겨요"))))))).andExpect(status().isOk());
+        JsonNode changes = null;
+        for (JsonNode row : list(admin, "?status=CLOSED").get("rows")) {
+            if (row.get("id").asLong() == first) {
+                changes = row.get("changes");
+            }
+        }
+        assertThat(changes).hasSize(1);
+        assertThat(changes.get(0).get("where").asText()).isEqualTo("빈칸 1");
+        assertThat(changes.get(0).get("before").asText()).isEqualTo("구멍으로 남아요");
+        mark(admin, first, "{\"status\": \"DONE\", \"reply\": \"고쳐 적은 답\"}").andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select changes is not null from feedback where id = ?", Boolean.class, first)).isTrue();
+        mark(admin, first, "{\"status\": \"OPEN\"}").andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select changes is null from feedback where id = ?", Boolean.class, first)).isTrue();
+        // 보내는 사람에게는 내주지 않는다
+        assertThat(mine(userId).get(0).has("changes")).isFalse();
     }
 
     /** GitHub Actions는 쿠키도 CSRF 토큰도 없이 부른다 */

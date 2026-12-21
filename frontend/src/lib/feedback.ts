@@ -196,7 +196,7 @@ export function workRequest(rows: FeedbackRow[]): string {
     "- 문제의 key는 바꾸지 않아요 (바꾸면 다른 문제로 봐요)",
     "- 끝나면 의견 번호마다 반영했는지와 한 줄 이유를 표로 정리해 주세요",
     "- 표에는 의견을 보낸 학습자에게 보여 줄 한 줄 답도 적어 주세요. 무엇을 어떻게 바꿨는지, 바꾸지 않았다면 왜인지를 쉬운 말로 써요",
-    "- 고친 것이 운영에 배포된 것을 확인한 뒤, 의견마다 상태와 한 줄 답을 서버에 보내 처리까지 마쳐 주세요. 방법은 retrievo 저장소 docs/ops-records.md의 \"처리 결과 보내기\"에 있어요",
+    "- 고친 것이 운영에 배포된 것을 확인한 뒤, 의견마다 상태, 한 줄 답, 고치기 전과 뒤의 문장을 서버에 보내 처리까지 마쳐 주세요. 방법은 retrievo 저장소 docs/ops-records.md의 \"처리 결과 보내기\"에 있어요",
   ];
   groups.forEach((group, i) => {
     const first = group.rows[0];

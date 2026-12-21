@@ -564,6 +564,15 @@ export interface FeedbackRow {
   resolvedAt: string | null;
   /** 보낸 사람에게 보여 주는 한 줄 답. 처리한 의견에만 있다 */
   reply: string | null;
+  /** 처리하며 바꾼 문장. 에이전트가 처리 결과와 함께 보낸다. 처리한 의견에만 있다. 내가 보낸 의견(MyFeedback)에는 없다 */
+  changes?: FeedbackChange[] | null;
+}
+
+/** 의견을 처리하며 바꾼 문장 하나. where는 어디인지 적는 짧은 이름 (예: "빈칸 1") */
+export interface FeedbackChange {
+  where: string | null;
+  before: string;
+  after: string;
 }
 
 /** 운영 화면의 목록에서 고르는 상태. CLOSED는 처리한 것(반영함과 반영하지 않음) */

@@ -892,6 +892,7 @@ export const mockApi: RetrievoApi = {
     row.status = status;
     row.resolvedAt = status === "OPEN" ? null : new Date().toISOString();
     row.reply = status === "OPEN" ? null : reply?.trim() || null;
+    if (status === "OPEN") row.changes = null;
     await delay(undefined);
   },
 

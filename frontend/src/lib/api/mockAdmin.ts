@@ -166,5 +166,6 @@ export const mockFeedback: FeedbackRow[] = [
     status: "DONE",
     resolvedAt: "2026-11-29T01:00:00Z",
     reply: "두 방법의 차이를 본문에 표로 넣었어요. 알려 주셔서 고마워요.",
+    changes: [{ where: "해설", before: "fetch join과 EntityGraph는 비슷해요.", after: "fetch join과 EntityGraph는 비슷해요. 두 방법의 차이는 아래 표에 정리했어요." }],
   },
 ];

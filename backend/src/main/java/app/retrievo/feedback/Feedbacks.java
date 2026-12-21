@@ -38,6 +38,10 @@ public class Feedbacks {
     /** 의견을 보낸 사람에게 보여 줄 답의 길이 */
     public static final int MAX_REPLY_LENGTH = 500;
 
+    /** 처리하며 바꾼 문장. 한 의견에 몇 곳까지, 한 문장은 몇 자까지 */
+    static final int MAX_CHANGES = 20;
+    static final int MAX_CHANGE_LENGTH = 2000;
+
     /** 화면이 함께 보내는 그때의 상황. 항목 수와 길이를 넘는 것은 잘라 낸다 */
     static final int MAX_CONTEXT_ENTRIES = 12;
     static final int MAX_CONTEXT_KEY_LENGTH = 40;
@@ -54,6 +58,8 @@ public class Feedbacks {
 
     private static final Pattern KEY = Pattern.compile("[a-z0-9][a-z0-9-]{0,99}");
     private static final TypeReference<LinkedHashMap<String, String>> CONTEXT_TYPE = new TypeReference<>() {
+    };
+    private static final TypeReference<List<Change>> CHANGES_TYPE = new TypeReference<>() {
     };
 
     private final JdbcClient jdbc;
@@ -116,7 +122,12 @@ public class Feedbacks {
             Map<String, String> context,
             Status status,
             Instant resolvedAt,
-            String reply) {
+            String reply,
+            List<Change> changes) {
+    }
+
+    /** 의견을 처리하며 바꾼 문장 하나. where는 어디인지 적는 짧은 이름이고 없어도 된다 (예: "빈칸 1") */
+    public record Change(String where, String before, String after) {
     }
 
     /** 보낸 사람에게 보이는 자기 의견 한 건. 고칠 곳의 키 같은 운영의 정보는 담지 않는다 */
@@ -320,32 +331,76 @@ public class Feedbacks {
     }
 
     /**
-     * 의견의 상태를 바꾸고 보낸 사람에게 보여 줄 답을 단다. 답은 없어도 된다(빈 글은 없는 것이다).
-     * 다시 열면(OPEN) 답도 지운다. 없는 의견이면 false
+     * 의견의 상태를 바꾸고 보낸 사람에게 보여 줄 답을 단다. 답은 없어도 된다(빈 글은 없는 것이다). 운영 화면이 쓴다.
+     * 바꾼 문장은 그대로 둔다(답만 고칠 때 지워지지 않게). 다시 열면(OPEN) 답과 바꾼 문장을 모두 지운다. 없는 의견이면 false
      */
     @Transactional
     public boolean mark(long id, Status status, String reply) {
-        String text = status == Status.OPEN || reply == null || reply.isBlank() ? null : reply.strip();
-        if (text != null && text.length() > MAX_REPLY_LENGTH) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "답은 %d자까지 적을 수 있다".formatted(MAX_REPLY_LENGTH));
-        }
-        return jdbc.sql("update feedback set status = ?, resolved_at = ?, reply = ? where id = ?")
-                .params(status.name(), status == Status.OPEN ? null : Timestamp.from(clock.instant()), text, id)
+        String text = replyText(status, reply);
+        return jdbc.sql("""
+                        update feedback set status = ?, resolved_at = ?, reply = ?,
+                            changes = case when ? then null else changes end
+                        where id = ?
+                        """)
+                .params(status.name(), resolvedAt(status), text, status == Status.OPEN, id)
                 .update() > 0;
     }
 
-    /** 의견 하나의 처리 결과. reply는 없어도 된다 */
-    public record Result(long id, Status status, String reply) {
+    /** 의견 하나의 처리 결과. reply와 changes는 없어도 된다. 보낸 값으로 덮어쓴다 */
+    public record Result(long id, Status status, String reply, List<Change> changes) {
     }
 
     /** 여러 의견을 한 번에 처리한다. 없는 의견이 하나라도 있으면 모두 되돌린다 */
     @Transactional
     public void markAll(List<Result> results) {
         for (Result result : results) {
-            if (!mark(result.id(), result.status(), result.reply())) {
+            String changes = changesJson(result.status(), result.changes());
+            int updated = jdbc.sql("update feedback set status = ?, resolved_at = ?, reply = ?, changes = ?::jsonb where id = ?")
+                    .params(result.status().name(), resolvedAt(result.status()), replyText(result.status(), result.reply()),
+                            changes, result.id())
+                    .update();
+            if (updated == 0) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 의견이다: " + result.id());
             }
+        }
+    }
+
+    private Timestamp resolvedAt(Status status) {
+        return status == Status.OPEN ? null : Timestamp.from(clock.instant());
+    }
+
+    private static String replyText(Status status, String reply) {
+        String text = status == Status.OPEN || reply == null || reply.isBlank() ? null : reply.strip();
+        if (text != null && text.length() > MAX_REPLY_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "답은 %d자까지 적을 수 있다".formatted(MAX_REPLY_LENGTH));
+        }
+        return text;
+    }
+
+    /** 처리 전(OPEN)이거나 비어 있으면 null. 전과 후가 없거나 너무 길면 받지 않는다 */
+    private String changesJson(Status status, List<Change> changes) {
+        if (status == Status.OPEN || changes == null || changes.isEmpty()) {
+            return null;
+        }
+        if (changes.size() > MAX_CHANGES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "바꾼 문장은 %d곳까지다".formatted(MAX_CHANGES));
+        }
+        List<Change> kept = new java.util.ArrayList<>();
+        for (Change change : changes) {
+            if (change == null || change.before() == null || change.after() == null
+                    || change.before().length() > MAX_CHANGE_LENGTH || change.after().length() > MAX_CHANGE_LENGTH
+                    || (change.where() != null && change.where().length() > 100)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "바꾼 문장에는 before와 after가 있어야 하고 %d자까지다".formatted(MAX_CHANGE_LENGTH));
+            }
+            String where = change.where() == null || change.where().isBlank() ? null : change.where().strip();
+            kept.add(new Change(where, change.before().strip(), change.after().strip()));
+        }
+        try {
+            return json.writeValueAsString(kept);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -355,8 +410,11 @@ public class Feedbacks {
 
     private Row row(ResultSet rs, int n) throws SQLException {
         Map<String, String> context;
+        List<Change> changes;
         try {
             context = json.readValue(rs.getString("context"), CONTEXT_TYPE);
+            String changed = rs.getString("changes");
+            changes = changed == null ? null : json.readValue(changed, CHANGES_TYPE);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
@@ -365,7 +423,7 @@ public class Feedbacks {
                 rs.getString("lesson_key"), rs.getString("lesson_title"), rs.getString("section"),
                 rs.getString("question_key"), rs.getString("core_question_key"), rs.getString("target_text"),
                 rs.getString("message"), context, Status.valueOf(rs.getString("status")),
-                instant(rs.getTimestamp("resolved_at")), rs.getString("reply"));
+                instant(rs.getTimestamp("resolved_at")), rs.getString("reply"), changes);
     }
 
     private static Instant instant(Timestamp at) {
