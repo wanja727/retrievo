@@ -35,10 +35,45 @@ class AdminFeedbackController {
         this.json = json;
     }
 
+    /**
+     * status: OPEN(기본), CLOSED, ALL. category: 갈래 하나, 없으면 모두. page: 1부터. size: 한 페이지의 수(기본 30, 300까지).
+     * 값은 관리자인지 본 뒤에 읽는다 (아래 mark와 같은 이유)
+     */
     @RequestMapping("/api/admin/feedback")
-    ResponseEntity<List<Feedbacks.Row>> list(HttpServletRequest request) throws Exception {
+    ResponseEntity<Feedbacks.Page> list(HttpServletRequest request) throws Exception {
         only(request, HttpMethod.GET);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(feedbacks.list());
+        Feedbacks.StatusFilter status = parse(Feedbacks.StatusFilter.class, request.getParameter("status"),
+                Feedbacks.StatusFilter.OPEN);
+        Feedbacks.Category category = parse(Feedbacks.Category.class, request.getParameter("category"), null);
+        int page = number(request.getParameter("page"), 1, 1, Integer.MAX_VALUE / Feedbacks.MAX_PAGE_SIZE);
+        int size = number(request.getParameter("size"), Feedbacks.PAGE_SIZE, 1, Feedbacks.MAX_PAGE_SIZE);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(feedbacks.page(status, category, page, size));
+    }
+
+    private static <E extends Enum<E>> E parse(Class<E> type, String value, E otherwise) {
+        if (value == null || value.isBlank()) {
+            return otherwise;
+        }
+        try {
+            return Enum.valueOf(type, value);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "알 수 없는 값이다: " + value);
+        }
+    }
+
+    private static int number(String value, int otherwise, int min, int max) {
+        if (value == null || value.isBlank()) {
+            return otherwise;
+        }
+        try {
+            int n = Integer.parseInt(value);
+            if (n >= min && n <= max) {
+                return n;
+            }
+        } catch (NumberFormatException e) {
+            // 아래에서 400
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "%d부터 %d까지의 수다: %s".formatted(min, max, value));
     }
 
     /** reply: 보낸 사람에게 보여 줄 답. 없어도 된다 */

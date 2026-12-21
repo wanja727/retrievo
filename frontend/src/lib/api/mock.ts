@@ -872,7 +872,20 @@ export const mockApi: RetrievoApi = {
     await delay(undefined);
   },
   myFeedback: () => delay(mockFeedback.map((f) => ({ ...f }))),
-  adminFeedback: () => delay(mockFeedback.map((f) => ({ ...f }))),
+  adminFeedback: ({ status, category, page, size = 30 }) => {
+    const sorted = [...mockFeedback].sort((a, b) => Number(b.status === "OPEN") - Number(a.status === "OPEN") || b.createdAt.localeCompare(a.createdAt));
+    const inCategory = sorted.filter((f) => !category || f.category === category);
+    const open = inCategory.filter((f) => f.status === "OPEN").length;
+    const shown = inCategory.filter((f) => status === "ALL" || (status === "OPEN") === (f.status === "OPEN"));
+    return delay({
+      rows: shown.slice((page - 1) * size, page * size).map((f) => ({ ...f })),
+      total: shown.length,
+      open,
+      closed: inCategory.length - open,
+      page,
+      pageSize: size,
+    });
+  },
   markFeedback: async (id, status, reply) => {
     const row = mockFeedback.find((f) => f.id === id);
     if (!row) throw new ApiError(404, "Not Found");

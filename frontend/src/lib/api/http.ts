@@ -23,7 +23,8 @@ import {
   type ExplanationRequest,
   type ExplanationResult,
   type FeedbackRequest,
-  type FeedbackRow,
+  type FeedbackPage,
+  type FeedbackQuery,
   type FeedbackStatus,
   type MyFeedback,
   type Pace,
@@ -140,7 +141,12 @@ export const httpApi: RetrievoApi = {
   feedbackAsk: async () => (await request<{ moment: AskMoment | null }>("/api/me/feedback/ask")).moment,
   feedbackAsked: (moment: AskMoment) => request<void>(`/api/me/feedback/ask/${moment}`, { method: "PUT" }),
   myFeedback: () => request<MyFeedback[]>("/api/me/feedback"),
-  adminFeedback: () => request<FeedbackRow[]>("/api/admin/feedback", undefined, { loginOn401: false }),
+  adminFeedback: (query: FeedbackQuery) => {
+    const params = new URLSearchParams({ status: query.status, page: String(query.page) });
+    if (query.category) params.set("category", query.category);
+    if (query.size) params.set("size", String(query.size));
+    return request<FeedbackPage>(`/api/admin/feedback?${params}`, undefined, { loginOn401: false });
+  },
   markFeedback: (id: number, status: FeedbackStatus, reply: string | null) =>
     request<void>(
       `/api/admin/feedback/${id}/status`,

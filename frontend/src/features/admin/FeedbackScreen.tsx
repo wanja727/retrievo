@@ -1,99 +1,127 @@
 "use client";
 
 import { notFound } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { LoadError } from "@/components/ui/LoadError";
-import { api, ApiError, type FeedbackRow, type FeedbackStatus } from "@/lib/api";
+import { api, ApiError, type FeedbackCategory, type FeedbackFilter, type FeedbackPage, type FeedbackRow, type FeedbackStatus } from "@/lib/api";
 import { kstDateTime } from "@/lib/admin";
 import { feedbackHref } from "@/lib/adminContent";
-import { CATEGORY_LABEL, fixPlace, groupFeedback, groupTitle, MAX_REPLY_LENGTH, SURFACE_LABEL, workRequest, type FeedbackGroup } from "@/lib/feedback";
+import { CATEGORY_LABEL, fixPlace, groupFeedback, groupTitle, MAX_REPLY_LENGTH, SURFACE_LABEL, workRequest } from "@/lib/feedback";
 import { useRemote } from "@/lib/useRemote";
 
-/** 관리자가 아니면 null. 화면은 없는 주소처럼 404를 보여 준다 */
-const fetchFeedback = async (): Promise<FeedbackRow[] | null> => {
-  try {
-    return await api.adminFeedback();
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null;
-    throw e;
-  }
-};
+const PAGE_SIZE = 30;
+/** 작업 요청으로 한 번에 복사하는 가장 많은 수. 서버가 한 번에 주는 수와 같다 */
+const COPY_LIMIT = 300;
 
-type Tab = "open" | "closed";
+const CATEGORIES = Object.keys(CATEGORY_LABEL) as FeedbackCategory[];
 
-/** 상태와 답을 저장한다. 저장했으면 true */
-type Mark = (id: number, status: FeedbackStatus, reply: string) => Promise<boolean>;
+/** 상태를 저장한다. 저장했으면 true */
+type Mark = (row: FeedbackRow, status: FeedbackStatus, reply: string) => Promise<boolean>;
 
 /**
- * 학습자 의견 (/admin/feedback). 학습자가 레슨 본문과 문제에 남긴 의견을 고칠 곳마다 묶어 보여 준다 (2026-12-17).
- * 레슨과 상관없는 의견(서비스 의견, 레슨 추가 요청, 면접에서 받은 질문)은 갈래마다 묶는다 (2026-12-19).
- * 이 화면의 일은 두 가지다.
- * - 아직 보지 않은 의견을 작업 요청 글로 복사한다. 그 글을 에이전트에게 그대로 넘긴다 (lib/feedback.ts의 workRequest).
- *   고칠 곳(콘텐츠 저장소의 레슨과 문제 키), 그때의 글, 학습자의 답과 판정이 함께 들어간다
- * - 묶음마다 "열어 보기"로 의견이 가리키는 문제를 학습자가 보는 화면으로 연다 (/admin/content, 2026-12-18).
- *   의견을 남긴 화면과 같은 방식으로 열린다: 문제 풀이, 빈칸 채우기, 말로 답하기, 카드. 레슨 본문은 레슨의 그 구역
- * - 작업이 끝난 의견에 한 줄 답을 적고 상태를 바꾼다: 반영했어요, 반영하지 않아요. 답은 보낸 사람이 "내가 보낸 의견"에서 본다.
- *   답은 비워도 되고 나중에 고칠 수 있다. 잘못 눌렀으면 다시 연다 (답도 지워진다)
- * 지표 화면처럼 운영자 한 명이 데스크톱에서 본다. 누가 쓴 의견인지는 보이지 않는다.
- * 색은 라벤더만 쓴다. 민트와 산호는 판정 색이라 상태를 나타내는 데 쓰지 않는다
+ * 학습자 의견 (/admin/feedback). 2026-12-21 게시판 모양으로 다시 만들었다 (후보 그림에서 고름, docs/design.md).
+ * 한 줄에 의견 하나: 학습자가 쓴 글을 제목처럼 쓰고, 그 아래에 운영자의 답을 한 줄 붙인다. 요청과 처리가 한 쌍으로 읽힌다.
+ * 줄을 누르면 전체 글, 상태와 답을 바꾸는 곳, "자세히"(고칠 곳, 그때의 글, 그때의 상황)가 펼쳐진다.
+ * 상태와 갈래로 거르고 30건씩 페이지로 나눈다. 쌓여도 지난 의견을 찾아볼 수 있다.
+ * 처리 전 의견은 작업 요청 글로 한꺼번에 복사해 에이전트에게 넘긴다 (lib/feedback.ts의 workRequest). 에이전트는 처리한 뒤 상태와 답을
+ * 직접 보낸다 (docs/ops-records.md의 "처리 결과 보내기"). 이 화면에서도 바꿀 수 있다.
+ * 누가 쓴 의견인지는 보이지 않는다. 색은 라벤더만 쓴다. 민트와 산호는 판정 색이라 상태를 나타내는 데 쓰지 않는다
  */
 export function FeedbackScreen() {
-  const [state, retry] = useRemote(fetchFeedback);
+  const [tab, setTab] = useState<FeedbackFilter>("OPEN");
+  const [category, setCategory] = useState<FeedbackCategory | null>(null);
+  const [page, setPage] = useState(1);
+  /** 관리자가 아니면 null. 화면은 없는 주소처럼 404를 보여 준다 */
+  const fetchPage = useCallback(async (): Promise<FeedbackPage | null> => {
+    try {
+      return await api.adminFeedback({ status: tab, category, page, size: PAGE_SIZE });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  }, [tab, category, page]);
+  const [state, retry] = useRemote(fetchPage);
   /** 이 화면에서 바꾼 상태와 답 (의견 번호 → 바꾼 것). 받아 온 목록 위에 덮는다 */
   const [changed, setChanged] = useState<Record<number, Pick<FeedbackRow, "status" | "reply">>>({});
-  const [tab, setTab] = useState<Tab>("open");
-  const [busy, setBusy] = useState<number | null>(null);
+  /** 이 화면에서 처리한 수. 다시 받아 오기 전까지 탭의 수를 맞춘다 */
+  const [moved, setMoved] = useState(0);
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
   if (state.status === "error") {
     return <LoadError what="의견을" message={state.message} onRetry={retry} />;
   }
   if (state.status === "ready" && state.data === null) notFound();
-  const rows = state.status === "ready" && state.data ? state.data.map((r) => ({ ...r, ...changed[r.id] })) : null;
+  const data = state.status === "ready" ? state.data : null;
+  const rows = data?.rows.map((r) => ({ ...r, ...changed[r.id] })) ?? null;
+  const open = data ? data.open - moved : 0;
+  const closed = data ? data.closed + moved : 0;
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
-  const open = rows?.filter((r) => r.status === "OPEN") ?? [];
-  const closed = rows?.filter((r) => r.status !== "OPEN") ?? [];
-  const shown = tab === "open" ? open : closed;
-  const groups = groupFeedback(shown);
+  /** 거르는 조건이 바뀌면 처음 페이지로 간다. 다시 받아 온 수에는 이 화면에서 처리한 것이 이미 들어 있다 */
+  const refilter = (next: () => void) => {
+    next();
+    setPage(1);
+    setMoved(0);
+    setExpanded(null);
+  };
 
-  const mark: Mark = async (id, status, reply) => {
-    if (busy !== null) return false;
+  const mark: Mark = async (row, status, reply) => {
+    if (busy) return false;
     const text = status === "OPEN" ? null : reply.trim() || null;
-    setBusy(id);
+    setBusy(true);
     setFailed(false);
     try {
-      await api.markFeedback(id, status, text);
-      setChanged((c) => ({ ...c, [id]: { status, reply: text } }));
+      await api.markFeedback(row.id, status, text);
+      setChanged((c) => ({ ...c, [row.id]: { status, reply: text } }));
+      if ((row.status === "OPEN") !== (status === "OPEN")) setMoved((m) => m + (status === "OPEN" ? -1 : 1));
       return true;
     } catch {
       setFailed(true);
       return false;
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
+  const loadOpen = async () => (await api.adminFeedback({ status: "OPEN", category, page: 1, size: COPY_LIMIT })).rows;
+
   return (
     <main className="min-h-dvh bg-white">
-      <div className="mx-auto max-w-[1200px] px-8 pt-6 pb-12">
-        <header className="flex items-start justify-between gap-6">
-          <div>
-            <h1 className="text-[20px] font-semibold tracking-[-0.3px]">학습자 의견</h1>
-            <p className="mt-2 max-w-[720px] text-[15px] leading-relaxed text-muted">
-              학습자가 보낸 의견이에요. 레슨과 문제의 의견은 고칠 곳마다, 나머지는 갈래마다 묶었어요. 작업 요청을 복사해 에이전트에게 넘기고, 끝난
-              의견은 답을 적고 상태를 바꿔 주세요. 답은 의견을 보낸 사람에게 보여요.
-            </p>
-          </div>
-          {open.length > 0 && <CopyButton rows={open} label={`아직 보지 않은 ${open.length}건을 작업 요청으로 복사`} primary />}
+      <div className="mx-auto max-w-[960px] px-8 pt-6 pb-12">
+        <header>
+          <h1 className="text-[20px] font-semibold tracking-[-0.3px]">학습자 의견</h1>
+          <p className="mt-1.5 text-[14px] text-muted">줄을 누르면 전체 글과 답, 고칠 곳이 보여요. 답은 의견을 보낸 사람에게 보여요.</p>
         </header>
 
-        <div role="tablist" aria-label="의견의 상태" className="mt-5 flex gap-1">
-          <TabButton on={tab === "open"} onClick={() => setTab("open")}>
-            아직 보지 않은 의견 {rows ? open.length : ""}
-          </TabButton>
-          <TabButton on={tab === "closed"} onClick={() => setTab("closed")}>
-            처리한 의견 {rows ? closed.length : ""}
-          </TabButton>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div role="tablist" aria-label="의견의 상태" className="flex gap-1">
+            <TabButton on={tab === "OPEN"} onClick={() => refilter(() => setTab("OPEN"))}>
+              처리 전 {data ? open : ""}
+            </TabButton>
+            <TabButton on={tab === "CLOSED"} onClick={() => refilter(() => setTab("CLOSED"))}>
+              처리함 {data ? closed : ""}
+            </TabButton>
+            <TabButton on={tab === "ALL"} onClick={() => refilter(() => setTab("ALL"))}>
+              전체 {data ? open + closed : ""}
+            </TabButton>
+          </div>
+          <select
+            aria-label="갈래"
+            value={category ?? ""}
+            onChange={(e) => refilter(() => setCategory((e.target.value || null) as FeedbackCategory | null))}
+            className="h-9 rounded-full border border-line-strong bg-white px-3 text-[13px] text-sub"
+          >
+            <option value="">모든 갈래</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {CATEGORY_LABEL[c]}
+              </option>
+            ))}
+          </select>
+          <div className="flex-1" />
+          {open > 0 && <CopyButton load={loadOpen} label={`처리 전 ${Math.min(open, COPY_LIMIT)}건 작업 요청으로 복사`} />}
         </div>
         {failed && (
           <p role="alert" className="mt-3 text-[13px] font-medium text-ink">
@@ -102,21 +130,34 @@ export function FeedbackScreen() {
         )}
 
         {!rows ? (
-          <div aria-busy="true" aria-label="불러오는 중" className="mt-4 grid gap-3">
-            <div className="card h-44" />
-            <div className="card h-44" />
-          </div>
-        ) : groups.length === 0 ? (
-          <p className="card mt-4 px-5 py-8 text-center text-[15px] text-muted">
-            {tab === "open" ? "아직 보지 않은 의견이 없어요." : "처리한 의견이 없어요."}
-          </p>
-        ) : (
-          <div className="fade-up mt-4 grid gap-3">
-            {groups.map((group) => (
-              <GroupCard key={group.key} group={group} busy={busy} onMark={mark} />
+          <div aria-busy="true" aria-label="불러오는 중" className="mt-4 grid gap-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-14 rounded-2xl bg-surface" />
             ))}
           </div>
+        ) : rows.length === 0 ? (
+          <p className="mt-4 rounded-[20px] border border-line px-5 py-8 text-center text-[15px] text-muted">
+            {tab === "OPEN" ? "처리할 의견이 없어요." : tab === "CLOSED" ? "처리한 의견이 없어요." : "받은 의견이 없어요."}
+          </p>
+        ) : (
+          <ul className="mt-4 border-y border-line">
+            {rows.map((row) => (
+              <FeedbackLine
+                key={row.id}
+                row={row}
+                expanded={expanded === row.id}
+                onToggle={() => setExpanded((id) => (id === row.id ? null : row.id))}
+                busy={busy}
+                onMark={mark}
+              />
+            ))}
+          </ul>
         )}
+
+        {data && pages > 1 && <Pager page={data.page} pages={pages} onGo={(p) => {
+          setPage(p);
+          setExpanded(null);
+        }} />}
       </div>
     </main>
   );
@@ -138,36 +179,38 @@ function TabButton({ on, onClick, children }: { on: boolean; onClick: () => void
   );
 }
 
-/** 작업 요청 글을 클립보드에 넣는다. 넣지 못하는 브라우저에서는 글을 펼쳐 직접 복사하게 한다 */
-function CopyButton({ rows, label, primary = false }: { rows: FeedbackRow[]; label: string; primary?: boolean }) {
-  const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
+/** 처리 전 의견을 받아 와 작업 요청 글로 클립보드에 넣는다. 넣지 못하는 브라우저에서는 글을 펼쳐 직접 복사하게 한다 */
+function CopyButton({ load, label }: { load: () => Promise<FeedbackRow[]>; label: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const [manual, setManual] = useState<string | null>(null);
   const copy = async () => {
+    let text: string;
     try {
-      await navigator.clipboard.writeText(workRequest(rows));
+      text = workRequest(await load());
+    } catch {
+      setState("failed");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setManual(null);
       setState("copied");
       window.setTimeout(() => setState((s) => (s === "copied" ? "idle" : s)), 2000);
     } catch {
-      setState("manual");
+      setManual(text);
+      setState("idle");
     }
   };
   return (
-    <div className={`flex shrink-0 flex-col items-end gap-2 ${state === "manual" ? "w-full max-w-[560px]" : ""}`}>
-      <button
-        type="button"
-        onClick={copy}
-        className={
-          primary
-            ? "btn-primary flex h-10 items-center rounded-full px-5 text-[14px] font-semibold whitespace-nowrap text-white"
-            : "rounded-full border border-accent-line px-3 py-1 text-[12px] font-medium whitespace-nowrap text-accent-ink hover:bg-accent-soft active:bg-accent-soft"
-        }
-      >
-        <span role="status">{state === "copied" ? "복사했어요" : label}</span>
+    <div className={`flex shrink-0 flex-col items-end gap-2 ${manual ? "w-full max-w-[560px]" : ""}`}>
+      <button type="button" onClick={copy} className="btn-primary flex h-9 items-center rounded-full px-4 text-[13px] font-semibold whitespace-nowrap text-white">
+        <span role="status">{state === "copied" ? "복사했어요" : state === "failed" ? "불러오지 못했어요. 다시 눌러 주세요" : label}</span>
       </button>
-      {state === "manual" && (
+      {manual && (
         <textarea
           readOnly
           aria-label="작업 요청 글. 직접 복사해 주세요"
-          value={workRequest(rows)}
+          value={manual}
           rows={10}
           onFocus={(e) => e.currentTarget.select()}
           className="w-full rounded-2xl border border-line-strong px-3 py-2 font-mono text-[12px] leading-relaxed"
@@ -177,152 +220,223 @@ function CopyButton({ rows, label, primary = false }: { rows: FeedbackRow[]; lab
   );
 }
 
-function GroupCard({
-  group,
-  busy,
-  onMark,
-}: {
-  group: FeedbackGroup;
-  busy: number | null;
-  onMark: Mark;
-}) {
-  const first = group.rows[0];
-  const href = feedbackHref(first);
+const STATUS_LABEL: Record<FeedbackStatus, string> = { OPEN: "처리 전", DONE: "반영함", DISMISSED: "반영 안 함" };
+
+function StatusPill({ status }: { status: FeedbackStatus }) {
   return (
-    <section className="card px-5 py-4" aria-label={groupTitle(group)}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold tracking-[-0.2px]">
-            {groupTitle(group)}
-            <span className="ml-2 text-[13px] font-normal text-soft">의견 {group.rows.length}건</span>
-          </h2>
-          {group.kind !== "app" && <p className="mt-0.5 font-mono text-[11px] break-all text-soft">{group.key}</p>}
-          {group.kind !== "lesson" && first.targetText && <p className="mt-2 text-[13px] leading-relaxed text-sub">{first.targetText}</p>}
-          <p className="mt-1 text-[12px] leading-relaxed text-muted">{group.kind === "app" ? "다루는 곳" : "고칠 곳"}: {fixPlace(group).replaceAll("`", "")}</p>
-        </div>
-        <div className="flex shrink-0 items-start gap-1.5">
-          {/* 지금의 문제를 학습자가 보는 화면으로 연다. 고친 뒤라면 위의 글(그때의 글)과 다를 수 있다 */}
-          {href && (
-            <a
-              href={href}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-full border border-accent-line px-3 py-1 text-[12px] font-medium whitespace-nowrap text-accent-ink hover:bg-accent-soft active:bg-accent-soft"
-            >
-              {group.kind === "lesson" ? "레슨에서 열어 보기" : "지금의 문제 열어 보기"}
-            </a>
-          )}
-          <CopyButton rows={group.rows} label="이 묶음만 복사" />
-        </div>
-      </div>
-      <ul className="mt-3">
-        {group.rows.map((row) => (
-          <FeedbackItem key={row.id} row={row} busy={busy !== null} onMark={onMark} />
-        ))}
-      </ul>
-    </section>
+    <span
+      className={`inline-flex h-6 items-center justify-self-start rounded-full px-2.5 text-[12px] font-medium whitespace-nowrap ${
+        status === "DONE" ? "bg-accent-soft text-accent-ink" : "bg-surface text-sub"
+      }`}
+    >
+      {STATUS_LABEL[status]}
+    </span>
   );
 }
 
-const STATUS_LABEL: Record<FeedbackStatus, string> = { OPEN: "아직 보지 않음", DONE: "반영함", DISMISSED: "반영하지 않음" };
-const PILL = "rounded-full border px-3 py-1 text-[12px] font-medium whitespace-nowrap aria-disabled:opacity-60";
+/** 의견이 가리키는 곳의 이름. 예) "N+1 문제의 문제 lazy-loop-count", 레슨과 상관없는 의견은 갈래 */
+function placeOf(row: FeedbackRow): string {
+  return groupTitle(groupFeedback([row])[0]);
+}
 
-function FeedbackItem({
+/** 펼친 줄에 적는 곳과 갈래. 레슨과 상관없는 의견은 곳의 이름이 갈래라서 한 번만 적는다 */
+function placeLine(row: FeedbackRow): string {
+  const place = `${placeOf(row)}, ${SURFACE_LABEL[row.surface]}`;
+  return row.surface === "APP" ? place : `${place}, ${CATEGORY_LABEL[row.category]}`;
+}
+
+/** 한국 시간의 월.일 */
+function shortDate(iso: string): string {
+  const kst = new Date(Date.parse(iso) + 9 * 3_600_000);
+  return `${kst.getUTCMonth() + 1}.${kst.getUTCDate()}`;
+}
+
+function FeedbackLine({
   row,
+  expanded,
+  onToggle,
   busy,
   onMark,
 }: {
   row: FeedbackRow;
+  expanded: boolean;
+  onToggle: () => void;
   busy: boolean;
   onMark: Mark;
 }) {
-  const context = Object.entries(row.context);
+  const detailId = useId();
+  return (
+    <li className="border-t border-line first:border-t-0">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={detailId}
+        onClick={onToggle}
+        className="grid w-full grid-cols-[92px_minmax(0,1fr)_48px] items-start gap-3 px-2 py-3 text-left transition-colors hover:bg-surface"
+      >
+        <StatusPill status={row.status} />
+        <span className="min-w-0">
+          {/* 펼치면 전체 글이 이 자리에서 이어진다. 답은 아래의 답 칸에 있으니 줄에서는 뺀다 */}
+          <span className={`block text-[15px] text-ink ${expanded ? "leading-relaxed whitespace-pre-wrap" : "truncate"}`}>{row.message}</span>
+          {expanded ? (
+            <span className="mt-0.5 block text-[12px] text-soft">{placeLine(row)}</span>
+          ) : row.reply ? (
+            <span className="mt-0.5 block truncate text-[13px] text-sub">
+              <span aria-hidden="true">↳ </span>
+              <span className="sr-only">답: </span>
+              {row.reply}
+            </span>
+          ) : (
+            <span className="mt-0.5 block truncate text-[12px] text-soft">
+              {placeOf(row)}, {SURFACE_LABEL[row.surface]}
+            </span>
+          )}
+        </span>
+        <span className="pt-0.5 text-right text-[12px] text-soft tabular-nums">{shortDate(row.createdAt)}</span>
+      </button>
+      {expanded && (
+        <div id={detailId} className="mb-3 ml-[116px] mr-2 rounded-2xl bg-surface px-4 py-3">
+          <ReplyBox key={`${row.status}:${row.reply ?? ""}`} row={row} busy={busy} onMark={onMark} />
+          <Details row={row} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+const PILL = "rounded-full border px-3 py-1 text-[12px] font-medium whitespace-nowrap aria-disabled:opacity-60";
+
+/** 상태와 답. 처리 전이면 답을 적고 상태를 고르고, 처리한 것은 답을 고치거나 다시 연다 */
+function ReplyBox({ row, busy, onMark }: { row: FeedbackRow; busy: boolean; onMark: Mark }) {
   const [reply, setReply] = useState(row.reply ?? "");
   const [editing, setEditing] = useState(false);
   const open = row.status === "OPEN";
   const save = async () => {
-    if (await onMark(row.id, row.status, reply)) setEditing(false);
+    if (await onMark(row, row.status, reply)) setEditing(false);
   };
   return (
-    <li className="border-t border-line py-3">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="text-[12px] text-soft tabular-nums">
-            #{row.id}, {kstDateTime(row.createdAt)}, {SURFACE_LABEL[row.surface]}
-            <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent-ink">{CATEGORY_LABEL[row.category]}</span>
-            {row.status !== "OPEN" && <span className="ml-2 font-medium text-sub">{STATUS_LABEL[row.status]}</span>}
-          </p>
-          <p className="mt-1.5 text-[15px] leading-relaxed whitespace-pre-wrap">{row.message}</p>
-          {context.length > 0 && (
-            <details className="mt-2">
-              <summary className="cursor-pointer text-[12px] font-medium text-accent-ink">그때의 상황 보기</summary>
-              <dl className="mt-2 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 rounded-2xl bg-surface px-4 py-3 text-[13px] leading-relaxed">
-                {context.map(([name, value]) => (
-                  <div key={name} className="contents">
-                    <dt className="text-soft">{name}</dt>
-                    <dd className="whitespace-pre-wrap">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </details>
-          )}
-          {!open && !editing && (
-            <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap text-sub">
-              <span className="text-soft">보낸 사람에게 보이는 답: </span>
-              {row.reply ?? "없음"}
-            </p>
-          )}
-          {(open || editing) && (
-            <textarea
-              aria-label={`의견 #${row.id}에 다는 답`}
-              placeholder="보낸 사람에게 보일 한 줄 답 (비워도 돼요)"
-              value={reply}
-              onChange={(e) => setReply(e.target.value)}
-              maxLength={MAX_REPLY_LENGTH}
-              rows={2}
-              className="mt-3 block w-full max-w-[560px] resize-y rounded-2xl border border-line-strong px-3 py-2 text-[14px] leading-relaxed"
-            />
-          )}
-        </div>
-        {/* disabled로 막으면 요청하는 동안 초점을 잃는다 */}
-        <div className="flex shrink-0 gap-1.5">
-          {open ? (
-            <>
-              <button type="button" aria-disabled={busy} onClick={() => onMark(row.id, "DONE", reply)} className={`${PILL} border-accent-line text-accent-ink hover:bg-accent-soft`}>
-                반영했어요
-              </button>
-              <button type="button" aria-disabled={busy} onClick={() => onMark(row.id, "DISMISSED", reply)} className={`${PILL} border-line-strong text-muted hover:bg-surface`}>
-                반영하지 않아요
-              </button>
-            </>
-          ) : editing ? (
-            <>
-              <button type="button" aria-disabled={busy} onClick={save} className={`${PILL} border-accent-line text-accent-ink hover:bg-accent-soft`}>
-                답 저장
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setReply(row.reply ?? "");
-                  setEditing(false);
-                }}
-                className={`${PILL} border-line-strong text-muted hover:bg-surface`}
-              >
-                취소
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={() => setEditing(true)} className={`${PILL} border-accent-line text-accent-ink hover:bg-accent-soft`}>
-                {row.reply ? "답 고치기" : "답 달기"}
-              </button>
-              <button type="button" aria-disabled={busy} onClick={() => onMark(row.id, "OPEN", "")} className={`${PILL} border-line-strong text-muted hover:bg-surface`}>
-                다시 열기
-              </button>
-            </>
-          )}
-        </div>
+    <div className="rounded-xl border border-line bg-white px-3 py-2.5">
+      {open || editing ? (
+        <textarea
+          aria-label={`의견 #${row.id}에 다는 답`}
+          placeholder="보낸 사람에게 보일 한 줄 답 (비워도 돼요)"
+          value={reply}
+          onChange={(e) => setReply(e.target.value)}
+          maxLength={MAX_REPLY_LENGTH}
+          rows={2}
+          className="block w-full resize-y rounded-lg border border-line-strong px-3 py-2 text-[14px] leading-relaxed"
+        />
+      ) : (
+        <p className="text-[14px] leading-relaxed whitespace-pre-wrap text-sub">
+          <StatusPill status={row.status} />
+          <span className="ml-2">{row.reply ?? "보낸 답이 없어요"}</span>
+        </p>
+      )}
+      {/* disabled로 막으면 요청하는 동안 초점을 잃는다 */}
+      <div className="mt-2 flex justify-end gap-1.5">
+        {open ? (
+          <>
+            <button type="button" aria-disabled={busy} onClick={() => onMark(row, "DONE", reply)} className={`${PILL} border-accent-line text-accent-ink hover:bg-accent-soft`}>
+              반영했어요
+            </button>
+            <button type="button" aria-disabled={busy} onClick={() => onMark(row, "DISMISSED", reply)} className={`${PILL} border-line-strong text-muted hover:bg-surface`}>
+              반영하지 않아요
+            </button>
+          </>
+        ) : editing ? (
+          <>
+            <button type="button" aria-disabled={busy} onClick={save} className={`${PILL} border-accent-line text-accent-ink hover:bg-accent-soft`}>
+              답 저장
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReply(row.reply ?? "");
+                setEditing(false);
+              }}
+              className={`${PILL} border-line-strong text-muted hover:bg-surface`}
+            >
+              취소
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => setEditing(true)} className={`${PILL} border-accent-line text-accent-ink hover:bg-accent-soft`}>
+              {row.reply ? "답 고치기" : "답 달기"}
+            </button>
+            <button type="button" aria-disabled={busy} onClick={() => onMark(row, "OPEN", "")} className={`${PILL} border-line-strong text-muted hover:bg-surface`}>
+              다시 열기
+            </button>
+          </>
+        )}
       </div>
-    </li>
+    </div>
+  );
+}
+
+/** 고칠 때만 필요한 것. 접어 둔다 */
+function Details({ row }: { row: FeedbackRow }) {
+  const group = groupFeedback([row])[0];
+  const href = feedbackHref(row);
+  const items: [string, string][] = [
+    ["의견 번호", `#${row.id}`],
+    ["보낸 시각", kstDateTime(row.createdAt)],
+    ...(row.resolvedAt ? ([["처리한 시각", kstDateTime(row.resolvedAt)]] as [string, string][]) : []),
+    [group.kind === "app" ? "다루는 곳" : "고칠 곳", fixPlace(group).replaceAll("`", "")],
+    ...(group.kind !== "lesson" && row.targetText ? ([["그때의 글", row.targetText]] as [string, string][]) : []),
+    ...Object.entries(row.context),
+  ];
+  return (
+    <details className="mt-3">
+      <summary className="cursor-pointer text-[12px] font-medium text-accent-ink">자세히</summary>
+      <dl className="mt-2 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px] leading-relaxed">
+        {items.map(([name, value]) => (
+          <div key={name} className="contents">
+            <dt className="text-soft">{name}</dt>
+            <dd className="break-words whitespace-pre-wrap text-sub">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {/* 지금의 문제를 학습자가 보는 화면으로 연다. 고친 뒤라면 그때의 글과 다를 수 있다 */}
+      {href && (
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 inline-block rounded-full border border-accent-line px-3 py-1 text-[12px] font-medium text-accent-ink hover:bg-accent-soft"
+        >
+          {group.kind === "lesson" ? "레슨에서 열어 보기" : "지금의 문제 열어 보기"}
+        </a>
+      )}
+    </details>
+  );
+}
+
+/** 페이지 번호. 지금 페이지 앞뒤로 몇 개만 보인다 */
+function Pager({ page, pages, onGo }: { page: number; pages: number; onGo: (page: number) => void }) {
+  const from = Math.max(1, Math.min(page - 3, pages - 6));
+  const numbers = Array.from({ length: Math.min(7, pages) }, (_, i) => from + i);
+  const cell = "flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-[13px] tabular-nums";
+  return (
+    <nav aria-label="페이지" className="mt-4 flex justify-center gap-1">
+      <button type="button" aria-label="앞 페이지" aria-disabled={page <= 1} onClick={() => page > 1 && onGo(page - 1)} className={`${cell} text-sub hover:bg-surface aria-disabled:opacity-40`}>
+        ‹
+      </button>
+      {numbers.map((n) => (
+        <button
+          key={n}
+          type="button"
+          aria-label={`${n}페이지`}
+          aria-current={n === page ? "page" : undefined}
+          onClick={() => onGo(n)}
+          className={`${cell} ${n === page ? "bg-accent-soft font-semibold text-accent-ink" : "text-sub hover:bg-surface"}`}
+        >
+          {n}
+        </button>
+      ))}
+      <button type="button" aria-label="다음 페이지" aria-disabled={page >= pages} onClick={() => page < pages && onGo(page + 1)} className={`${cell} text-sub hover:bg-surface aria-disabled:opacity-40`}>
+        ›
+      </button>
+    </nav>
   );
 }

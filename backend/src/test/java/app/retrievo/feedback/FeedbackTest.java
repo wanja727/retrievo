@@ -220,6 +220,7 @@ class FeedbackTest extends IntegrationTest {
 
         JsonNode list = list();
         assertThat(list).hasSize(2);
+        assertThat(list(admin, "").get("open").asInt()).isEqualTo(2);
         assertThat(list.get(0).get("id").asLong()).isEqualTo(second);
         assertThat(list.get(0).get("lessonKey").asText()).isEqualTo("dev/review");
         assertThat(list.get(0).get("lessonTitle").asText()).isEqualTo("복습 시험용 레슨");
@@ -243,6 +244,44 @@ class FeedbackTest extends IntegrationTest {
         mark(admin, second, "{\"status\": \"LATER\"}").andExpect(status().isBadRequest());
         mark(admin, second, "").andExpect(status().isBadRequest());
         mark(admin, 999999, "{\"status\": \"DONE\"}").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 운영_화면의_목록은_상태와_갈래로_거르고_페이지로_나눈다() throws Exception {
+        for (int i = 1; i <= 5; i++) {
+            send(userId, Map.of("surface", "LESSON", "message", "본문 " + i, "lessonKey", "review", "category", "UNCLEAR"));
+        }
+        send(userId, Map.of("surface", "APP", "message", "서비스 의견", "category", "SERVICE"));
+        long done = jdbc.queryForObject("select id from feedback where message = '본문 1'", Long.class);
+        mark(admin, done, "{\"status\": \"DONE\", \"reply\": \"고쳤어요\"}").andExpect(status().isNoContent());
+
+        // 기본은 처리 전, 새 것부터
+        JsonNode page = list(admin, "?size=2");
+        assertThat(page.get("rows")).hasSize(2);
+        assertThat(page.get("rows").get(0).get("message").asText()).isEqualTo("서비스 의견");
+        assertThat(page.get("total").asInt()).isEqualTo(5);
+        assertThat(page.get("open").asInt()).isEqualTo(5);
+        assertThat(page.get("closed").asInt()).isEqualTo(1);
+        assertThat(list(admin, "?size=2&page=3").get("rows").get(0).get("message").asText()).isEqualTo("본문 2");
+        assertThat(list(admin, "?size=2&page=4").get("rows")).isEmpty();
+
+        JsonNode closed = list(admin, "?status=CLOSED");
+        assertThat(closed.get("rows")).hasSize(1);
+        assertThat(closed.get("rows").get(0).get("reply").asText()).isEqualTo("고쳤어요");
+        assertThat(list(admin, "?status=ALL").get("total").asInt()).isEqualTo(6);
+
+        // 갈래로 거르면 탭의 수도 그 갈래 안에서 센다
+        JsonNode service = list(admin, "?status=ALL&category=SERVICE");
+        assertThat(service.get("rows")).hasSize(1);
+        assertThat(service.get("open").asInt()).isEqualTo(1);
+        assertThat(service.get("closed").asInt()).isZero();
+
+        for (String bad : new String[] {"?status=LATER", "?category=NOPE", "?page=0", "?size=301", "?page=x"}) {
+            mvc.perform(get("/api/admin/feedback" + bad).header("X-Dev-User-Id", admin)).andExpect(status().isBadRequest());
+        }
+        // 관리자가 아니면 값이 틀려도 404
+        mvc.perform(get("/api/admin/feedback?status=LATER").header("X-Dev-User-Id", userId))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -396,8 +435,13 @@ class FeedbackTest extends IntegrationTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
+    /** 모든 상태의 의견. 처리 전이 먼저다 */
     private JsonNode list() throws Exception {
-        return json.readTree(mvc.perform(get("/api/admin/feedback").header("X-Dev-User-Id", admin))
+        return list(admin, "?status=ALL").get("rows");
+    }
+
+    private JsonNode list(long as, String query) throws Exception {
+        return json.readTree(mvc.perform(get("/api/admin/feedback" + query).header("X-Dev-User-Id", as))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }

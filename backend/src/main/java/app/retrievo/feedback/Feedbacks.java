@@ -43,8 +43,11 @@ public class Feedbacks {
     static final int MAX_CONTEXT_KEY_LENGTH = 40;
     static final int MAX_CONTEXT_VALUE_LENGTH = 2000;
 
-    /** 운영 화면이 한 번에 받는 의견 수 */
-    static final int LIST_LIMIT = 300;
+    /** 운영 화면의 한 페이지에 보이는 의견 수 */
+    public static final int PAGE_SIZE = 30;
+
+    /** 한 번에 받을 수 있는 가장 많은 수. 처리 전 의견을 작업 요청으로 한꺼번에 복사할 때 쓴다 */
+    public static final int MAX_PAGE_SIZE = 300;
 
     /** 보낸 사람이 다시 보는 자기 의견의 수. 새 것부터다 */
     static final int MINE_LIMIT = 100;
@@ -247,17 +250,54 @@ public class Feedbacks {
         return text.length() <= length ? text : text.substring(0, length);
     }
 
-    /** 아직 보지 않은 의견을 먼저, 그 안에서는 새 것부터. 운영 화면이 쓴다 */
-    public List<Row> list() {
-        return jdbc.sql("""
+    /** 운영 화면의 목록에서 고르는 상태. CLOSED는 처리한 것(반영함과 반영하지 않음) */
+    public enum StatusFilter { OPEN, CLOSED, ALL }
+
+    /**
+     * 운영 화면의 한 페이지. total은 지금 거른 조건의 전체 수, open과 closed는 상태와 상관없이 같은 갈래 안의 수다
+     * (화면의 탭에 적는다). page는 1부터 센다
+     */
+    public record Page(List<Row> rows, int total, int open, int closed, int page, int pageSize) {
+    }
+
+    /** 아직 보지 않은 의견을 먼저, 그 안에서는 새 것부터. category가 null이면 모든 갈래다 */
+    public Page page(StatusFilter status, Category category, int page, int pageSize) {
+        String inCategory = category == null ? "true" : "f.category = :category";
+        String inStatus = switch (status) {
+            case OPEN -> "f.status = 'OPEN'";
+            case CLOSED -> "f.status <> 'OPEN'";
+            case ALL -> "true";
+        };
+        var counts = jdbc.sql("""
+                        select count(*) filter (where f.status = 'OPEN') as open,
+                               count(*) filter (where f.status <> 'OPEN') as closed
+                        from feedback f where %s
+                        """.formatted(inCategory));
+        var rows = jdbc.sql("""
                         select f.*, l.title as lesson_title
                         from feedback f left join lesson l on l.external_key = f.lesson_key
+                        where %s and %s
                         order by (f.status = 'OPEN') desc, f.created_at desc, f.id desc
-                        limit ?
-                        """)
-                .param(LIST_LIMIT)
-                .query(this::row)
-                .list();
+                        limit :limit offset :offset
+                        """.formatted(inCategory, inStatus))
+                .param("limit", pageSize)
+                .param("offset", (long) (page - 1) * pageSize);
+        if (category != null) {
+            counts = counts.param("category", category.name());
+            rows = rows.param("category", category.name());
+        }
+        int[] open = new int[1];
+        int[] closed = new int[1];
+        counts.query(rs -> {
+            open[0] = rs.getInt("open");
+            closed[0] = rs.getInt("closed");
+        });
+        int total = switch (status) {
+            case OPEN -> open[0];
+            case CLOSED -> closed[0];
+            case ALL -> open[0] + closed[0];
+        };
+        return new Page(rows.query(this::row).list(), total, open[0], closed[0], page, pageSize);
     }
 
     /** 이 사용자가 보낸 의견. 새 것부터 */
