@@ -220,7 +220,6 @@ export function LessonBody({ slug, page, after }: { slug: string; page: LessonPa
   const predictConfig = {
     storageKey: predict.storageKey,
     answer: predict.answer,
-    wrong: predict.wrong,
     labels: Object.fromEntries(predict.options.map((o) => [o.value, o.label])),
   };
 
@@ -285,6 +284,8 @@ export function LessonBody({ slug, page, after }: { slug: string; page: LessonPa
           <Rich text={predict.text} links={links} />
           {predict.code && <Code code={codes[predict.code]} />}
           <div className="panel">
+            {/* 모든 레슨에 공통인 안내라 레슨 자료에 적지 않고 여기 한 곳에 둔다 */}
+            <p className="muted">아직 배우기 전이라 틀려도 괜찮아요. 떠오르는 대로 골라 보세요.</p>
             <span className="label">{predict.label}</span>
             <PredictChoices
               options={predict.options}

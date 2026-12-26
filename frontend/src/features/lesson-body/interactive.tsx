@@ -38,7 +38,6 @@ export function LessonFeedback({ target, label }: { target: FeedbackTarget; labe
 interface PredictConfig {
   storageKey: string;
   answer: string;
-  wrong: string;
   labels: Record<string, string>;
 }
 const PredictContext = createContext<{ picked: string | null; pick: (v: string) => void; config: PredictConfig } | null>(
@@ -116,7 +115,7 @@ export function PredictResult() {
     <span className="muted">
       {picked === config.answer
         ? "예측이 맞았어요."
-        : config.wrong.replace("{value}", picked).replace("{label}", config.labels[picked] ?? picked)}
+        : `내 예측: ${config.labels[picked] ?? picked}`}
     </span>
   );
 }
